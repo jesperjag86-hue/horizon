@@ -55,6 +55,8 @@ describe("results", () => {
         expect(j.task.length).toBeGreaterThan(0);
         expect(j.result.length).toBeGreaterThan(0);
         expect(j.title).not.toMatch(/unclear|read:|changes/i);
+        // The AI apps always read PDF files (HORSE: "old.pdf vs new.pdf").
+        for (const file of j.title.split(" vs ")) expect(file).toMatch(/^[\w-]+\.pdf$/);
       }
     }
   });

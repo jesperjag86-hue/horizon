@@ -31,7 +31,7 @@ export function findDemoUser(email: string): DemoUser | null {
  * result only exists once the AI app has finished.
  */
 export interface DemoJob {
-  /** The file the AI app works on (HORSE: the old and the new file). */
+  /** The PDF file the AI app reads (HORSE: the old and the new PDF). */
   title: string;
   /** What the AI app is asked to do (shown on the task page). */
   task: string;
@@ -50,9 +50,9 @@ export const DEMO_JOBS: Record<AiAppName, readonly DemoJob[]> = {
     job("nordlys_office_invoice_4471.pdf",
       "Read supplier, amount and due date.",
       "Supplier, amount DKK 12,480 and due date 15 Dec read. Ready to approve."),
-    job("supplier_invoices_batch_23.zip",
-      "Read and register 23 incoming invoices.",
-      "23 invoices read and registered. 2 are missing a PO number."),
+    job("mortensen_el_invoice_10234.pdf",
+      "Read the invoice and register it.",
+      "Invoice of DKK 8,750 read and registered. The PO number is missing."),
     job("bakken_transport_creditnote_CN-118.pdf",
       "Read the credit note and link it to the original invoice.",
       "Credit note of DKK 3,200 read and linked to invoice #88123."),
@@ -69,9 +69,9 @@ export const DEMO_JOBS: Record<AiAppName, readonly DemoJob[]> = {
     job("nordic_freight_cargo_policy.pdf",
       "Extract the key features and store them in the administrative tool.",
       "2 exclusions could not be matched to a known clause. Needs an underwriter's check."),
-    job("motor_fleet_policies_14.zip",
-      "Extract the key features of 14 policies and store them in the administrative tool.",
-      "14 policies read and stored. 1 is missing the vehicle list."),
+    job("ostergaard_fleet_policy_2026.pdf",
+      "Extract the key features and store them in the administrative tool.",
+      "14 vehicles and a deductible of DKK 5,000 per claim extracted and stored. 1 vehicle has no registration number."),
   ],
   // HORSE compares an old and a new version of an insurance policy.
   HORSE: [
