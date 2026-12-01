@@ -1,0 +1,137 @@
+# AI applications: HIRO, HIPPO and HORSE
+
+Three AI applications that read PDFs, report their tasks to the Horizon board, and let employees check and store the results. They follow the integration plan in [`../plans/ai-app-integration-plan.md`](../plans/ai-app-integration-plan.md).
+
+| App | Reads | Store means | Port |
+|---|---|---|---|
+| **HIRO** | supplier invoice PDFs | storing the invoice data in the finance system | 8001 |
+| **HIPPO** | insurance policy PDFs (UW lines): extracts the key features | storing the features in the administrative tool | 8002 |
+| **HORSE** | an old and a new policy PDF: finds the differences | storing the comparison on the policy | 8003 |
+
+Each app is a **separate service**. It has its own Python project, settings, database, inbox folder, port and Docker image, so it can be deployed, restarted and updated without the others or Horizon.
+
+## How a PDF flows through an app
+
+```
+ inbox/  ──▶  the app picks up the PDF        ──▶  Horizon: card in Running (orange)
+              reads it with Claude                  (POST, status RUNNING)
+              (or the fake reader)
+         ──▶  result ready                    ──▶  Horizon: card in Ready (green), with the result
+                                                     and a link to this app's result page
+                                                     (PATCH, status READY, result, resultUrl)
+ employee clicks the card in Horizon  ──▶  the app's result page  ──▶  [Store]
+         ──▶  result stored                   ──▶  Horizon: card in Completed, "by Anna Jensen"
+                                                     (PATCH, status DONE, completedBy)
+```
+
+- **Getting PDFs in:** drop a PDF into the app's `inbox/` folder (HIRO, HIPPO). For HORSE, drop a **folder** with the two PDFs to compare. If the names contain `old` and `new`, those decide the order; otherwise the file that sorts first is the old one, for example `*_2025.pdf` before `*_2026.pdf`. A file is picked up once it has not changed for 3 seconds, so half-copied files are never read.
+- **What happens to the files:** processed PDFs are kept in `data/done/<id>/` and can be opened from the result page. Anything that isn't a valid input (not a PDF, or a HORSE folder with too many PDFs) goes to `data/rejected/`.
+- **If reading fails** (a damaged or password-protected PDF, or an AI error): the task is still reported as ready, with "Could not read the PDF: … Needs a manual check.". The result page then has a **Mark as handled** button instead of Store.
+- **If Horizon is down:** every call to Horizon goes through an outbox (a queue in the app's database) and is retried with back-off, in order. The app keeps reading and storing; Horizon catches up when it's back. The app's start page shows how many updates are waiting.
+
+## Reading with Claude
+
+The apps send the PDF(s) to Claude (`claude-opus-5-5` by default) and get the data back as structured output. That means validated JSON in the app's own schema: invoice fields, policy features, or a list of changes. The short result text shown in Horizon is built from that data.
+
+- **When Claude is used:** with `AI_READER=auto` (the default), the app uses Claude when `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) is set. Otherwise it uses a **fake reader**, which invents plausible data from the file name, at no cost and with no AI. The result page says "read by the fake reader (no AI)" when that happens. `AI_READER=claude` always uses Claude, including with credentials from `ant auth login`; `AI_READER=mock` never does.
+- **Refusals:** if Claude's safety classifiers decline a request, the API retries it on Anthropic's recommended fallback model (server-side `fallbacks: "default"`). If every model declines, the task is reported as "Needs a manual check".
+- **Costs money:** each PDF is one Claude API request, billed by tokens. A typical invoice or policy is a few pages. Use `AI_READER=mock` for demos.
+- **Not for sensitive personal data in results:** the result text is visible to everyone in Horizon. The prompts ask for business data only.
+- **Tuning:** `CLAUDE_MODEL` and `CLAUDE_EFFORT` (`low`, `medium`, `high`; default `medium`) can be changed per app.
+
+The prompts and data schemas are in each app's `spec.py`, for example [`hiro/hiro/spec.py`](hiro/hiro/spec.py).
+
+## Run locally
+
+You need [uv](https://docs.astral.sh/uv/). It installs the right Python (3.12 or newer) for each app.
+
+1. **Create the API keys in Horizon:** log in as admin, open **Admin → AI applications**, and click **Regenerate API key** for HIRO, HIPPO and HORSE. Copy each key.
+2. **Set up each app** (shown for HIRO; HIPPO and HORSE work the same way):
+   ```bash
+   cd ai-applications/hiro
+   cp .env.example .env        # then set HORIZON_API_KEY and SESSION_SECRET
+                               # (and ANTHROPIC_API_KEY to read with Claude)
+   uv sync
+   uv run hiro                 # http://localhost:8001
+   ```
+3. **Drop a PDF** into `ai-applications/hiro/data/inbox/`. Within a few seconds it appears in Horizon.
+4. **Click the card in Horizon** to open the result in HIRO, then press **Store**. The card moves to Completed.
+
+Log in to the apps with the users in `APP_USERS`. The example file uses Horizon's demo accounts (`anna@horizon.demo` / `demo`), so Horizon shows who stored each result.
+
+For Horizon to link to the apps, run Horizon with `DEMO_MODE=false`. In demo mode, Horizon's own fake AI apps create tasks too; that still works, but the board then mixes fake and real tasks.
+
+## Settings
+
+All settings are environment variables. Each app reads a `.env` file in its folder; real environment variables win.
+
+| Variable | Default | What it is |
+|---|---|---|
+| `PORT` | 8001 / 8002 / 8003 | Port the app listens on |
+| `PUBLIC_URL` | `http://localhost:<PORT>` | Address employees use to reach the app. The links sent to Horizon start with it. |
+| `DATA_DIR` | `./data` | Holds `inbox/`, `processing/`, `done/`, `rejected/` and `app.db` |
+| `HORIZON_URL` | — | Horizon's address, for example `https://horizon.example`. Without it, nothing is sent (the calls wait in the outbox). |
+| `HORIZON_API_KEY` | — | This app's key from Horizon's Admin page |
+| `AI_READER` | `auto` | `auto`, `claude` or `mock` (see above) |
+| `ANTHROPIC_API_KEY` | — | Claude API key |
+| `CLAUDE_MODEL` | `claude-opus-5-5` | Claude model |
+| `CLAUDE_EFFORT` | `medium` | Reasoning effort |
+| `APP_USERS` | — | Who may log in: `email|Name|password;email|Name|password` |
+| `SESSION_SECRET` | random | Signs the login cookie. Set it, or everyone is logged out on restart. |
+| `POLL_SECONDS` | `5` | How often the inbox and the outbox are checked |
+
+## Deploy
+
+Each app has its own Docker image. Build from the `ai-applications` folder, because the image includes the shared code:
+
+```bash
+cd ai-applications
+docker build -f hiro/Dockerfile -t horizon-hiro .
+docker run -d -p 8001:8001 -v hiro-data:/data --env-file hiro/.env \
+  -e PUBLIC_URL=https://hiro.example -e HORIZON_URL=https://horizon.example horizon-hiro
+```
+
+The same goes for `hippo/Dockerfile` (port 8002) and `horse/Dockerfile` (port 8003).
+
+- **Keep `/data` on a persistent volume.** It holds the database and the PDFs.
+- **Delivering PDFs:** the inbox is `/data/inbox`. Mount a shared folder there, or let a scanner or email robot write into the volume.
+- **Run one instance per app.** The database is SQLite and the inbox is a folder, so the app is not meant to run as several copies.
+- **Health check:** `GET /health` returns JSON with the reader in use and how many Horizon updates are waiting or were refused.
+- **Before production:** put the apps behind HTTPS, use real accounts (see *Open points* below), and set `SESSION_SECRET`.
+
+## Project layout
+
+```
+ai-applications/
+  shared/                 aiapp-core: code all three apps use
+    aiapp_core/
+      spec.py             AppSpec: what makes an app (schema, prompts, summary, store)
+      worker.py           inbox → read → report to Horizon (background thread)
+      inbox.py            finds settled PDFs; HORSE pairs (old first)
+      reader.py           Claude reader (structured output) and fake reader
+      horizon.py          Horizon calls via the outbox, in order, with retries
+      db.py               SQLite: jobs, stored results, outbox
+      web.py, templates/  login, result list, result page with Store, /health
+      testing.py, flowtest.py   test helpers and the end-to-end flow test
+    tests/
+  hiro/   hiro/spec.py    invoice schema, prompt, summary   · Dockerfile · .env.example · tests/
+  hippo/  hippo/spec.py   policy features
+  horse/  horse/spec.py   policy comparison (two PDFs)
+```
+
+**Shared code and independent deploys:** a change in `shared/` reaches an app only when that app is rebuilt and redeployed. So the apps can run different versions; keep the Horizon API calls compatible.
+
+## Tests
+
+```bash
+cd ai-applications/shared && uv run pytest     # core: inbox, outbox, Claude reader (fake client), login
+cd ai-applications/hiro   && uv run pytest     # same for hippo and horse: summaries + full flow
+```
+
+The tests make no network calls and no Claude API calls. The Claude reader is tested with a fake client that checks what would be sent.
+
+## Open points
+
+- **Storing is a stand-in.** Store saves the result in the app's own database (`stored_results` table, see `Database.store` in `shared/aiapp_core/db.py`). Connect the real finance system, administrative tool, or policy system there.
+- **Login is simple.** Users and passwords come from `APP_USERS`. For production, use the company's single sign-on (open question 3 in the integration plan).
+- **Real Claude reading has not yet been run against real documents.** Tune the prompts in each `spec.py` on a set of real, anonymised PDFs before going live.

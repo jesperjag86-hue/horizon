@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Sign in · {{ spec.name }}{% endblock %}
+{% block content %}
+<div style="max-width:360px;margin:40px auto">
+  <h1>Sign in to {{ spec.name }}</h1>
+  <form method="post" action="/login">
+    <input type="hidden" name="next" value="{{ next }}">
+    <label>Email <input name="email" type="email" required autofocus></label>
+    <label>Password <input name="password" type="password" required></label>
+    {% if error %}<p style="color:#dc2626">{{ error }}</p>{% endif %}
+    {% if not settings.users %}<p class="muted">No users are configured (APP_USERS).</p>{% endif %}
+    <button class="btn" style="width:100%">Sign in</button>
+  </form>
+</div>
+{% endblock %}

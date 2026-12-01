@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}{{ job.title }} · {{ spec.name }}{% endblock %}
+{% block content %}
+<p class="muted" style="margin:0">Result for</p>
+<h1>{{ job.title }}</h1>
+
+<section class="box">
+  <h2>Task</h2>
+  <p style="margin:0 0 10px">{{ job.task }}</p>
+  <p class="muted" style="margin:0;font-size:14px">
+    {% for name in file_names %}<a href="/results/{{ job.external_id }}/files/{{ loop.index0 }}" target="_blank">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
+    · <span class="pill {{ job.status }}">{{ status_label[job.status] }}</span>
+    {% if job.reader == "mock" %} · read by the fake reader (no AI){% endif %}
+  </p>
+</section>
+
+<section class="box">
+  <h2>Result</h2>
+  {% if job.status == "RUNNING" %}
+    <p class="muted" style="margin:0">{{ spec.name }} is still reading. The result is not ready yet.</p>
+  {% else %}
+    <p class="result {% if job.error %}error{% endif %}">{{ job.result }}</p>
+    {% if rows %}
+    <table class="facts" style="margin-top:14px">
+      {% for row in rows %}<tr><th>{{ row.label }}</th><td>{{ row.value }}</td></tr>{% endfor %}
+    </table>
+    {% endif %}
+  {% endif %}
+</section>
+
+{% if job.status == "STORED" %}
+<div class="stored">
+  <strong>✓ {% if job.error %}Handled{% else %}Stored{% endif %}</strong>
+  <p>{% if job.error %}Marked as handled manually.{% else %}{{ spec.stored_text }}{% endif %} {{ job.stored_at }} by {{ job.stored_by_name }}.</p>
+  <p class="muted" style="font-size:13px">The task has moved to Completed in Horizon.</p>
+</div>
+{% elif job.status == "READY" %}
+<form method="post" action="/results/{{ job.external_id }}/store">
+  {% if job.error %}
+    <p>Reading failed, so there is nothing to store. Handle the PDF by hand, then confirm here.</p>
+    <button class="btn">Mark as handled</button>
+  {% else %}
+    <button class="btn">{{ spec.store_label }}</button>
+  {% endif %}
+  <p class="muted" style="font-size:13px">This moves the task to Completed in Horizon.</p>
+</form>
+{% endif %}
+{% endblock %}

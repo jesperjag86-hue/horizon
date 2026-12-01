@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ spec.name }}{% endblock %}</title>
+<style>
+  :root { --app: {{ spec.color }}; --text: #1c2230; --muted: #64748b; --border: #e2e8f0; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: #fff; }
+  a { color: inherit; }
+  header { background: var(--app); color: #fff; }
+  .bar { max-width: 960px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .brand { text-decoration: none; }
+  .brand strong { font-size: 18px; letter-spacing: .03em; }
+  .brand span { opacity: .85; font-size: 14px; margin-left: 8px; }
+  nav { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  nav a, nav button { color: #fff; text-decoration: none; background: rgba(255,255,255,.15); border: 0; padding: 5px 12px; border-radius: 6px; font: inherit; cursor: pointer; }
+  nav a:hover, nav button:hover { background: rgba(255,255,255,.25); }
+  main { max-width: 960px; margin: 0 auto; padding: 28px 16px 48px; }
+  h1 { font-size: 24px; margin: 4px 0 20px; overflow-wrap: anywhere; }
+  .muted { color: var(--muted); }
+  .box { border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; margin-bottom: 18px; }
+  .box h2 { font-size: 16px; margin: 0 0 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 8px 10px; border-top: 1px solid var(--border); vertical-align: top; }
+  th { color: var(--muted); font-weight: 500; border-top: 0; }
+  .facts th { width: 34%; border-top: 1px solid var(--border); }
+  .pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; }
+  .pill.READY { background: #dcfce7; color: #14532d; } .pill.RUNNING { background: #ffedd5; color: #9a3412; } .pill.STORED { background: #e2e8f0; }
+  .btn { background: var(--app); color: #fff; border: 0; border-radius: 6px; padding: 11px 20px; font-weight: 600; font-size: 15px; cursor: pointer; }
+  .btn:hover { opacity: .9; }
+  .result { background: #f8fafc; padding: 12px 16px; border-radius: 6px; line-height: 1.5; margin: 0; }
+  .error { border-left: 4px solid #ef4444; background: #fef2f2; }
+  .stored { border: 1px solid #86efac; background: #f0fdf4; color: #14532d; border-radius: 8px; padding: 16px 20px; }
+  .stored p { margin: 6px 0 0; }
+  input { width: 100%; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; margin-top: 4px; }
+  label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 12px; }
+  ul { margin: 0; padding-left: 20px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a class="brand" href="/"><strong>{{ spec.name }}</strong><span>{{ spec.tagline }}</span></a>
+    {% if user %}
+    <nav>
+      {% if settings.horizon_url %}<a href="{{ settings.horizon_url }}">← Horizon</a>{% endif %}
+      <span>{{ user.name }}</span>
+      <form method="post" action="/logout" style="margin:0"><button>Sign out</button></form>
+    </nav>
+    {% endif %}
+  </div>
+</header>
+<main>{% block content %}{% endblock %}</main>
+</body>
+</html>

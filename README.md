@@ -24,6 +24,14 @@ Open **`demo/horizon-demo.html`** in any browser by double-clicking it. It is a 
 
 For the full guide, including a short presentation script and troubleshooting, see **[demo/README.md](demo/README.md)**.
 
+## The AI applications
+
+HIRO, HIPPO and HORSE are in **[ai-applications/](ai-applications/README.md)**. Each is its own Python (FastAPI) service, deployed separately from each other and from Horizon. Each one:
+- picks up PDFs from an inbox folder
+- reads them with Claude, or with a fake reader when no API key is set
+- reports each task to Horizon
+- lets employees check and store the result, which moves the task to Completed in Horizon
+
 ## Demo mode (real app behaves like the demo)
 
 Set `DEMO_MODE=true` in `.env` and start the app with `npm run dev`. The real application then works like `demo/horizon-demo.html`:

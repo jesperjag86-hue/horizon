@@ -280,7 +280,15 @@ These are **not built yet**. Decide them before or during the rollout:
 7. **Retention:** how long should completed tasks stay in Horizon?
 8. **Production setup:** hosting, backups, and whether SQLite is enough or PostgreSQL is needed.
 
-## 7. Trying it out without the real apps
+## 7. Reference implementation
+
+The repository has a working implementation of this plan for all three apps in [`ai-applications/`](../ai-applications/README.md):
+- **Integration:** the outbox with retries, the three calls, the result page with Store, and failure reporting.
+- **Reading:** Claude reads the PDFs.
+
+App teams can use it as a starting point, or as a reference for their own systems.
+
+## 8. Trying it out without the real apps
 
 - **Real app with fake AI apps:** set `DEMO_MODE=true` (development only) and run `npm run dev`. Clicking a ready task opens a pretend HIRO, HIPPO or HORSE page with a **Store** button, so you can try the whole flow. See the main README.
 - **Real API with a simulator:** run `npm run simulate` with the three API keys. It sends real `POST`/`PATCH` calls for steps 1 and 2.

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Results</h1>
+<p class="muted">New PDFs are picked up from <code>{{ settings.inbox_dir }}</code>{% if spec.files_per_job > 1 %} (one folder with {{ spec.files_per_job }} PDFs per comparison){% endif %}.</p>
+{% if outbox.get('failed') or outbox.get('pending') %}
+<p class="box" style="background:#fffbeb">Horizon: {{ outbox.get('pending', 0) }} update(s) waiting to be sent, {{ outbox.get('failed', 0) }} refused. See the app log for details.</p>
+{% endif %}
+{% if jobs %}
+<table>
+  <tr><th>File</th><th>Status</th><th>Result</th></tr>
+  {% for job in jobs %}
+  <tr>
+    <td><a href="/results/{{ job.external_id }}">{{ job.title }}</a></td>
+    <td><span class="pill {{ job.status }}">{{ status_label[job.status] }}</span></td>
+    <td>{{ job.result or "" }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="box muted">No results yet. Drop a PDF into the inbox to start.</p>
+{% endif %}
+{% endblock %}

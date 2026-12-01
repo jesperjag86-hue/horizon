@@ -1,0 +1,171 @@
+"""The AI application's web pages: login, result list, result page with Store."""
+
+from __future__ import annotations
+
+import hmac
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+from typing import Any
+from urllib.parse import quote
+
+from fastapi import FastAPI, Form, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.templating import Jinja2Templates
+from starlette.middleware.sessions import SessionMiddleware
+
+from .config import Settings, User
+from .db import Database, Job
+from .horizon import Horizon, Sender, urllib_sender
+from .reader import Reader, make_reader
+from .spec import AppSpec, DisplayRow
+from .worker import Worker
+
+log = logging.getLogger("aiapp.web")
+TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+
+STATUS_LABEL = {"RUNNING": "Reading", "READY": "Ready to store", "STORED": "Stored"}
+
+
+def _safe_next(target: str | None) -> str:
+    # Only allow local paths, so the login page cannot redirect to another site.
+    return target if target and target.startswith("/") and not target.startswith("//") else "/"
+
+
+def create_app(
+    spec: AppSpec[Any],
+    settings: Settings,
+    *,
+    reader: Reader | None = None,
+    sender: Sender = urllib_sender,
+    start_worker: bool = True,
+) -> FastAPI:
+    settings.ensure_dirs()
+    db = Database(settings.db_path)
+    horizon = Horizon(db, settings.horizon_url, settings.horizon_api_key, sender)
+    reader = reader or make_reader(settings.use_claude(), settings.claude_model, settings.claude_effort)
+    worker = Worker(spec, settings, db, horizon, reader)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        log.info(
+            "%s started: inbox %s, reader %s, Horizon %s",
+            spec.name, settings.inbox_dir, reader.name, settings.horizon_url or "not configured",
+        )
+        if settings.session_secret_is_random:
+            log.warning("SESSION_SECRET is not set: everyone is logged out when the app restarts")
+        if not settings.users:
+            log.warning("APP_USERS is empty: nobody can log in")
+        if start_worker:
+            worker.start()
+        yield
+        if start_worker:
+            worker.stop()
+
+    app = FastAPI(title=spec.name, lifespan=lifespan)
+    app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, same_site="lax", https_only=False)
+    app.state.spec, app.state.settings, app.state.db = spec, settings, db
+    app.state.horizon, app.state.worker, app.state.reader = horizon, worker, reader
+
+    def current_user(request: Request) -> User | None:
+        email = request.session.get("email")
+        return settings.users.get(email) if email else None
+
+    def page(request: Request, name: str, **ctx: Any) -> HTMLResponse:
+        return TEMPLATES.TemplateResponse(
+            request,
+            name,
+            {"spec": spec, "settings": settings, "user": current_user(request), "status_label": STATUS_LABEL, **ctx},
+        )
+
+    def require_login(request: Request) -> User | RedirectResponse:
+        user = current_user(request)
+        if user:
+            return user
+        return RedirectResponse(f"/login?next={quote(request.url.path)}", status_code=303)
+
+    def display_rows(job: Job) -> list[DisplayRow]:
+        if job.data is None:
+            return []
+        try:
+            return spec.display(spec.output_model.model_validate(job.data))
+        except Exception:
+            log.exception("Could not display data for %s", job.external_id)
+            return []
+
+    # ---- login ----
+    @app.get("/login", response_class=HTMLResponse)
+    def login_form(request: Request, next: str = "/"):
+        return page(request, "login.html", next=_safe_next(next), error=None)
+
+    @app.post("/login")
+    def login(request: Request, email: str = Form(...), password: str = Form(...), next: str = Form("/")):
+        user = settings.users.get(email.strip().lower())
+        if not user or not hmac.compare_digest(user.password.encode(), password.encode()):
+            return page(request, "login.html", next=_safe_next(next), error="Wrong email or password.")
+        request.session["email"] = user.email
+        return RedirectResponse(_safe_next(next), status_code=303)
+
+    @app.post("/logout")
+    def logout(request: Request):
+        request.session.clear()
+        return RedirectResponse("/login", status_code=303)
+
+    # ---- pages ----
+    @app.get("/", response_class=HTMLResponse)
+    def jobs(request: Request):
+        user = require_login(request)
+        if isinstance(user, RedirectResponse):
+            return user
+        return page(request, "jobs.html", jobs=db.list_jobs(), outbox=db.outbox_counts())
+
+    @app.get("/results/{external_id}", response_class=HTMLResponse)
+    def result(request: Request, external_id: str):
+        user = require_login(request)
+        if isinstance(user, RedirectResponse):
+            return user
+        job = db.get_job(external_id)
+        if not job:
+            raise HTTPException(404, f"{spec.name} has no result with this id")
+        return page(request, "result.html", job=job, rows=display_rows(job), file_names=[Path(f).name for f in job.files])
+
+    @app.get("/results/{external_id}/files/{index}")
+    def result_file(request: Request, external_id: str, index: int):
+        if not current_user(request):
+            raise HTTPException(401)
+        job = db.get_job(external_id)
+        if not job or not (0 <= index < len(job.files)) or not Path(job.files[index]).exists():
+            raise HTTPException(404)
+        return FileResponse(job.files[index], media_type="application/pdf", filename=Path(job.files[index]).name)
+
+    @app.post("/results/{external_id}/store")
+    def store(request: Request, external_id: str):
+        user = require_login(request)
+        if isinstance(user, RedirectResponse):
+            return user
+        job = db.get_job(external_id)
+        if not job:
+            raise HTTPException(404)
+        if job.status == "READY":
+            # A failed read has nothing to store: the employee confirms it is handled.
+            target = spec.store_target if job.error is None else "handled-manually"
+            if db.store(job, target, user.email, user.name):
+                horizon.task_stored(job.external_id, user.email)
+                worker.wake()  # send it to Horizon now, in the background
+                log.info("%s stored by %s", job.external_id, user.email)
+        return RedirectResponse(f"/results/{quote(external_id)}", status_code=303)
+
+    @app.get("/health")
+    def health():
+        counts = db.outbox_counts()
+        return JSONResponse(
+            {
+                "app": spec.name,
+                "reader": reader.name,
+                "horizon": "configured" if horizon.configured else "not configured",
+                "outbox_pending": counts.get("pending", 0),
+                "outbox_failed": counts.get("failed", 0),
+            }
+        )
+
+    return app
