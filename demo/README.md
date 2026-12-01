@@ -68,7 +68,7 @@ Each card shows:
 
 When you first open the demo, the board has these starting tasks:
 - 1 red: *Unclear invoice: Fjordtech ApS #A-2209* (HIRO, ready 4 days ago)
-- 2 green: *Policy read: Hansen Byg A/S – commercial property* (HIPPO) and *Route optimisation report* (HORSE)
+- 2 green: *Policy read: Hansen Byg A/S – commercial property* (HIPPO) and *Policy comparison: Hansen Byg A/S – 2025 vs 2026* (HORSE)
 - 2 orange: tasks that finish within about 20 seconds
 - 1 already completed by Peter Holm, in the **Completed** column
 
@@ -77,7 +77,7 @@ When you first open the demo, the board has these starting tasks:
 ## 4. Things to try
 
 **Watch the AI apps work**
-Just wait. About every 12 seconds, one of the apps starts a new task, and a message appears at the bottom of the screen (for example "HORSE started: Weekly logistics forecast"). The card appears in **Running**, its progress bar fills up, and after 8 to 22 seconds it moves to **Ready**.
+Just wait. About every 12 seconds, one of the apps starts a new task, and a message appears at the bottom of the screen (for example "HORSE started: Policy comparison: Østergaard Holding – motor fleet"). The card appears in **Running**, its progress bar fills up, and after 8 to 22 seconds it moves to **Ready**.
 
 **Open a task**
 Click anywhere on a card (or on its title) to open the task's own page. It shows:
@@ -99,7 +99,7 @@ Click **HIRO**, **HIPPO** or **HORSE** to see only that app's tasks. Click **All
 
 **See a task turn red**
 The 3-day rule would normally take 3 days to see. Click **Fast-forward 1 day** in the yellow *Demo controls* bar to move the demo clock forward:
-- *Route optimisation report* was ready 1 day ago. Click **Fast-forward 1 day** twice and it becomes red.
+- *Policy comparison: Hansen Byg A/S – 2025 vs 2026* was ready 1 day ago. Click **Fast-forward 1 day** twice and it becomes red.
 - The bar shows how far you have moved the clock: "Demo clock: +2 day(s)".
 
 ### Demo controls

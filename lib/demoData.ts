@@ -38,15 +38,16 @@ export const DEMO_JOBS: Record<AiAppName, readonly (readonly [title: string, des
   // extracts the most important features and stores them in the administrative tool.
   HIPPO: [
     ["Policy read: Hansen Byg A/S – commercial property", "Sum insured, deductible and 12 coverage lines extracted and stored in the administrative tool."],
-    ["Renewal read: Skov & Co – liability", "Changes from last year found: limit raised to DKK 10m. Stored in the administrative tool."],
+    ["Policy read: Skov & Co – liability", "Limit DKK 10m, 3 coverage lines and 2 exclusions extracted. Stored in the administrative tool."],
     ["Unclear policy: Nordic Freight – cargo", "2 exclusions could not be matched to a known clause. Needs an underwriter's check."],
     ["Policy batch: 14 motor fleet policies", "14 policies read and stored. 1 is missing the vehicle list."],
   ],
+  // HORSE compares an old and a new version of an insurance policy.
   HORSE: [
-    ["Weekly logistics forecast", "Expected shipments for next week."],
-    ["Route optimisation report", "New routes save an estimated 7% distance."],
-    ["Stock level warning", "3 items are expected to run out within 10 days."],
-    ["Delivery delay analysis", "Root causes for last week's late deliveries."],
+    ["Policy comparison: Østergaard Holding – motor fleet", "Old vs new: 2 vehicles removed, 1 added. Premium unchanged."],
+    ["Policy comparison: Hansen Byg A/S – 2025 vs 2026", "3 changes found: higher deductible, new flood exclusion, premium +8%."],
+    ["Unclear comparison: Nordic Freight – cargo", "The new policy has a clause with no match in the old one. Needs an underwriter's check."],
+    ["Policy comparison: Skov & Co – liability renewal", "Limit raised from DKK 5m to 10m. No other changes."],
   ],
 };
 

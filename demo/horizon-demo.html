@@ -223,15 +223,16 @@
     // extracts the most important features and stores them in the administrative tool.
     HIPPO: [
       ["Policy read: Hansen Byg A/S \u2013 commercial property", "Sum insured, deductible and 12 coverage lines extracted and stored in the administrative tool."],
-      ["Renewal read: Skov & Co \u2013 liability", "Changes from last year found: limit raised to DKK 10m. Stored in the administrative tool."],
+      ["Policy read: Skov & Co \u2013 liability", "Limit DKK 10m, 3 coverage lines and 2 exclusions extracted. Stored in the administrative tool."],
       ["Unclear policy: Nordic Freight \u2013 cargo", "2 exclusions could not be matched to a known clause. Needs an underwriter's check."],
       ["Policy batch: 14 motor fleet policies", "14 policies read and stored. 1 is missing the vehicle list."]
     ],
+    // HORSE compares an old and a new version of an insurance policy.
     HORSE: [
-      ["Weekly logistics forecast", "Expected shipments for next week."],
-      ["Route optimisation report", "New routes save an estimated 7% distance."],
-      ["Stock level warning", "3 items are expected to run out within 10 days."],
-      ["Delivery delay analysis", "Root causes for last week's late deliveries."]
+      ["Policy comparison: \xD8stergaard Holding \u2013 motor fleet", "Old vs new: 2 vehicles removed, 1 added. Premium unchanged."],
+      ["Policy comparison: Hansen Byg A/S \u2013 2025 vs 2026", "3 changes found: higher deductible, new flood exclusion, premium +8%."],
+      ["Unclear comparison: Nordic Freight \u2013 cargo", "The new policy has a clause with no match in the old one. Needs an underwriter's check."],
+      ["Policy comparison: Skov & Co \u2013 liability renewal", "Limit raised from DKK 5m to 10m. No other changes."]
     ]
   };
   function randomDemoJob(app, rand = Math.random) {

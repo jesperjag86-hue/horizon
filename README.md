@@ -4,6 +4,7 @@ Employees log in and see the tasks produced by the AI applications **HIRO**, **H
 
 - **HIRO** reads incoming invoices.
 - **HIPPO** reads insurance policies (underwriting lines), extracts the most important features and stores them in the administrative tool.
+- **HORSE** compares an old and a new version of an insurance policy and reports the differences.
 
 | Color | Meaning |
 |---|---|
