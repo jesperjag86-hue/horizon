@@ -59,7 +59,9 @@ const newExternalId = () => DEMO_PREFIX + randomBytes(8).toString("hex");
 
 /** A fake AI app starts a new task. Returns the toast message. */
 export async function createDemoTask(app?: AiAppName): Promise<string> {
-  const job = randomDemoJob(app);
+  const onBoard = await db.task.findMany({ select: { title: true, status: true } });
+  const busy = new Set(onBoard.filter((t) => t.status !== "DONE").map((t) => t.title));
+  const job = randomDemoJob(app, Math.random, busy, new Set(onBoard.map((t) => t.title)));
   const ids = await appIds();
   await db.task.create({
     data: {

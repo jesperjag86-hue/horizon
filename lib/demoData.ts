@@ -90,11 +90,23 @@ export const DEMO_JOBS: Record<AiAppName, readonly DemoJob[]> = {
   ],
 };
 
-/** A random job a fake AI app starts. The result is only used when it finishes. */
-export function randomDemoJob(app?: AiAppName, rand: () => number = Math.random) {
-  const name = app ?? AI_APPS[Math.floor(rand() * AI_APPS.length)];
-  const jobs = DEMO_JOBS[name];
-  return { app: name, ...jobs[Math.floor(rand() * jobs.length)] };
+/**
+ * A random job a fake AI app starts. The result is only used when it finishes.
+ * It prefers a PDF that is not on the board at all; then one that is only
+ * completed; a file that is still open (`busyFiles`) is picked only when
+ * every file is open, so the same PDF is not processed twice at once.
+ */
+export function randomDemoJob(
+  app?: AiAppName,
+  rand: () => number = Math.random,
+  busyFiles: ReadonlySet<string> = new Set(),
+  seenFiles: ReadonlySet<string> = busyFiles,
+) {
+  const candidates = (app ? [app] : [...AI_APPS]).flatMap((a) => DEMO_JOBS[a].map((j) => ({ app: a, ...j })));
+  const unseen = candidates.filter((j) => !seenFiles.has(j.title));
+  const notBusy = candidates.filter((j) => !busyFiles.has(j.title));
+  const pool = unseen.length ? unseen : notBusy.length ? notBusy : candidates;
+  return pool[Math.floor(rand() * pool.length)];
 }
 
 /** The result a fake AI app reports when it finishes the job with this title. */

@@ -287,10 +287,12 @@
       )
     ]
   };
-  function randomDemoJob(app, rand = Math.random) {
-    const name = app ?? AI_APPS[Math.floor(rand() * AI_APPS.length)];
-    const jobs = DEMO_JOBS[name];
-    return { app: name, ...jobs[Math.floor(rand() * jobs.length)] };
+  function randomDemoJob(app, rand = Math.random, busyFiles = /* @__PURE__ */ new Set(), seenFiles = busyFiles) {
+    const candidates = (app ? [app] : [...AI_APPS]).flatMap((a) => DEMO_JOBS[a].map((j) => ({ app: a, ...j })));
+    const unseen = candidates.filter((j) => !seenFiles.has(j.title));
+    const notBusy = candidates.filter((j) => !busyFiles.has(j.title));
+    const pool = unseen.length ? unseen : notBusy.length ? notBusy : candidates;
+    return pool[Math.floor(rand() * pool.length)];
   }
   function demoResultFor(app, title) {
     return DEMO_JOBS[app]?.find((j) => j.title === title)?.result ?? null;
@@ -485,7 +487,9 @@
     }
   }
   function createTask(app) {
-    const { app: name, title, task } = randomDemoJob(app);
+    const busy = new Set(state.tasks.filter((t) => t.status !== "DONE").map((t) => t.title));
+    const seen = new Set(state.tasks.map((t) => t.title));
+    const { app: name, title, task } = randomDemoJob(app, Math.random, busy, seen);
     state.tasks.push({
       id: crypto.randomUUID(),
       app: name,

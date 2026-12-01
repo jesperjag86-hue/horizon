@@ -32,6 +32,24 @@ describe("fake jobs", () => {
     expect(randomDemoJob("HORSE").app).toBe("HORSE");
   });
 
+  it("does not pick a file that is already open on the board", () => {
+    const allButOne = new Set(Object.values(DEMO_JOBS).flat().map((j) => j.title));
+    const free = DEMO_JOBS.HIPPO[2].title;
+    allButOne.delete(free);
+    for (let i = 0; i < 30; i++) expect(randomDemoJob(undefined, Math.random, allButOne).title).toBe(free);
+    // A file that is only completed is preferred over one that is still open.
+    const seen = new Set(Object.values(DEMO_JOBS).flat().map((j) => j.title));
+    for (let i = 0; i < 30; i++) expect(randomDemoJob(undefined, Math.random, allButOne, seen).title).toBe(free);
+    // A file not on the board at all is preferred over a completed one.
+    const seenButOne = new Set(seen);
+    const unseen = DEMO_JOBS.HIRO[3].title;
+    seenButOne.delete(unseen);
+    for (let i = 0; i < 30; i++) expect(randomDemoJob(undefined, Math.random, new Set(), seenButOne).title).toBe(unseen);
+    // If every file is busy it still returns a job.
+    const all = new Set(Object.values(DEMO_JOBS).flat().map((j) => j.title));
+    expect(randomDemoJob(undefined, Math.random, all).title).toBeTruthy();
+  });
+
   it("run time is stable per id and within range", () => {
     expect(demoRunMs("abc")).toBe(demoRunMs("abc"));
     for (const id of ["a", "b", "task-123", "cmabc0001xyz"]) {

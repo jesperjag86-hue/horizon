@@ -109,7 +109,9 @@ function save() {
 // ---------- Fake AI apps ----------
 
 function createTask(app?: AppName) {
-  const { app: name, title, task } = randomDemoJob(app);
+  const busy = new Set(state.tasks.filter((t) => t.status !== "DONE").map((t) => t.title));
+  const seen = new Set(state.tasks.map((t) => t.title));
+  const { app: name, title, task } = randomDemoJob(app, Math.random, busy, seen);
   state.tasks.push({
     id: crypto.randomUUID(),
     app: name,
