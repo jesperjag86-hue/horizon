@@ -66,8 +66,14 @@ export function TaskCard({ task, now }: { task: BoardTask; now: Date }) {
           {task.title}
         </Link>
       </h3>
-      {task.description && (
-        <p className="mt-1 line-clamp-3 text-sm break-words text-slate-600">{task.description}</p>
+      {task.result ? (
+        <p className="mt-1 line-clamp-3 text-sm break-words text-slate-600">
+          <strong className="font-semibold text-slate-900">Result:</strong> {task.result}
+        </p>
+      ) : (
+        task.description && (
+          <p className="mt-1 line-clamp-3 text-sm break-words text-slate-600">{task.description}</p>
+        )
       )}
       {task.progress !== null && <ProgressBar value={task.progress} className="mt-2.5 h-1" />}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">

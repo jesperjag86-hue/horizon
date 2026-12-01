@@ -15,6 +15,7 @@ describe("demo mode simulator", () => {
   it("reset creates the starting board and the demo accounts", async () => {
     await resetDemo();
     const tasks = await db.task.findMany({ include: { completedBy: true } });
+    expect(tasks.filter((t) => t.status === "RUNNING").every((t) => t.result === null)).toBe(true);
     const g = groupIntoColumns(tasks.map((t) => ({ ...t, completedBy: t.completedBy?.name })));
     expect([g.red.length, g.green.length, g.orange.length, g.grey.length]).toEqual([1, 2, 2, 1]);
     expect(g.grey[0].completedBy).toBe("Peter Holm");
@@ -30,6 +31,11 @@ describe("demo mode simulator", () => {
     const later = Date.now() + 60_000; // every fake job is done by now
     const events = await demoTick(later);
     expect(events.filter((e) => e.includes("finished"))).toHaveLength(2);
+
+    // Finished fake jobs now carry their result; the real job does not get one.
+    const finished = await db.task.findMany({ where: { status: "READY", readyAt: { gte: new Date(later) } } });
+    expect(finished).toHaveLength(2);
+    expect(finished.every((t) => t.result && t.result.length > 0)).toBe(true);
 
     const stillRunning = await db.task.findMany({ where: { status: "RUNNING" } });
     expect(stillRunning.map((t) => t.externalId)).toContain("real-job-1");

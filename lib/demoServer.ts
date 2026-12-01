@@ -17,6 +17,7 @@ import {
   DEMO_USERS,
   demoRunMs,
   initialDemoTasks,
+  demoResultFor,
   randomDemoJob,
   type DemoUser,
 } from "./demoData";
@@ -65,8 +66,8 @@ export async function createDemoTask(app?: AiAppName): Promise<string> {
       appId: ids[job.app],
       externalId: newExternalId(),
       title: job.title,
-      description: job.description,
-      status: "RUNNING",
+      description: job.task,
+      status: "RUNNING", // no result yet: it is added when the fake job finishes
     },
   });
   return `${job.app} started: ${job.title}`;
@@ -92,7 +93,7 @@ export async function demoTick(now: number = Date.now()): Promise<string[]> {
     if (now - t.createdAt.getTime() < demoRunMs(t.id)) continue;
     const { count } = await db.task.updateMany({
       where: { id: t.id, status: "RUNNING" },
-      data: { status: "READY", readyAt: new Date(now) },
+      data: { status: "READY", readyAt: new Date(now), result: demoResultFor(t.app.name, t.title) },
     });
     if (count) events.push(`${t.app.name} finished: ${t.title}`);
   }
@@ -140,6 +141,7 @@ export async function resetDemo(now: number = Date.now()) {
         externalId: newExternalId(),
         title: t.title,
         description: t.description,
+        result: t.result,
         status: t.status,
         createdAt: new Date(t.createdAt),
         readyAt: t.readyAt ? new Date(t.readyAt) : null,

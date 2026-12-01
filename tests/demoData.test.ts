@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { groupIntoColumns } from "@/lib/board";
+import { visibleResult } from "@/lib/board";
 import {
   DEMO_JOBS,
+  demoResultFor,
   DEMO_RUN_MS,
   DEMO_USERS,
   demoProgress,
@@ -25,7 +27,7 @@ describe("fake jobs", () => {
   it("random jobs come from the app's own list", () => {
     for (let i = 0; i < 50; i++) {
       const job = randomDemoJob();
-      expect(DEMO_JOBS[job.app].map(([t]) => t)).toContain(job.title);
+      expect(DEMO_JOBS[job.app].map((j) => j.title)).toContain(job.title);
     }
     expect(randomDemoJob("HORSE").app).toBe("HORSE");
   });
@@ -43,6 +45,38 @@ describe("fake jobs", () => {
     expect(demoProgress(1000, 10_000, 6000)).toBe(50);
     expect(demoProgress(1000, 10_000, 99_000)).toBe(100);
     expect(demoProgress(1000, 10_000, 0)).toBe(0);
+  });
+});
+
+describe("results", () => {
+  it("every job has a task and a result, and titles do not give the result away", () => {
+    for (const jobs of Object.values(DEMO_JOBS)) {
+      for (const j of jobs) {
+        expect(j.task.length).toBeGreaterThan(0);
+        expect(j.result.length).toBeGreaterThan(0);
+        expect(j.title).not.toMatch(/unclear|read:|changes/i);
+      }
+    }
+  });
+
+  it("finds the result a fake app reports when it finishes", () => {
+    const j = DEMO_JOBS.HORSE[1];
+    expect(demoResultFor("HORSE", j.title)).toBe(j.result);
+    expect(demoResultFor("HORSE", "no such job")).toBeNull();
+  });
+
+  it("running starting tasks have no result yet; the others do", () => {
+    for (const t of initialDemoTasks()) {
+      if (t.status === "RUNNING") expect(t.result).toBeNull();
+      else expect(t.result).toBeTruthy();
+    }
+  });
+
+  it("a result is never shown while the task is running", () => {
+    expect(visibleResult({ status: "RUNNING", result: "secret" })).toBeNull();
+    expect(visibleResult({ status: "READY", result: "Found it" })).toBe("Found it");
+    expect(visibleResult({ status: "DONE", result: "  " })).toBeNull();
+    expect(visibleResult({ status: "READY" })).toBeNull();
   });
 });
 

@@ -131,17 +131,25 @@ curl -X POST http://localhost:3000/api/v1/tasks \
 ```bash
 curl -X PATCH http://localhost:3000/api/v1/tasks/job-123 \
   -H "Authorization: Bearer $HIRO_KEY" -H "Content-Type: application/json" \
-  -d '{"status":"READY","resultUrl":"https://hiro.internal/results/123"}'
+  -d '{"status":"READY","result":"Supplier, amount DKK 12,480 and due date 15 Dec read. Ready to approve.","resultUrl":"https://hiro.internal/results/123"}'
 ```
 
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/v1/tasks` | Create a task (`status` = `RUNNING` by default, or `READY`). Re-posting the same `externalId` updates the task instead of making a duplicate. |
-| `PATCH` | `/api/v1/tasks/{externalId}` | Update `status`, `title`, `description` or `resultUrl` |
+| `PATCH` | `/api/v1/tasks/{externalId}` | Update `status`, `title`, `description`, `result` or `resultUrl` |
 | `GET` | `/api/v1/tasks/{externalId}` | Read one task. `status: "DONE"` means an employee has completed it. |
 | `GET` | `/api/v1/tasks` | List the app's open tasks |
 
-Fields: `externalId` (required on create), `title` (required on create), `description`, `resultUrl` (link to the AI output), `status`.
+Fields:
+- `externalId`: the app's own job id (required on create)
+- `title`: a neutral name for the task (required on create)
+- `description`: what the AI app is asked to do. Shown while the task is running.
+- `result`: what the AI app found. Send it together with `"status":"READY"`.
+- `resultUrl`: a link to the full AI output
+- `status`: `RUNNING` or `READY`
+
+**The result is only shown when the task is done.** While a task is `RUNNING`, the board and the task page show the `description`; nobody knows the result yet. When the app sets `READY`, the card shows the `result` instead, and the task page shows it in the **Result** section. Keep the title neutral (for example *Invoice: Fjordtech ApS #A-2209*, not *Unclear invoice …*), because the title is visible from the start.
 Responses: `401` bad key, `400` invalid body, `404` unknown task, `409` task already completed by an employee.
 
 The 3-day clock starts when the task first becomes `READY`. Updating the task again does not reset it.

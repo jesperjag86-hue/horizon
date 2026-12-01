@@ -62,7 +62,7 @@ The board has four columns. The most urgent column is on the left. In the first 
 
 Each card shows:
 - the AI app that produced the task (**HIRO**, **HIPPO** or **HORSE**)
-- the title and a short description
+- the title, and below it what the AI app is doing (while it runs) or its **Result** (once it is done)
 - its age: "Started 20 s ago", "Ready 2 h ago" or "Ready 4 days ago"
 - a **Mark complete** button on ready and overdue tasks, and a **Reopen** button on completed tasks
 
@@ -83,7 +83,7 @@ Just wait. About every 12 seconds, one of the apps starts a new task, and a mess
 Click anywhere on a card (or on its title) to open the task's own page. It shows:
 - the task text, the AI app, the status, and when it was started, became ready and was completed
 - **Process**: for a running task, a live progress bar. The AI app's actual steps will be shown here when the real AI applications are connected
-- **Result**: the AI app's output will be shown here when the real AI applications are connected
+- **Result**: what the AI app found. It appears only when the task is done; while it runs, the section says "Not ready yet"
 - **Mark complete** or **Reopen**, the same as on the card
 
 Click **← Back to board** or use the browser's back button to return. To open a task in a new browser tab, Cmd-click (Mac) or Ctrl-click (Windows) its title.

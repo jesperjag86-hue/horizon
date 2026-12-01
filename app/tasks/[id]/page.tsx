@@ -121,7 +121,16 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                     Open result ↗
                   </a>
                 )}
-                <ComingSoon>{DETAIL_TEXT.result(task.appName, task.status === "RUNNING")}</ComingSoon>
+                {task.result ? (
+                  <p className="rounded-md border-l-4 border-green-500 bg-green-50 px-4 py-3 leading-relaxed">
+                    {task.result}
+                  </p>
+                ) : (
+                  <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-sm text-slate-500">
+                    {task.status === "RUNNING" && <strong className="mb-1 block text-slate-900">Not ready yet</strong>}
+                    {DETAIL_TEXT.result(task.appName, task.status === "RUNNING")}
+                  </div>
+                )}
               </Panel>
             </>
           )}

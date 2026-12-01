@@ -4,6 +4,7 @@ export const createTaskSchema = z.object({
   externalId: z.string().min(1).max(200),
   title: z.string().min(1).max(300),
   description: z.string().max(10_000).optional(),
+  result: z.string().max(10_000).optional(),
   resultUrl: z.string().url().optional(),
   status: z.enum(["RUNNING", "READY"]).default("RUNNING"),
 });
@@ -12,6 +13,7 @@ export const updateTaskSchema = z
   .object({
     title: z.string().min(1).max(300).optional(),
     description: z.string().max(10_000).optional(),
+    result: z.string().max(10_000).optional(),
     resultUrl: z.string().url().optional(),
     status: z.enum(["RUNNING", "READY"]).optional(),
   })
@@ -23,6 +25,7 @@ export function serializeTask(task: {
   externalId: string;
   title: string;
   description: string | null;
+  result: string | null;
   resultUrl: string | null;
   status: string;
   createdAt: Date;
@@ -34,6 +37,7 @@ export function serializeTask(task: {
     externalId: task.externalId,
     title: task.title,
     description: task.description,
+    result: task.result,
     resultUrl: task.resultUrl,
     status: task.status,
     createdAt: task.createdAt.toISOString(),

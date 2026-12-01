@@ -92,6 +92,7 @@
   .state .dot { width: 10px; height: 10px; }
   .card h3 { margin: 0; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
   .card p { margin: 4px 0 0; font-size: 14px; color: #475569; }
+  .card p.result strong { color: var(--text); font-weight: 600; }
   .card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
   .age { font-size: 12px; color: var(--muted); }
   .small { font-size: 12px; padding: 4px 10px; border-radius: 6px; }
@@ -125,6 +126,7 @@
   .facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 20px; margin: 0; font-size: 14px; }
   .facts dt { color: var(--muted); }
   .facts dd { margin: 0; }
+  .result-text { margin: 0; padding: 14px 16px; border-left: 4px solid var(--green); background: var(--green-bg); border-radius: 6px; line-height: 1.5; }
   .placeholder { border: 1px dashed #cbd5e1; border-radius: 8px; padding: 20px; text-align: center; color: var(--muted); font-size: 14px; background: #f8fafc; }
   .placeholder strong { display: block; color: var(--text); margin-bottom: 4px; }
   .working { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 14px; color: #9a3412; }
@@ -211,35 +213,86 @@
     const e = email.trim().toLowerCase();
     return DEMO_USERS.find((u) => u.email === e) ?? null;
   }
+  var job = (title, task, result) => ({ title, task, result });
   var DEMO_JOBS = {
     // HIRO reads incoming invoices.
     HIRO: [
-      ["Unclear invoice: Fjordtech ApS #A-2209", "The amount does not match the purchase order. Needs a manual check."],
-      ["Invoice read: Nordlys Office Supplies #4471", "Supplier, amount DKK 12,480 and due date 15 Dec read. Ready to approve."],
-      ["Invoice batch: 23 supplier invoices", "23 invoices read and registered. 2 are missing a PO number."],
-      ["Credit note read: Bakken Transport #CN-118", "Credit note of DKK 3,200 read and linked to invoice #88123."]
+      job(
+        "Invoice: Fjordtech ApS #A-2209",
+        "Read the invoice and match it to the purchase order.",
+        "The amount does not match the purchase order. Needs a manual check."
+      ),
+      job(
+        "Invoice: Nordlys Office Supplies #4471",
+        "Read supplier, amount and due date.",
+        "Supplier, amount DKK 12,480 and due date 15 Dec read. Ready to approve."
+      ),
+      job(
+        "Invoice batch: 23 supplier invoices",
+        "Read and register 23 incoming invoices.",
+        "23 invoices read and registered. 2 are missing a PO number."
+      ),
+      job(
+        "Credit note: Bakken Transport #CN-118",
+        "Read the credit note and link it to the original invoice.",
+        "Credit note of DKK 3,200 read and linked to invoice #88123."
+      )
     ],
     // HIPPO is an underwriting (UW) line reader: it reads insurance policies,
     // extracts the most important features and stores them in the administrative tool.
     HIPPO: [
-      ["Policy read: Hansen Byg A/S \u2013 commercial property", "Sum insured, deductible and 12 coverage lines extracted and stored in the administrative tool."],
-      ["Policy read: Skov & Co \u2013 liability", "Limit DKK 10m, 3 coverage lines and 2 exclusions extracted. Stored in the administrative tool."],
-      ["Unclear policy: Nordic Freight \u2013 cargo", "2 exclusions could not be matched to a known clause. Needs an underwriter's check."],
-      ["Policy batch: 14 motor fleet policies", "14 policies read and stored. 1 is missing the vehicle list."]
+      job(
+        "Policy: Hansen Byg A/S \u2013 commercial property",
+        "Extract the key features and store them in the administrative tool.",
+        "Sum insured, deductible and 12 coverage lines extracted and stored in the administrative tool."
+      ),
+      job(
+        "Policy: Skov & Co \u2013 liability",
+        "Extract the key features and store them in the administrative tool.",
+        "Limit DKK 10m, 3 coverage lines and 2 exclusions extracted. Stored in the administrative tool."
+      ),
+      job(
+        "Policy: Nordic Freight \u2013 cargo",
+        "Extract the key features and store them in the administrative tool.",
+        "2 exclusions could not be matched to a known clause. Needs an underwriter's check."
+      ),
+      job(
+        "Policy batch: 14 motor fleet policies",
+        "Extract the key features of 14 policies and store them in the administrative tool.",
+        "14 policies read and stored. 1 is missing the vehicle list."
+      )
     ],
     // HORSE compares an old and a new version of an insurance policy.
     HORSE: [
-      ["Policy comparison: \xD8stergaard Holding \u2013 motor fleet", "Old vs new: 2 vehicles removed, 1 added. Premium unchanged."],
-      ["Policy comparison: Hansen Byg A/S \u2013 2025 vs 2026", "3 changes found: higher deductible, new flood exclusion, premium +8%."],
-      ["Unclear comparison: Nordic Freight \u2013 cargo", "The new policy has a clause with no match in the old one. Needs an underwriter's check."],
-      ["Policy comparison: Skov & Co \u2013 liability renewal", "Limit raised from DKK 5m to 10m. No other changes."]
+      job(
+        "Policy comparison: \xD8stergaard Holding \u2013 motor fleet",
+        "Compare the old and the new policy.",
+        "2 vehicles removed, 1 added. Premium unchanged."
+      ),
+      job(
+        "Policy comparison: Hansen Byg A/S \u2013 2025 vs 2026",
+        "Compare the 2025 and the 2026 policy.",
+        "3 changes found: higher deductible, new flood exclusion, premium +8%."
+      ),
+      job(
+        "Policy comparison: Nordic Freight \u2013 cargo",
+        "Compare the old and the new policy.",
+        "The new policy has a clause with no match in the old one. Needs an underwriter's check."
+      ),
+      job(
+        "Policy comparison: Skov & Co \u2013 liability renewal",
+        "Compare the old and the new policy.",
+        "Limit raised from DKK 5m to 10m. No other changes."
+      )
     ]
   };
   function randomDemoJob(app, rand = Math.random) {
     const name = app ?? AI_APPS[Math.floor(rand() * AI_APPS.length)];
     const jobs = DEMO_JOBS[name];
-    const [title, description] = jobs[Math.floor(rand() * jobs.length)];
-    return { app: name, title, description };
+    return { app: name, ...jobs[Math.floor(rand() * jobs.length)] };
+  }
+  function demoResultFor(app, title) {
+    return DEMO_JOBS[app]?.find((j) => j.title === title)?.result ?? null;
   }
   var DEMO_RUN_MS = { min: 8e3, max: 22e3 };
   var DEMO_MAX_OPEN = 14;
@@ -248,10 +301,13 @@
     return Math.round(Math.min(100, Math.max(0, (now2 - startedAt) / runMs * 100)));
   }
   function initialDemoTasks(now2 = Date.now()) {
-    const job = (app, i) => ({ app, title: DEMO_JOBS[app][i][0], description: DEMO_JOBS[app][i][1] });
+    const job2 = (app, i) => {
+      const j = DEMO_JOBS[app][i];
+      return { app, title: j.title, description: j.task, result: j.result };
+    };
     const ready = (key, app, i, readyAgo) => ({
       key,
-      ...job(app, i),
+      ...job2(app, i),
       status: "READY",
       createdAt: now2 - readyAgo - 36e5,
       readyAt: now2 - readyAgo,
@@ -260,7 +316,8 @@
     });
     const running = (key, app, i, startedAgo) => ({
       key,
-      ...job(app, i),
+      ...job2(app, i),
+      result: null,
       status: "RUNNING",
       createdAt: now2 - startedAgo,
       readyAt: null,
@@ -278,7 +335,7 @@
       running("start-5", "HIRO", 1, 12e3),
       {
         key: "start-6",
-        ...job("HIPPO", 1),
+        ...job2("HIPPO", 1),
         status: "DONE",
         createdAt: now2 - 3 * DAY - 36e5,
         readyAt: now2 - 3 * DAY,
@@ -316,6 +373,10 @@
     { color: "orange", title: "Running", hint: "AI is still working" },
     { color: "grey", title: "Completed", hint: "Handled by an employee" }
   ];
+  function visibleResult(task) {
+    if (task.status === "RUNNING") return null;
+    return task.result?.trim() ? task.result : null;
+  }
   function taskAction(status) {
     if (status === "READY") return "complete";
     if (status === "DONE") return "reopen";
@@ -357,7 +418,9 @@
     comingSoon: "Coming soon",
     working: (app) => `${app} is working on this task\u2026`,
     process: (app) => `The steps ${app} takes to solve this task will be shown here when the AI applications are connected.`,
-    result: (app, running) => running ? `The result will appear here when ${app} has finished.` : `${app}'s result for this task will be shown here when the AI applications are connected.`
+    /** Shown in the Result section while there is no result to show. */
+    result: (app, running) => running ? `The result will appear here when ${app} has finished.` : `${app} did not send a result for this task.`,
+    resultLabel: "Result"
   };
   function taskFacts(task, now2 = Date.now()) {
     const when = (d) => d ? `${formatDateTime(d)} (${timeAgo(d, now2)})` : "Not yet";
@@ -390,6 +453,7 @@
         app: t.app,
         title: t.title,
         description: t.description,
+        result: t.result,
         status: t.status,
         createdAt: t.createdAt,
         readyAt: t.readyAt,
@@ -414,12 +478,14 @@
     }
   }
   function createTask(app) {
-    const { app: name, title, description } = randomDemoJob(app);
+    const { app: name, title, task } = randomDemoJob(app);
     state.tasks.push({
       id: crypto.randomUUID(),
       app: name,
       title,
-      description,
+      description: task,
+      result: null,
+      // unknown until the fake AI app has finished
       status: "RUNNING",
       createdAt: now(),
       readyAt: null,
@@ -436,6 +502,7 @@
         if (t.status === "RUNNING" && now() - t.createdAt >= t.runMs) {
           t.status = "READY";
           t.readyAt = now();
+          t.result = demoResultFor(t.app, t.title);
           changed = true;
           toast(`${t.app} finished: ${t.title}`);
         }
@@ -495,13 +562,15 @@
     }
     const { el } = entry;
     const c = colorOf(t);
-    const sig = [c, t.status, t.app, t.title, t.description].join("|");
+    const result = visibleResult(t);
+    const sig = [c, t.status, t.app, t.title, t.description, result].join("|");
     if (entry.sig !== sig) {
       entry.sig = sig;
       el.className = `card ${c}` + (el.classList.contains("enter") ? " enter" : "");
       el.innerHTML = `
       <div class="card-top"><span class="badge">${t.app}</span>${stateChip(c)}</div>
-      <h3><a href="#task/${t.id}">${esc(t.title)}</a></h3><p>${esc(t.description)}</p>
+      <h3><a href="#task/${t.id}">${esc(t.title)}</a></h3>
+      ${result ? `<p class="result"><strong>Result:</strong> ${esc(result)}</p>` : `<p>${esc(t.description)}</p>`}
       ${t.status === "RUNNING" ? `<div class="progress"><div style="width:0%"></div></div>` : ""}
       <div class="card-foot"><span class="age"></span>${actionButton(t)}</div>`;
     }
@@ -586,7 +655,8 @@
     const c = colorOf(t);
     const running = t.status === "RUNNING";
     const facts = taskFacts(t, now());
-    const sig = [t.id, c, t.status, t.completedBy].join("|");
+    const result = visibleResult(t);
+    const sig = [t.id, c, t.status, t.completedBy, result].join("|");
     if (detailSig !== sig) {
       detailSig = sig;
       box.innerHTML = `
@@ -613,7 +683,7 @@
 
       <section class="panel">
         <h2>Result</h2>
-        <div class="placeholder"><strong>${DETAIL_TEXT.comingSoon}</strong>${DETAIL_TEXT.result(t.app, running)}</div>
+        ${result ? `<p class="result-text">${esc(result)}</p>` : `<div class="placeholder">${running ? `<strong>Not ready yet</strong>` : ""}${DETAIL_TEXT.result(t.app, running)}</div>`}
       </section>`;
     }
     const field = (f) => box.querySelector(`[data-f="${f}"]`);

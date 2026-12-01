@@ -39,6 +39,7 @@ async function runApp(app: { name: string; key: string }, count: number) {
     await sleep(3000 + Math.random() * 7000);
     await call(app.key, "PATCH", `/tasks/${externalId}`, {
       status: "READY",
+      result: `Simulated result from ${app.name} for job #${i}.`,
       resultUrl: `https://example.com/${app.name.toLowerCase()}/${externalId}`,
     });
     console.log(`[${app.name}] finished ${externalId} (green)`);

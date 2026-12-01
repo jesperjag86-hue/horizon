@@ -86,6 +86,6 @@ describe("detail page texts", () => {
 
   it("result placeholder depends on whether the task is running", () => {
     expect(DETAIL_TEXT.result("HIPPO", true)).toContain("when HIPPO has finished");
-    expect(DETAIL_TEXT.result("HIPPO", false)).toContain("AI applications are connected");
+    expect(DETAIL_TEXT.result("HIPPO", false)).toBe("HIPPO did not send a result for this task.");
   });
 });

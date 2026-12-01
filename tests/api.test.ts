@@ -37,9 +37,13 @@ describe("AI app API", () => {
     expect(created.status).toBe(201);
     expect((await created.json()).status).toBe("RUNNING");
 
-    const patched = await PATCH(req("PATCH", { status: "READY", resultUrl: "https://example.com/r" }), ctx("job-1"));
+    const patched = await PATCH(
+      req("PATCH", { status: "READY", result: "4 candidates match", resultUrl: "https://example.com/r" }),
+      ctx("job-1"),
+    );
     const body = await patched.json();
     expect(body.status).toBe("READY");
+    expect(body.result).toBe("4 candidates match");
     expect(body.readyAt).not.toBeNull();
   });
 

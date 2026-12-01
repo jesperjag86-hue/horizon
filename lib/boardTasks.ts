@@ -3,7 +3,7 @@
  * task page show. Server only.
  */
 import { db } from "./db";
-import { taskColor, type TaskColor } from "./board";
+import { taskColor, visibleResult, type TaskColor } from "./board";
 import { demoProgress, demoRunMs } from "./demoData";
 import { DEMO_PREFIX } from "./demoServer";
 
@@ -11,6 +11,8 @@ export type BoardTask = {
   id: string;
   title: string;
   description: string | null;
+  /** The AI app's result; null while the task is running. */
+  result: string | null;
   resultUrl: string | null;
   status: string;
   appName: string;
@@ -41,6 +43,7 @@ export function toBoardTask(t: TaskRow, now: Date, demoMode: boolean): BoardTask
     id: t.id,
     title: t.title,
     description: t.description,
+    result: visibleResult(t),
     resultUrl: t.resultUrl,
     status: t.status,
     appName: t.app.name,

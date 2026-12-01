@@ -43,6 +43,15 @@ export const COLUMNS: readonly { color: TaskColor; title: string; hint: string }
   { color: "grey", title: "Completed", hint: "Handled by an employee" },
 ];
 
+/**
+ * The AI app's result, or null while it is still running: a result is only
+ * known (and only shown) once the AI app has finished.
+ */
+export function visibleResult(task: { status: string; result?: string | null }): string | null {
+  if (task.status === "RUNNING") return null;
+  return task.result?.trim() ? task.result : null;
+}
+
 /** Which button a task offers: complete a ready task, reopen a completed one. */
 export function taskAction(status: string): "complete" | "reopen" | null {
   if (status === "READY") return "complete";
@@ -110,10 +119,10 @@ export const DETAIL_TEXT = {
   working: (app: string) => `${app} is working on this task…`,
   process: (app: string) =>
     `The steps ${app} takes to solve this task will be shown here when the AI applications are connected.`,
+  /** Shown in the Result section while there is no result to show. */
   result: (app: string, running: boolean) =>
-    running
-      ? `The result will appear here when ${app} has finished.`
-      : `${app}'s result for this task will be shown here when the AI applications are connected.`,
+    running ? `The result will appear here when ${app} has finished.` : `${app} did not send a result for this task.`,
+  resultLabel: "Result",
 } as const;
 
 /** Rows of the "Task" facts list on the detail page. */

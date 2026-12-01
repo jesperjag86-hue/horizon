@@ -12,6 +12,7 @@ import {
   DEMO_PASSWORD,
   DEMO_RUN_MS,
   demoProgress,
+  demoResultFor,
   findDemoUser,
   initialDemoTasks,
   randomDemoJob,
@@ -25,6 +26,7 @@ import {
   taskAction,
   taskColor,
   taskFacts,
+  visibleResult,
   type TaskColor,
 } from "../../lib/board";
 
@@ -39,7 +41,8 @@ interface DemoTask {
   id: string;
   app: AppName;
   title: string;
-  description: string;
+  description: string; // what the AI app is asked to do
+  result: string | null; // what it found; only known once it has finished
   status: "RUNNING" | "READY" | "DONE";
   createdAt: number;
   readyAt: number | null;
@@ -74,6 +77,7 @@ function freshState(): DemoState {
       app: t.app,
       title: t.title,
       description: t.description,
+      result: t.result,
       status: t.status,
       createdAt: t.createdAt,
       readyAt: t.readyAt,
@@ -104,12 +108,13 @@ function save() {
 // ---------- Fake AI apps ----------
 
 function createTask(app?: AppName) {
-  const { app: name, title, description } = randomDemoJob(app);
+  const { app: name, title, task } = randomDemoJob(app);
   state.tasks.push({
     id: crypto.randomUUID(),
     app: name,
     title,
-    description,
+    description: task,
+    result: null, // unknown until the fake AI app has finished
     status: "RUNNING",
     createdAt: now(),
     readyAt: null,
@@ -127,6 +132,7 @@ function tick() {
       if (t.status === "RUNNING" && now() - t.createdAt >= t.runMs) {
         t.status = "READY";
         t.readyAt = now();
+        t.result = demoResultFor(t.app, t.title); // the AI app reports its result
         changed = true;
         toast(`${t.app} finished: ${t.title}`);
       }
@@ -205,13 +211,15 @@ function cardFor(t: DemoTask): HTMLElement {
   }
   const { el } = entry;
   const c = colorOf(t);
-  const sig = [c, t.status, t.app, t.title, t.description].join("|");
+  const result = visibleResult(t);
+  const sig = [c, t.status, t.app, t.title, t.description, result].join("|");
   if (entry.sig !== sig) {
     entry.sig = sig;
     el.className = `card ${c}` + (el.classList.contains("enter") ? " enter" : "");
     el.innerHTML = `
       <div class="card-top"><span class="badge">${t.app}</span>${stateChip(c)}</div>
-      <h3><a href="#task/${t.id}">${esc(t.title)}</a></h3><p>${esc(t.description)}</p>
+      <h3><a href="#task/${t.id}">${esc(t.title)}</a></h3>
+      ${result ? `<p class="result"><strong>Result:</strong> ${esc(result)}</p>` : `<p>${esc(t.description)}</p>`}
       ${t.status === "RUNNING" ? `<div class="progress"><div style="width:0%"></div></div>` : ""}
       <div class="card-foot"><span class="age"></span>${actionButton(t)}</div>`;
   }
@@ -318,7 +326,8 @@ function renderDetail() {
   const c = colorOf(t);
   const running = t.status === "RUNNING";
   const facts = taskFacts(t, now());
-  const sig = [t.id, c, t.status, t.completedBy].join("|");
+  const result = visibleResult(t);
+  const sig = [t.id, c, t.status, t.completedBy, result].join("|");
   if (detailSig !== sig) {
     detailSig = sig;
     box.innerHTML = `
@@ -349,7 +358,11 @@ function renderDetail() {
 
       <section class="panel">
         <h2>Result</h2>
-        <div class="placeholder"><strong>${DETAIL_TEXT.comingSoon}</strong>${DETAIL_TEXT.result(t.app, running)}</div>
+        ${
+          result
+            ? `<p class="result-text">${esc(result)}</p>`
+            : `<div class="placeholder">${running ? `<strong>Not ready yet</strong>` : ""}${DETAIL_TEXT.result(t.app, running)}</div>`
+        }
       </section>`;
   }
 

@@ -32,7 +32,8 @@ model Task {
   app           AiApp     @relation(fields: [appId], references: [id])
   externalId    String
   title         String
-  description   String?
+  description   String? // what the AI app is asked to do
+  result        String? // the AI app's result; sent when the task is ready
   resultUrl     String?
   status        String    @default("RUNNING") // RUNNING | READY | DONE
   createdAt     DateTime  @default(now())
