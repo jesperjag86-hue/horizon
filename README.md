@@ -8,7 +8,29 @@
 - **Horizon shows the status by color.** 🟠 The AI is still reading. 🟢 The result is ready for an employee. 🔴 It has waited more than 3 days. ⚪ It is completed.
 - **People only validate.** Clicking a task opens it in the AI app that made it. There an employee checks the result and stores it, for example in the finance system or the administrative tool. Horizon then moves the task to **Completed**, with who did it and when.
 - **Built to grow.** Each AI app runs and is deployed on its own, and talks to Horizon through a simple API with three calls: *started*, *ready*, *stored*. New AI apps join the same way.
+- **The gain.** A faster back-office with fewer staff hours per document, higher throughput, lower latency and fewer manual errors. See [Why Horizon](#why-horizon-the-business-case).
 - **Next step: the mail handler.** It reads the incoming mail and forwards each PDF to the right AI app automatically. From email to result, everything runs by itself; a person is needed only to validate (and to route the rare mail the handler is unsure about). See [To do](#to-do).
+
+## Why Horizon: the business case
+
+Horizon, the AI apps and the mail handler together turn back-office document work from manual handling into **checking**. People no longer sort mail, retype invoices or compare policies line by line; they validate what the AI prepared.
+
+| Benefit | How |
+|---|---|
+| **Faster back-office** | PDFs are read the moment they arrive: seconds to minutes, not hours or days in someone's inbox. The board shows at once what is ready and what is late. |
+| **Fewer staff hours per document** | Sorting, forwarding, retyping and comparing are done by the mail handler and the AI apps. Staff spend time only on validation, so the same volume needs fewer people, or the same people handle much more and move to higher-value work. |
+| **Higher throughput** | The AI apps work in parallel, around the clock, and don't slow down at month-end or renewal peaks. Volume can grow without growing the team at the same rate. |
+| **Lower latency** | The time from "mail received" to "result stored" drops, because no step waits for a person except the final check. The red 3-day rule makes sure nothing waits unnoticed. |
+| **Fewer manual errors** | No retyping of amounts, dates or policy terms. The AI flags what it is unsure about ("Needs a manual check", "Needs an underwriter's check"), and every result is still checked by a person before it is stored. Every step is logged, with who stored what and when. |
+
+**How to prove it.** Measure before and after rollout, per AI app:
+- the time from mail received to result stored (latency)
+- the documents handled per employee per day (throughput)
+- the staff hours per document
+- the share of results changed or rejected at validation (quality)
+- the share of mails routed automatically
+
+Horizon already records the timestamps needed (started, ready, completed, and by whom). The mail handler plan adds the routing numbers.
 
 | Color | Meaning |
 |---|---|
