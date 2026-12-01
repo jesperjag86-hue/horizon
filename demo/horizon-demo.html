@@ -432,9 +432,16 @@
     if (result) return { kind: "result", text: result };
     return task.description ? { kind: "description", text: task.description } : null;
   }
-  function openTarget(task, horizonHref) {
-    if (task.status !== "RUNNING" && task.resultUrl) return { href: task.resultUrl, inApp: true };
+  function openTarget(task, horizonHref, demoUser) {
+    if (task.status !== "RUNNING" && task.resultUrl) {
+      return { href: demoUser ? withDemoUser(task.resultUrl, demoUser) : task.resultUrl, inApp: true };
+    }
     return { href: horizonHref, inApp: false };
+  }
+  function withDemoUser(url, email) {
+    const [base, hash = ""] = url.split("#");
+    const sep = base.includes("?") ? "&" : "?";
+    return `${base}${sep}demo_user=${encodeURIComponent(email)}${hash ? `#${hash}` : ""}`;
   }
   function openInAppLabel(app, status) {
     return status === "DONE" ? `View in ${app}` : `Open in ${app}`;

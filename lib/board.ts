@@ -77,9 +77,23 @@ export function cardSummary(task: {
 export function openTarget(
   task: { status: string; resultUrl?: string | null },
   horizonHref: string,
+  demoUser?: string | null,
 ): { href: string; inApp: boolean } {
-  if (task.status !== "RUNNING" && task.resultUrl) return { href: task.resultUrl, inApp: true };
+  if (task.status !== "RUNNING" && task.resultUrl) {
+    return { href: demoUser ? withDemoUser(task.resultUrl, demoUser) : task.resultUrl, inApp: true };
+  }
   return { href: horizonHref, inApp: false };
+}
+
+/**
+ * Demo mode only: tells the AI app who is clicking, so it opens the task at
+ * once instead of asking for a login (the AI apps accept this only in their
+ * own demo mode). In production the AI app asks for a login (later: single sign-on).
+ */
+export function withDemoUser(url: string, email: string): string {
+  const [base, hash = ""] = url.split("#");
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}demo_user=${encodeURIComponent(email)}${hash ? `#${hash}` : ""}`;
 }
 
 /** Button text for going to the AI app: store a ready result, or view a stored one. */

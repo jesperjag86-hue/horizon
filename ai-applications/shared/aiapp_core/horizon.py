@@ -21,7 +21,7 @@ from .db import Database, now_iso
 log = logging.getLogger("aiapp.horizon")
 
 # Wait before retry number 1, 2, 3, ... (then the last value).
-BACKOFF_SECONDS = [5, 30, 120, 600]
+BACKOFF_SECONDS = [5, 15, 30, 60]
 
 
 @dataclass
@@ -107,6 +107,10 @@ class Horizon:
                 # 400, 404, other 409: retrying the same call cannot succeed.
                 log.error("Horizon refused %s %s: HTTP %s %s", row["method"], row["path"], resp.status, resp.body[:300])
                 self.db.outbox_result(row["id"], "failed", attempts, f"HTTP {resp.status}: {resp.body[:300]}", None)
+
+    def retry_now(self) -> None:
+        """Horizon is reachable again (it just called us): stop waiting and resend."""
+        self.db.clear_retry_waits()
 
     def _retry_later(self, row: Any, attempts: int, error: str, now: datetime) -> None:
         wait = BACKOFF_SECONDS[min(attempts - 1, len(BACKOFF_SECONDS) - 1)]

@@ -149,7 +149,7 @@ Response: `200 OK`. The task moves to **Completed** in Horizon, showing who stor
 | `401` | Missing or wrong API key | Stop and alert. The key may have been regenerated. |
 | `404` | No task with this `externalId` for this app | Send the `POST` first, then retry. |
 | `409` | The task is already completed, or `DONE` was sent while it is still running | Stop. For an already completed task there is nothing left to do. |
-| `5xx` / network error | Horizon unavailable | Retry with backoff, for example after 5 s, 30 s, 2 min, then 10 min. |
+| `5xx` / network error | Horizon unavailable | Retry with backoff, for example after 5 s, 15 s, 30 s, then every minute. |
 
 **Safe retries:** posting the same `externalId` again updates the task instead of creating a duplicate. Re-sending the same call is safe, and so is retrying after a timeout. A repeated `DONE` gets `409`, which the app can treat as success.
 

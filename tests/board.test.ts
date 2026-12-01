@@ -64,7 +64,14 @@ describe("openTarget", () => {
     expect(openTarget({ status: "READY", resultUrl: null }, "/tasks/1")).toEqual({ href: "/tasks/1", inApp: false });
   });
 
-  it("labels the button by status", () => {
+  it("in demo mode, the link tells the AI app who is clicking", () => {
+    const t = openTarget({ status: "READY", resultUrl: "http://hiro.test/results/1" }, "/tasks/1", "anna@horizon.demo");
+    expect(t.href).toBe("http://hiro.test/results/1?demo_user=anna%40horizon.demo");
+    // Running tasks still open Horizon's own page.
+    expect(openTarget({ status: "RUNNING", resultUrl: "http://x/r" }, "/tasks/1", "a@b").href).toBe("/tasks/1");
+  });
+
+    it("labels the button by status", () => {
     expect(openInAppLabel("HIRO", "READY")).toBe("Open in HIRO");
     expect(openInAppLabel("HIRO", "DONE")).toBe("View in HIRO");
   });

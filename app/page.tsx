@@ -35,6 +35,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   const showAllCompleted = params.view === "completed";
   const now = new Date();
   const demo = isDemoMode();
+  const demoUser = demo ? session.user.email : null;
   const appWhere = appFilter ? { app: { name: appFilter } } : {};
 
   const [openRows, doneRows, doneTotal] = await Promise.all([
@@ -101,7 +102,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {tasks.map((t) => (
-                  <TaskCard key={t.id} task={t} now={now} />
+                  <TaskCard key={t.id} task={t} now={now} demoUser={demoUser} />
                 ))}
               </div>
             )}
@@ -127,7 +128,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
                         Nothing here
                       </p>
                     ) : (
-                      list.map((t) => <TaskCard key={t.id} task={t} now={now} />)
+                      list.map((t) => <TaskCard key={t.id} task={t} now={now} demoUser={demoUser} />)
                     )}
                     {isDone && doneTotal > list.length && (
                       <Link

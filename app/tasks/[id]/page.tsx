@@ -77,7 +77,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 <h1 className="mt-2.5 mb-1 text-2xl font-semibold break-words">{task.title}</h1>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-sm text-slate-500">{ageText(task, now)}</span>
-                  <OpenInAppButton task={task} size="md" />
+                  <OpenInAppButton task={task} size="md" demoUser={demo ? session.user.email : null} />
                 </div>
               </div>
 

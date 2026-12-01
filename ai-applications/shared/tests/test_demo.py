@@ -138,3 +138,41 @@ def test_one_click_login_only_in_demo_mode(tmp_path: Path):
     with TestClient(normal) as client:
         assert "Log in as" not in client.get("/login").text
         assert client.post("/login/demo", data={"email": "anna@horizon.demo"}).status_code == 404
+
+
+def test_link_from_horizon_opens_the_task_without_a_login_in_demo_mode(tmp_path: Path):
+    app, _ = demo_app(tmp_path)
+    app.state.worker.demo.feed()
+    app.state.worker.run_once(wait=True)
+    ext = app.state.db.list_jobs()[0].external_id
+    with TestClient(app) as client:
+        r = client.get(f"/results/{ext}?demo_user=peter@horizon.demo", follow_redirects=False)
+        assert r.status_code == 303 and r.headers["location"] == f"/results/{ext}"
+        page = client.get(f"/results/{ext}")
+        assert "Store it" in page.text and "Peter Holm" in page.text
+        # An unknown user still gets the login page.
+        client.post("/logout")
+        r = client.get(f"/results/{ext}?demo_user=someone@else.com", follow_redirects=False)
+        assert r.headers["location"].startswith("/login")
+
+
+def test_demo_user_links_are_ignored_outside_demo_mode(tmp_path: Path):
+    app = create_app(SPEC, make_settings(tmp_path), sender=FakeHorizon(), start_worker=False)
+    with TestClient(app) as client:
+        r = client.get("/results/x?demo_user=anna@horizon.demo", follow_redirects=False)
+        assert r.headers["location"] == "/login?next=/results/x"
+
+
+def test_a_call_from_horizon_makes_waiting_updates_go_out_at_once(tmp_path: Path):
+    from aiapp_core.horizon import HttpResponse
+
+    app, fake = demo_app(tmp_path)
+    app.state.horizon.task_started("e1", "a.pdf", "Read")
+    fake.responses = [ConnectionError("Horizon is down")]
+    app.state.horizon.flush()
+    assert app.state.db.pending_outbox()[0]["next_attempt_at"] is not None  # waiting to retry
+
+    with TestClient(app) as client:
+        client.get("/demo/status", headers={"x-demo-token": TOKEN})  # Horizon is back
+    app.state.horizon.flush()
+    assert app.state.db.outbox_counts() == {"sent": 1}

@@ -225,6 +225,11 @@ class Database:
             rows = c.execute("SELECT state, COUNT(*) n FROM outbox GROUP BY state").fetchall()
         return {r["state"]: r["n"] for r in rows}
 
+    def clear_retry_waits(self) -> int:
+        with self.conn() as c:
+            cur = c.execute("UPDATE outbox SET next_attempt_at = NULL WHERE state = 'pending' AND next_attempt_at IS NOT NULL")
+            return cur.rowcount
+
     def outbox_result(
         self, row_id: int, state: str, attempts: int, error: str | None, next_attempt_at: str | None
     ) -> None:

@@ -83,6 +83,12 @@ def create_app(
         )
 
     def require_login(request: Request) -> User | RedirectResponse:
+        # Demo mode: a link from Horizon carries ?demo_user=<email>, so the task
+        # opens at once instead of asking for a login. Only for configured users.
+        demo_email = request.query_params.get("demo_user", "").strip().lower()
+        if settings.demo_mode and demo_email in settings.users:
+            request.session["email"] = demo_email
+            return RedirectResponse(request.url.path, status_code=303)  # same page, without the parameter
         user = current_user(request)
         if user:
             return user
@@ -177,6 +183,10 @@ def create_app(
             raise HTTPException(403, "Wrong demo control token")
 
     def demo_status() -> dict[str, Any]:
+        # Horizon is calling us, so it is reachable: send anything that is waiting now.
+        if db.pending_outbox():
+            horizon.retry_now()
+            worker.wake()
         return {"app": spec.name, "paused": worker.paused, "open": len(db.open_titles())}
 
     @app.get("/demo/status")

@@ -29,8 +29,17 @@ export function AppBadge({ name }: { name: string }) {
  * Results are stored in the AI app, not in Horizon. This button takes the
  * employee to the AI app's result page; storing there completes the task.
  */
-export function OpenInAppButton({ task, size = "sm" }: { task: BoardTask; size?: "sm" | "md" }) {
-  const target = openTarget(task, `/tasks/${task.id}`);
+export function OpenInAppButton({
+  task,
+  size = "sm",
+  demoUser,
+}: {
+  task: BoardTask;
+  size?: "sm" | "md";
+  /** Demo mode: the logged-in user's email, so the AI app opens the task without a login. */
+  demoUser?: string | null;
+}) {
+  const target = openTarget(task, `/tasks/${task.id}`, demoUser);
   if (!target.inApp) return null;
   const pad = size === "md" ? "px-3.5 py-1.5 text-sm" : "px-2.5 py-1 text-xs";
   const primary = task.status !== "DONE";
@@ -48,9 +57,9 @@ export function OpenInAppButton({ task, size = "sm" }: { task: BoardTask; size?:
   );
 }
 
-export function TaskCard({ task, now }: { task: BoardTask; now: Date }) {
+export function TaskCard({ task, now, demoUser }: { task: BoardTask; now: Date; demoUser?: string | null }) {
   // A ready or completed task opens the AI app's result page; a running one opens Horizon's task page.
-  const target = openTarget(task, `/tasks/${task.id}`);
+  const target = openTarget(task, `/tasks/${task.id}`, demoUser);
   const linkClass = "after:absolute after:inset-0 hover:underline";
   const title = (
     <h3 className="font-medium [overflow-wrap:anywhere]">
@@ -101,7 +110,7 @@ export function TaskCard({ task, now }: { task: BoardTask; now: Date }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-slate-500">{ageText(task, now)}</span>
         <div className="relative z-10 flex gap-2">
-          <OpenInAppButton task={task} />
+          <OpenInAppButton task={task} demoUser={demoUser} />
         </div>
       </div>
     </article>
