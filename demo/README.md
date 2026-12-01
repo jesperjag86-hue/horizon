@@ -77,6 +77,15 @@ When you first open the demo, the board has these starting tasks:
 **Watch the AI apps work**
 Just wait. About every 12 seconds, one of the apps starts a new task, and a message appears at the bottom of the screen (for example "HORSE started: Weekly logistics forecast"). The card appears in **Running**, its progress bar fills up, and after 8 to 22 seconds it moves to **Ready**.
 
+**Open a task**
+Click anywhere on a card (or on its title) to open the task's own page. It shows:
+- the task text, the AI app, the status, and when it was started, became ready and was completed
+- **Process**: for a running task, a live progress bar. The AI app's actual steps will be shown here when the real AI applications are connected
+- **Result**: the AI app's output will be shown here when the real AI applications are connected
+- **Mark complete** or **Reopen**, the same as on the card
+
+Click **← Back to board** or use the browser's back button to return. To open a task in a new browser tab, Cmd-click (Mac) or Ctrl-click (Windows) its title.
+
 **Complete a task**
 Click **Mark complete** on a green or red card. The card moves to the top of the **Completed** column and shows "Completed just now by Anna Jensen".
 
