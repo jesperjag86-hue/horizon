@@ -33,7 +33,9 @@ Any modern browser works: Chrome, Edge, Firefox or Safari.
 
 ## 2. Log in
 
-The login form is already filled in, so you can click **Sign in** straight away.
+The quickest way in: click the green **Log in as demo user** button. You are logged in as Anna Jensen at once, with no password needed. Below it, **Peter Holm** and **Admin** log you in as those users in the same way.
+
+You can also use the normal form. It is already filled in, so **Sign in** works straight away.
 
 | Email | Password | Shown as |
 |---|---|---|

@@ -425,6 +425,13 @@ function showBoard() {
 
 // ---------- Events ----------
 
+function loginAs(email: string) {
+  $("loginError").textContent = "";
+  state.user = USERS[email];
+  save();
+  showBoard();
+}
+
 $("loginForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const email = ($("email") as HTMLInputElement).value.trim().toLowerCase();
@@ -433,10 +440,7 @@ $("loginForm").addEventListener("submit", (e) => {
     $("loginError").textContent = "Wrong email or password.";
     return;
   }
-  $("loginError").textContent = "";
-  state.user = USERS[email];
-  save();
-  showBoard();
+  loginAs(email);
 });
 
 $("logoutBtn").onclick = () => {
@@ -477,6 +481,11 @@ document.addEventListener("click", (e) => {
     // A click anywhere on a card (except its buttons and links) opens the task page.
     const card = target.closest<HTMLElement>("article.card[data-id]");
     if (card && !target.closest("a")) location.hash = `#task/${card.dataset.id}`;
+    return;
+  }
+  // "Log in as demo user" buttons on the login page: no password needed.
+  if (b.dataset.demoLogin && USERS[b.dataset.demoLogin]) {
+    loginAs(b.dataset.demoLogin);
     return;
   }
   if (b.dataset.app !== undefined) {
