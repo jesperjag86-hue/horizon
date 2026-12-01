@@ -65,7 +65,7 @@ npm run db:seed
 ```
 This prints one API key per AI app (HIRO, HIPPO, HORSE). **Copy them now.** They are shown only this once. You can make new ones later on the Admin page.
 
-To fill the board with example tasks, including one overdue (red) task, run this instead:
+To start with the demo's example board (one overdue, two ready, two running and one completed task) plus the demo accounts, run this instead. It replaces all existing tasks:
 ```bash
 npm run db:seed -- --demo
 ```
