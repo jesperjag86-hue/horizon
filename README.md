@@ -118,6 +118,8 @@ Make sure `.env` contains `AUTH_TRUST_HOST=true`; without it, login fails. See a
 
 ## Connecting an AI app
 
+The full integration plan for HIRO, HIPPO and HORSE, with what each app sends, how to write a good result, error handling and the rollout checklist, is in **[plans/ai-app-integration-plan.md](plans/ai-app-integration-plan.md)**.
+
 Each app sends its own API key: `Authorization: Bearer <key>`. The key decides which app (HIRO/HIPPO/HORSE) the task belongs to. `externalId` is the app's own job id.
 
 **1. Job starts: create the task (orange)**
