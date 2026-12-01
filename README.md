@@ -10,19 +10,78 @@ Employees log in and see the tasks produced by the AI applications **HIRO**, **H
 
 When an employee clicks **Mark complete**, the task leaves the board. You can still find it under **Completed**, and it can be reopened from there. The board refreshes every 30 seconds.
 
-## Setup
+## How to run the application
 
+### What you need
+- **Node.js 20 or newer.** Check with `node -v`. Download it from https://nodejs.org if needed.
+- A terminal, opened in this folder (`horizon`).
+
+### First time only
+
+**1. Install the packages**
 ```bash
 npm install
-cp .env.example .env        # then set AUTH_SECRET and SEED_ADMIN_PASSWORD
-npm run db:seed             # creates the admin user + the 3 AI apps, prints their API keys
-npm run db:seed -- --demo   # optional: also adds demo tasks (one of them overdue)
-npm run dev                 # http://localhost:3000
+```
+If npm says some install scripts were blocked, run `npm install-scripts approve @prisma/client @prisma/engines esbuild prisma`, then `npm rebuild`.
+
+**2. Create your settings file**
+```bash
+cp .env.example .env
+```
+Open `.env` and change two values:
+- `AUTH_SECRET`: paste the output of `openssl rand -base64 32`
+- `SEED_ADMIN_PASSWORD`: the password you want for the first admin account
+
+**3. Create the database and the admin user**
+```bash
+npm run db:seed
+```
+This prints one API key per AI app (HIRO, HIPPO, HORSE). **Copy them now.** They are shown only this once. You can make new ones later on the Admin page.
+
+To fill the board with example tasks, including one overdue (red) task, run this instead:
+```bash
+npm run db:seed -- --demo
 ```
 
-Log in with `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`. Under **Admin** you can:
+### Every time: start the board
+```bash
+npm run dev
+```
+Open **http://localhost:3000** and log in with `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` from `.env`. Press `Ctrl+C` in the terminal to stop the board.
+
+On the **Admin** page you can:
 - create and deactivate employee accounts
 - regenerate an AI app's API key. The new key is shown once, and the old key stops working at once.
+
+### Try it with fake AI apps (optional)
+Keep the board running and open a **second terminal**. Paste the keys from step 3:
+```bash
+HIRO_KEY=hz_hiro_... HIPPO_KEY=hz_hippo_... HORSE_KEY=hz_horse_... npm run simulate
+```
+New tasks appear on the board as orange, then turn green when the fake job finishes. The board refreshes every 30 seconds; reload the page to see changes at once. For the real HIRO, HIPPO and HORSE, see [Connecting an AI app](#connecting-an-ai-app) below.
+
+### Run it as a production server
+```bash
+npm run build
+npm start              # http://localhost:3000, or: npm start -- -p 8080
+```
+Make sure `.env` contains `AUTH_TRUST_HOST=true`; without it, login fails. See also [Production notes](#production-notes).
+
+### Useful commands
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the board in development mode |
+| `npm run build` then `npm start` | Build and start the production server |
+| `npm run db:seed` | Create the database, admin user and AI apps (safe to run again) |
+| `npm run db:studio` | Open a browser view of the database (useful to edit tasks by hand) |
+| `npm run simulate` | Fake AI apps that send tasks to the board |
+| `npm test` | Run the automated tests |
+
+### Troubleshooting
+- **Port 3000 is already in use:** run `npm run dev -- -p 3001` and open http://localhost:3001.
+- **Login fails with "server configuration" error:** `AUTH_SECRET` is missing from `.env`, or `AUTH_TRUST_HOST=true` is missing when using `npm start`.
+- **Lost the API keys:** log in as admin, open **Admin**, and click **Regenerate API key** for that app.
+- **Start over with an empty database:** stop the board, delete `prisma/dev.db`, and run `npm run db:seed` again. This deletes all tasks and users.
 
 ## Connecting an AI app
 
