@@ -18,6 +18,8 @@ Open **`demo/horizon-demo.html`** in any browser by double-clicking it. It is a 
 - Click **Fast-forward 1 day** to see ready tasks turn red after 3 days.
 - Your changes are saved in your browser only. **Reset demo** starts over.
 
+For the full guide, including a short presentation script and troubleshooting, see **[demo/README.md](demo/README.md)**.
+
 ## How to run the application
 
 ### What you need

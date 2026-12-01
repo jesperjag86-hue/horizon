@@ -1,0 +1,149 @@
+# Horizon Demo – How to run it
+
+`horizon-demo.html` is a stand-alone dummy version of the Horizon task board. It runs entirely in your web browser:
+
+- no installation, Node.js, database or server
+- no internet connection needed
+- fake versions of **HIRO**, **HIPPO** and **HORSE** create tasks by themselves
+
+Use it to show colleagues or managers how the board works before the real AI applications are connected.
+
+---
+
+## 1. Open the demo
+
+**Mac**
+1. Open Finder and go to the `horizon/demo` folder.
+2. Double-click `horizon-demo.html`. It opens in your default browser.
+   - If it opens in another app, right-click the file and choose **Open With → Safari** (or Chrome, Edge or Firefox).
+
+**Windows**
+1. Open File Explorer and go to the `horizon\demo` folder.
+2. Double-click `horizon-demo.html`.
+   - If it opens in another app, right-click it and choose **Open with → Microsoft Edge** (or Chrome or Firefox).
+
+**From the terminal (Mac)**
+```bash
+open demo/horizon-demo.html
+```
+
+Any modern browser works: Chrome, Edge, Firefox or Safari.
+
+---
+
+## 2. Log in
+
+The login form is already filled in, so you can click **Sign in** straight away.
+
+| Email | Password | Shown as |
+|---|---|---|
+| `anna@horizon.demo` | `demo` | Anna Jensen |
+| `peter@horizon.demo` | `demo` | Peter Holm |
+| `admin@horizon.demo` | `demo` | Admin |
+
+All accounts see the same board. The name is used when a task is marked complete ("Completed … by Anna Jensen"). Any other email or password shows **"Wrong email or password."**
+
+To switch user, click **Sign out** in the top right corner.
+
+---
+
+## 3. Understand the board
+
+The board has three columns. The most urgent column is on the left, and in each column the task that has waited longest is on top.
+
+| Column | Color | Meaning |
+|---|---|---|
+| **Overdue** | 🔴 Red | The task has been ready for **more than 3 days** and nobody has completed it |
+| **Ready** | 🟢 Green | The AI has finished; an employee should handle the task |
+| **Running** | 🟠 Orange | The AI app is still working. The progress bar shows how far it has got |
+
+Each card shows:
+- the AI app that produced the task (**HIRO**, **HIPPO** or **HORSE**)
+- the title and a short description
+- its age: "Started 20 s ago", "Ready 2 h ago" or "Ready 4 days ago"
+- a **Mark complete** button on ready and overdue tasks
+
+When you first open the demo, the board has these starting tasks:
+- 1 red: *Candidate screening: Backend Developer* (HIRO, ready 4 days ago)
+- 2 green: *Invoice batch reconciliation* (HIPPO) and *Route optimisation report* (HORSE)
+- 2 orange: tasks that finish within about 20 seconds
+- 1 already completed by Peter Holm, shown under **Completed**
+
+---
+
+## 4. Things to try
+
+**Watch the AI apps work**
+Just wait. About every 12 seconds, one of the apps starts a new task, and a message appears at the bottom of the screen (for example "HORSE started: Weekly logistics forecast"). The card appears in **Running**, its progress bar fills up, and after 8 to 22 seconds it moves to **Ready**.
+
+**Complete a task**
+Click **Mark complete** on a green or red card. The card leaves the board.
+
+**See completed tasks**
+Click **Completed** (top right). You see every completed task, with when and by whom. Click **Reopen** to put a task back on the board. Click **Open tasks** to go back.
+
+**Filter by AI app**
+Click **HIRO**, **HIPPO** or **HORSE** to see only that app's tasks. Click **All apps** to see everything again.
+
+**See a task turn red**
+The 3-day rule would normally take 3 days to see. Click **Fast-forward 1 day** in the yellow *Demo controls* bar to move the demo clock forward:
+- *Route optimisation report* was ready 1 day ago. Click **Fast-forward 1 day** twice and it becomes red.
+- The bar shows how far you have moved the clock: "Demo clock: +2 day(s)".
+
+### Demo controls
+
+| Button | What it does |
+|---|---|
+| **Pause AI apps** | Stops new tasks, and running tasks stop finishing. Click **Resume AI apps** to continue. Useful while you explain something. |
+| **New task now** | Makes one of the AI apps start a task immediately |
+| **Fast-forward 1 day** | Moves the demo clock forward one day (ready tasks get older; running tasks are not affected) |
+| **Reset demo** | Puts the board back to the starting tasks and the normal clock |
+
+---
+
+## 5. A 3-minute presentation script
+
+1. **Open the demo and sign in** as Anna. *"Every employee logs in and sees the same board."*
+2. **Explain the colors** using the three columns. *"Orange means the AI is still working, green means ready for us, red means it has waited more than 3 days."*
+3. **Wait for a new task** or click **New task now**. *"HIRO, HIPPO and HORSE send tasks automatically; nobody has to type them in."* Watch it go from orange to green.
+4. **Click Mark complete** on a green task. *"When I have handled it, it leaves the board."* Show it under **Completed** with Anna's name.
+5. **Click Fast-forward 1 day** twice. *"If nobody acts, the task turns red after 3 days, so nothing gets forgotten."*
+6. **Filter by HIPPO.** *"Each team can focus on the app that is relevant to them."*
+7. **Click Reset demo** when you are done, so the next person starts fresh.
+
+---
+
+## 6. Good to know
+
+- **Your changes are stored in your browser only.** Closing and reopening the file keeps your tasks and login. Other people who open the file get their own separate copy.
+- **Nothing is sent anywhere.** The demo does not contact any server; all data is fake.
+- **The fake AI apps only run while the page is open.** If you close the tab, they pause; time-based colors (red) still update when you come back.
+- **The board stops adding tasks at 14 open tasks**, so it stays readable. Complete some tasks and new ones start arriving again.
+
+### Sharing the demo
+Send the single file `horizon-demo.html` (for example by e-mail or Teams). The receiver just double-clicks it. No other files are needed.
+
+### Troubleshooting
+
+| Problem | Solution |
+|---|---|
+| The page is blank or shows code | Open it in a browser (see step 1), not in a text editor |
+| Nothing new happens | Check whether the button says **Resume AI apps**; if so, click it. Otherwise you may have 14 open tasks; complete a few. |
+| The board looks strange after experimenting | Click **Reset demo** |
+| You want a completely clean start, including logout | Click **Reset demo**, then **Sign out**. Or open the file in a private/incognito window. |
+| Changes are not remembered between visits | Your browser blocks local storage, which is common in private windows. The demo still works, but starts fresh each time. |
+
+---
+
+## Demo vs. the real application
+
+| | Demo (`horizon-demo.html`) | Real application |
+|---|---|---|
+| Installation | None | Node.js + `npm install` (see the [main README](../README.md)) |
+| Data | Fake, stored in your browser | SQLite database shared by everyone |
+| AI apps | Built-in fake HIRO / HIPPO / HORSE | Real apps send tasks through the REST API |
+| Users | 3 fixed demo accounts | Real accounts created by an admin |
+| Clock | Can fast-forward | Real time |
+| Admin page | Not included | Users and API keys |
+
+The colors and the 3-day rule work the same way in both.
