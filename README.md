@@ -1,10 +1,14 @@
 # Horizon – AI Task Board
 
-Employees log in and see the tasks produced by the AI applications **HIRO**, **HIPPO** and **HORSE**.
+## TL;DR
 
-- **HIRO** reads incoming invoices.
-- **HIPPO** reads insurance policies (underwriting lines), extracts the most important features and stores them in the administrative tool.
-- **HORSE** compares an old and a new version of an insurance policy and reports the differences.
+**Horizon** is one shared board where employees see and follow up on everything the company's AI applications produce. Every result an AI produces gets seen, handled, and never left behind.
+
+- **The AI apps do the reading.** **HIRO** reads invoices, **HIPPO** reads insurance policies (UW lines), and **HORSE** compares an old and a new policy. Each picks up PDFs by itself and reports every task to Horizon.
+- **Horizon shows the status by color.** 🟠 The AI is still reading. 🟢 The result is ready for an employee. 🔴 It has waited more than 3 days. ⚪ It is completed.
+- **People only validate.** Clicking a task opens it in the AI app that made it. There an employee checks the result and stores it, for example in the finance system or the administrative tool. Horizon then moves the task to **Completed**, with who did it and when.
+- **Built to grow.** Each AI app runs and is deployed on its own, and talks to Horizon through a simple API with three calls: *started*, *ready*, *stored*. New AI apps join the same way.
+- **Next step: the mail handler.** It reads the incoming mail and forwards each PDF to the right AI app automatically. From email to result, everything runs by itself; a person is needed only to validate (and to route the rare mail the handler is unsure about). See [To do](#to-do).
 
 | Color | Meaning |
 |---|---|
@@ -13,6 +17,25 @@ Employees log in and see the tasks produced by the AI applications **HIRO**, **H
 | 🔴 Red | The task has been ready for **more than 3 days** and nobody has completed it |
 
 Results are checked and stored in the AI app that made them, not in Horizon. Clicking a ready task opens that AI app's result page. When the employee stores the result there, the AI app tells Horizon, and the task moves to the **Completed** column, with who stored it and when. The column shows the 10 most recent; **See all completed →** opens the full history. A running task has no result yet, so clicking it opens Horizon's own task page. The board refreshes every 30 seconds.
+
+| Part | Where | Status |
+|---|---|---|
+| Horizon (the board) | this folder | ✅ built |
+| HIRO, HIPPO, HORSE (the AI apps) | [`ai-applications/`](ai-applications/README.md) | ✅ built (Claude reading, or dummy data) |
+| Integration plan for the AI app teams | [`plans/ai-app-integration-plan.md`](plans/ai-app-integration-plan.md) | ✅ written |
+| Mail handler | [`plans/mail-handler-plan.md`](plans/mail-handler-plan.md) | 📝 to do |
+
+## To do
+
+**Mail handler: email in, results out, people only validate.** Today PDFs must be put into the AI apps' inbox folders. The mail handler will:
+1. read the shared mailboxes (for example `invoices@` and `policies@`)
+2. keep the PDF attachments
+3. decide which AI app each one belongs to: the receiving address, known senders, two policy PDFs for HORSE, keywords, and Claude only when the rules don't decide
+4. hand the PDFs to that app's inbox
+
+When it's unsure, it never guesses: it creates a **"Needs routing"** task in Horizon, and a person picks the app with one click.
+
+The result: **humans are needed only in the validation step.** The full plan, with routing rules, safety, the step-by-step to-do list and open questions, is in [`plans/mail-handler-plan.md`](plans/mail-handler-plan.md).
 
 ## Quick demo (no install)
 
