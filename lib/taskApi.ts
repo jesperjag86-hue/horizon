@@ -1,0 +1,47 @@
+import { z } from "zod";
+
+export const createTaskSchema = z.object({
+  externalId: z.string().min(1).max(200),
+  title: z.string().min(1).max(300),
+  description: z.string().max(10_000).optional(),
+  resultUrl: z.string().url().optional(),
+  status: z.enum(["RUNNING", "READY"]).default("RUNNING"),
+});
+
+export const updateTaskSchema = z
+  .object({
+    title: z.string().min(1).max(300).optional(),
+    description: z.string().max(10_000).optional(),
+    resultUrl: z.string().url().optional(),
+    status: z.enum(["RUNNING", "READY"]).optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update" });
+
+/** Shape returned to AI apps. */
+export function serializeTask(task: {
+  id: string;
+  externalId: string;
+  title: string;
+  description: string | null;
+  resultUrl: string | null;
+  status: string;
+  createdAt: Date;
+  readyAt: Date | null;
+  completedAt: Date | null;
+}) {
+  return {
+    id: task.id,
+    externalId: task.externalId,
+    title: task.title,
+    description: task.description,
+    resultUrl: task.resultUrl,
+    status: task.status,
+    createdAt: task.createdAt.toISOString(),
+    readyAt: task.readyAt?.toISOString() ?? null,
+    completedAt: task.completedAt?.toISOString() ?? null,
+  };
+}
+
+export function jsonError(status: number, error: string, details?: unknown) {
+  return Response.json(details ? { error, details } : { error }, { status });
+}
