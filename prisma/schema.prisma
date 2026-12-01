@@ -40,7 +40,8 @@ model Task {
   updatedAt     DateTime  @updatedAt
   readyAt       DateTime?
   completedAt   DateTime?
-  completedById String?
+  completedById String? // set when the person who stored the result is a Horizon user
+  completedByName String? // otherwise the name the AI app sent
   completedBy   User?     @relation(fields: [completedById], references: [id])
 
   @@unique([appId, externalId])

@@ -68,11 +68,23 @@ export function cardSummary(task: {
   return task.description ? { kind: "description", text: task.description } : null;
 }
 
-/** Which button a task offers: complete a ready task, reopen a completed one. */
-export function taskAction(status: string): "complete" | "reopen" | null {
-  if (status === "READY") return "complete";
-  if (status === "DONE") return "reopen";
-  return null;
+/**
+ * Where clicking a task takes the employee. Results are stored in the AI app
+ * itself, so a task with a result opens the AI app's result page
+ * (`resultUrl`). A running task, or one without a link, opens Horizon's own
+ * task page.
+ */
+export function openTarget(
+  task: { status: string; resultUrl?: string | null },
+  horizonHref: string,
+): { href: string; inApp: boolean } {
+  if (task.status !== "RUNNING" && task.resultUrl) return { href: task.resultUrl, inApp: true };
+  return { href: horizonHref, inApp: false };
+}
+
+/** Button text for going to the AI app: store a ready result, or view a stored one. */
+export function openInAppLabel(app: string, status: string): string {
+  return status === "DONE" ? `View in ${app}` : `Open in ${app}`;
 }
 
 // ---------- Time texts ----------

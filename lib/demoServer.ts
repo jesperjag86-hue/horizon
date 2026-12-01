@@ -57,16 +57,21 @@ async function appIds(): Promise<Record<AiAppName, string>> {
 
 const newExternalId = () => DEMO_PREFIX + randomBytes(8).toString("hex");
 
+/** The fake AI app's result page for a demo task (stands in for the real app's URL). */
+export const demoAppUrl = (app: string, externalId: string) => `/demo/apps/${app.toLowerCase()}/${externalId}`;
+
 /** A fake AI app starts a new task. Returns the toast message. */
 export async function createDemoTask(app?: AiAppName): Promise<string> {
   const onBoard = await db.task.findMany({ select: { title: true, status: true } });
   const busy = new Set(onBoard.filter((t) => t.status !== "DONE").map((t) => t.title));
   const job = randomDemoJob(app, Math.random, busy, new Set(onBoard.map((t) => t.title)));
   const ids = await appIds();
+  const externalId = newExternalId();
   await db.task.create({
     data: {
       appId: ids[job.app],
-      externalId: newExternalId(),
+      externalId,
+      resultUrl: demoAppUrl(job.app, externalId),
       title: job.title,
       description: job.task,
       status: "RUNNING", // no result yet: it is added when the fake job finishes
@@ -137,10 +142,12 @@ export async function resetDemo(now: number = Date.now()) {
 
   await db.task.deleteMany();
   for (const t of initialDemoTasks(now)) {
+    const externalId = newExternalId();
     await db.task.create({
       data: {
         appId: ids[t.app],
-        externalId: newExternalId(),
+        externalId,
+        resultUrl: demoAppUrl(t.app, externalId),
         title: t.title,
         description: t.description,
         result: t.result,
@@ -153,4 +160,19 @@ export async function resetDemo(now: number = Date.now()) {
     });
   }
   sim.paused = false;
+}
+
+/**
+ * The employee pressed "Store" in the fake AI app. A real AI app would call
+ * PATCH /api/v1/tasks/<externalId> with {"status":"DONE"} instead.
+ * Returns false if the task was not ready (e.g. already stored).
+ */
+export async function storeDemoResult(appName: string, externalId: string, userId: string): Promise<boolean> {
+  const app = await db.aiApp.findUnique({ where: { name: appName } });
+  if (!app) return false;
+  const { count } = await db.task.updateMany({
+    where: { appId: app.id, externalId, status: "READY" },
+    data: { status: "DONE", completedAt: new Date(), completedById: userId, completedByName: null },
+  });
+  return count > 0;
 }

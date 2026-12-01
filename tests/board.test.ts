@@ -5,7 +5,8 @@ import {
   ageText,
   groupIntoColumns,
   cardSummary,
-  taskAction,
+  openInAppLabel,
+  openTarget,
   taskFacts,
   timeAgo,
   toMs,
@@ -54,11 +55,18 @@ describe("cardSummary", () => {
   });
 });
 
-describe("taskAction", () => {
-  it("ready → complete, done → reopen, running → none", () => {
-    expect(taskAction("READY")).toBe("complete");
-    expect(taskAction("DONE")).toBe("reopen");
-    expect(taskAction("RUNNING")).toBeNull();
+describe("openTarget", () => {
+  it("a task with a result opens the AI app; a running one opens Horizon's task page", () => {
+    const url = "https://hiro.example/results/1";
+    expect(openTarget({ status: "READY", resultUrl: url }, "/tasks/1")).toEqual({ href: url, inApp: true });
+    expect(openTarget({ status: "DONE", resultUrl: url }, "/tasks/1")).toEqual({ href: url, inApp: true });
+    expect(openTarget({ status: "RUNNING", resultUrl: url }, "/tasks/1")).toEqual({ href: "/tasks/1", inApp: false });
+    expect(openTarget({ status: "READY", resultUrl: null }, "/tasks/1")).toEqual({ href: "/tasks/1", inApp: false });
+  });
+
+  it("labels the button by status", () => {
+    expect(openInAppLabel("HIRO", "READY")).toBe("Open in HIRO");
+    expect(openInAppLabel("HIRO", "DONE")).toBe("View in HIRO");
   });
 });
 

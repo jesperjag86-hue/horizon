@@ -133,6 +133,29 @@
   .working { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; font-size: 14px; color: #9a3412; }
   .working .progress { flex: 1; margin: 0; height: 6px; }
 
+  /* Fake AI app result page */
+  #appView { min-height: 100vh; background: #fff; }
+  .app-bar { color: #fff; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px; }
+  .app-bar strong { font-size: 18px; letter-spacing: .03em; }
+  .app-bar .tagline { opacity: .85; font-size: 14px; margin-left: 6px; }
+  .app-bar .app-demo { font-size: 11px; background: rgba(255,255,255,.2); padding: 2px 6px; border-radius: 4px; margin-left: 6px; }
+  .app-bar a { color: #fff; text-decoration: none; background: rgba(255,255,255,.15); padding: 5px 12px; border-radius: 6px; font-size: 14px; }
+  .app-bar a:hover { background: rgba(255,255,255,.25); }
+  .app-main { max-width: 860px; margin: 0 auto; padding: 32px 16px; }
+  .app-main h1 { font-size: 24px; margin: 4px 0 24px; overflow-wrap: anywhere; }
+  .app-main .muted { color: var(--muted); margin: 0; }
+  .app-box { border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; margin-bottom: 20px; }
+  .app-box h2 { font-size: 16px; margin: 0 0 8px; }
+  .app-box p { margin: 0; line-height: 1.5; }
+  .app-result { background: #f8fafc; padding: 12px 16px; border-radius: 6px; }
+  .app-store { color: #fff; border: 0; border-radius: 6px; padding: 11px 20px; font-weight: 600; font-size: 15px; }
+  .app-store:hover { opacity: .9; }
+  .app-stored { border: 1px solid var(--green-bd); background: var(--green-bg); color: #14532d; border-radius: 8px; padding: 16px 20px; }
+  .app-stored p { margin: 6px 0 0; }
+  .small-note { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+  a.small { display: inline-block; text-decoration: none; }
+  a.small.ghost { border: 1px solid #cbd5e1; color: var(--text); background: var(--surface); }
+
   .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--dark); color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: calc(100% - 32px); }
   .toast.show { opacity: 1; }
 </style>
@@ -194,6 +217,9 @@
   </main>
 </div>
 
+<!-- Fake AI app (stands in for the real HIRO / HIPPO / HORSE) -->
+<div id="appView" class="hidden"></div>
+
 <div id="toast" class="toast"></div>
 
 <script>
@@ -231,7 +257,7 @@
       job(
         "mortensen_el_invoice_10234.pdf",
         "Read the invoice and register it.",
-        "Invoice of DKK 8,750 read and registered. The PO number is missing."
+        "Invoice of DKK 8,750 read. The PO number is missing."
       ),
       job(
         "bakken_transport_creditnote_CN-118.pdf",
@@ -245,12 +271,12 @@
       job(
         "hansen_byg_property_policy_2026.pdf",
         "Extract the key features and store them in the administrative tool.",
-        "Sum insured, deductible and 12 coverage lines extracted and stored in the administrative tool."
+        "Sum insured, deductible and 12 coverage lines extracted. Ready to store in the administrative tool."
       ),
       job(
         "skov_co_liability_policy.pdf",
         "Extract the key features and store them in the administrative tool.",
-        "Limit DKK 10m, 3 coverage lines and 2 exclusions extracted. Stored in the administrative tool."
+        "Limit DKK 10m, 3 coverage lines and 2 exclusions extracted. Ready to store in the administrative tool."
       ),
       job(
         "nordic_freight_cargo_policy.pdf",
@@ -260,7 +286,7 @@
       job(
         "ostergaard_fleet_policy_2026.pdf",
         "Extract the key features and store them in the administrative tool.",
-        "14 vehicles and a deductible of DKK 5,000 per claim extracted and stored. 1 vehicle has no registration number."
+        "14 vehicles and a deductible of DKK 5,000 per claim extracted. 1 vehicle has no registration number."
       )
     ],
     // HORSE compares an old and a new version of an insurance policy.
@@ -286,6 +312,26 @@
         "Limit raised from DKK 5m to 10m. No other changes."
       )
     ]
+  };
+  var DEMO_APP_INFO = {
+    HIRO: {
+      tagline: "Invoice reader",
+      storeLabel: "Store in the finance system",
+      storedText: "The invoice data is stored in the finance system.",
+      color: "#1d4ed8"
+    },
+    HIPPO: {
+      tagline: "UW line reader for insurance policies",
+      storeLabel: "Store in the administrative tool",
+      storedText: "The key features are stored in the administrative tool.",
+      color: "#7c3aed"
+    },
+    HORSE: {
+      tagline: "Compares old and new policies",
+      storeLabel: "Store the comparison on the policy",
+      storedText: "The comparison is stored on the policy.",
+      color: "#0f766e"
+    }
   };
   function randomDemoJob(app, rand = Math.random, busyFiles = /* @__PURE__ */ new Set(), seenFiles = busyFiles) {
     const candidates = (app ? [app] : [...AI_APPS]).flatMap((a) => DEMO_JOBS[a].map((j) => ({ app: a, ...j })));
@@ -386,10 +432,12 @@
     if (result) return { kind: "result", text: result };
     return task.description ? { kind: "description", text: task.description } : null;
   }
-  function taskAction(status) {
-    if (status === "READY") return "complete";
-    if (status === "DONE") return "reopen";
-    return null;
+  function openTarget(task, horizonHref) {
+    if (task.status !== "RUNNING" && task.resultUrl) return { href: task.resultUrl, inApp: true };
+    return { href: horizonHref, inApp: false };
+  }
+  function openInAppLabel(app, status) {
+    return status === "DONE" ? `View in ${app}` : `Open in ${app}`;
   }
   function timeAgo(date, now2 = Date.now()) {
     const diff = toMs(now2) - toMs(date);
@@ -535,12 +583,14 @@
     green: "var(--green)",
     grey: "var(--grey)"
   };
+  var fmtDate = (ms) => formatDateTime(ms);
   var progressPct = (t) => demoProgress(t.createdAt, t.runMs, now()) + "%";
+  var targetOf = (t) => openTarget({ status: t.status, resultUrl: `#app/${t.id}` }, `#task/${t.id}`);
   function actionButton(t) {
-    const action = taskAction(t.status);
-    if (action === "complete") return `<button class="small dark" data-complete="${t.id}">Mark complete</button>`;
-    if (action === "reopen") return `<button class="small ghost" data-reopen="${t.id}">Reopen</button>`;
-    return "";
+    const target = targetOf(t);
+    if (!target.inApp) return "";
+    const cls = t.status === "DONE" ? "small ghost" : "small dark";
+    return `<a class="${cls}" href="${target.href}">${openInAppLabel(t.app, t.status)} \u2197</a>`;
   }
   var stateChip = (c) => `<span class="state"><span class="dot" style="background:${DOT[c]}"></span>${STATUS_LABEL[c]}</span>`;
   var cardEls = /* @__PURE__ */ new Map();
@@ -581,9 +631,9 @@
       el.innerHTML = t.status === "RUNNING" ? (
         // While the AI app is processing: just the app and the file name.
         `<div class="card-top"><span class="badge">${t.app}</span></div>
-           <h3 class="file"><a href="#task/${t.id}">${esc(t.title)}</a></h3>`
+           <h3 class="file"><a href="${targetOf(t).href}">${esc(t.title)}</a></h3>`
       ) : `<div class="card-top"><span class="badge">${t.app}</span>${stateChip(c)}</div>
-           <h3 class="file"><a href="#task/${t.id}">${esc(t.title)}</a></h3>
+           <h3 class="file"><a href="${targetOf(t).href}">${esc(t.title)}</a></h3>
            ${summary?.kind === "result" ? `<p class="result"><strong>Result:</strong> ${esc(summary.text)}</p>` : summary ? `<p>${esc(summary.text)}</p>` : ""}
            <div class="card-foot"><span class="age"></span>${actionButton(t)}</div>`;
     }
@@ -638,19 +688,63 @@
     }
     animateNew = true;
     renderDetail();
+    renderAppView();
   }
   var currentTaskId = null;
   var detailSig = null;
+  var currentAppTaskId = null;
   function route() {
-    const m = location.hash.match(/^#task\/(.+)$/);
-    currentTaskId = m ? decodeURIComponent(m[1]) : null;
+    const task = location.hash.match(/^#task\/(.+)$/);
+    const app = location.hash.match(/^#app\/(.+)$/);
+    currentTaskId = task ? decodeURIComponent(task[1]) : null;
+    currentAppTaskId = app ? decodeURIComponent(app[1]) : null;
     const onDetail = !!currentTaskId;
     $("board").classList.toggle("hidden", onDetail);
     $("filters").classList.toggle("hidden", onDetail);
     $("detail").classList.toggle("hidden", !onDetail);
     detailSig = null;
+    appSig = null;
+    showViews();
     window.scrollTo(0, 0);
     render();
+  }
+  function showViews() {
+    const loggedIn = !!state.user;
+    const inApp = loggedIn && !!currentAppTaskId;
+    $("loginView").classList.toggle("hidden", loggedIn);
+    $("boardView").classList.toggle("hidden", !loggedIn || inApp);
+    $("appView").classList.toggle("hidden", !inApp);
+  }
+  var appSig = null;
+  function renderAppView() {
+    if (!currentAppTaskId) return;
+    const box = $("appView");
+    const t = state.tasks.find((x) => x.id === currentAppTaskId);
+    const sig = t ? [t.id, t.status, t.completedBy, visibleResult(t)].join("|") : "missing";
+    if (appSig === sig) return;
+    appSig = sig;
+    if (!t) {
+      box.innerHTML = `<div class="app-main"><p>This result no longer exists.</p><a href="#">\u2190 Back to Horizon</a></div>`;
+      return;
+    }
+    const info = DEMO_APP_INFO[t.app];
+    const result = visibleResult(t);
+    box.innerHTML = `
+    <div class="app-bar" style="background:${info.color}">
+      <div><strong>${t.app}</strong> <span class="tagline">${info.tagline}</span> <span class="app-demo">DEMO</span></div>
+      <a href="#">\u2190 Back to Horizon</a>
+    </div>
+    <div class="app-main">
+      <p class="muted">Result for</p>
+      <h1>${esc(t.title)}</h1>
+      <section class="app-box"><h2>Task</h2><p>${esc(t.description)}</p></section>
+      <section class="app-box"><h2>Result</h2>
+        ${result ? `<p class="app-result">${esc(result)}</p>` : `<p class="muted">${t.app} is still reading this PDF. The result is not ready yet.</p>`}
+      </section>
+      ${t.status === "DONE" ? `<div class="app-stored"><strong>\u2713 Stored</strong><p>${info.storedText} Stored ${t.completedAt ? fmtDate(t.completedAt) : ""}${t.completedBy ? ` by ${esc(t.completedBy)}` : ""}.</p>
+             <p class="small-note">The task has moved to Completed in Horizon.</p></div>` : result ? `<button class="app-store" style="background:${info.color}" data-store="${t.id}">${info.storeLabel}</button>
+               <p class="small-note">Storing the result moves the task to Completed in Horizon.</p>` : ""}
+    </div>`;
   }
   function renderDetail() {
     if (!currentTaskId) return;
@@ -718,8 +812,7 @@
   }
   function showBoard() {
     const loggedIn = !!state.user;
-    $("loginView").classList.toggle("hidden", loggedIn);
-    $("boardView").classList.toggle("hidden", !loggedIn);
+    showViews();
     if (loggedIn) {
       $("userName").textContent = state.user;
       renderChrome();
@@ -778,7 +871,8 @@
     const b = target.closest("button");
     if (!b) {
       const card = target.closest("article.card[data-id]");
-      if (card && !target.closest("a")) location.hash = `#task/${card.dataset.id}`;
+      const t = card && state.tasks.find((x) => x.id === card.dataset.id);
+      if (t && !target.closest("a")) location.hash = targetOf(t).href;
       return;
     }
     if (b.dataset.demoLogin) {
@@ -790,26 +884,15 @@
       renderChrome();
       render();
     }
-    const find = (id) => state.tasks.find((t) => t.id === id);
-    if (b.dataset.complete) {
-      const t = find(b.dataset.complete);
+    if (b.dataset.store) {
+      const t = state.tasks.find((x) => x.id === b.dataset.store);
       if (t?.status === "READY") {
         t.status = "DONE";
         t.completedAt = now();
         t.completedBy = state.user;
         save();
         render();
-        toast("Task completed");
-      }
-    }
-    if (b.dataset.reopen) {
-      const t = find(b.dataset.reopen);
-      if (t?.status === "DONE") {
-        t.status = "READY";
-        t.completedAt = null;
-        t.completedBy = null;
-        save();
-        render();
+        toast(`Stored in ${t.app}. The task is completed in Horizon.`);
       }
     }
   });

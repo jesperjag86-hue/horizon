@@ -1,6 +1,5 @@
 import Link from "next/link";
-import { completeTask, reopenTask } from "@/app/actions";
-import { STATUS_LABEL, ageText, cardSummary, taskAction, type TaskColor } from "@/lib/board";
+import { STATUS_LABEL, ageText, cardSummary, openInAppLabel, openTarget, type TaskColor } from "@/lib/board";
 import type { BoardTask } from "@/lib/boardTasks";
 
 /** Tailwind classes per color. Labels and texts come from lib/board.ts. */
@@ -26,35 +25,44 @@ export function AppBadge({ name }: { name: string }) {
   );
 }
 
-/** Mark complete / Reopen, depending on the task's status. */
-export function TaskActionButton({ task, size = "sm" }: { task: BoardTask; size?: "sm" | "md" }) {
-  const action = taskAction(task.status);
+/**
+ * Results are stored in the AI app, not in Horizon. This button takes the
+ * employee to the AI app's result page; storing there completes the task.
+ */
+export function OpenInAppButton({ task, size = "sm" }: { task: BoardTask; size?: "sm" | "md" }) {
+  const target = openTarget(task, `/tasks/${task.id}`);
+  if (!target.inApp) return null;
   const pad = size === "md" ? "px-3.5 py-1.5 text-sm" : "px-2.5 py-1 text-xs";
-  if (action === "complete") {
-    return (
-      <form action={completeTask.bind(null, task.id)}>
-        <button className={`rounded-md bg-slate-900 font-medium text-white hover:bg-slate-700 ${pad}`}>
-          Mark complete
-        </button>
-      </form>
-    );
-  }
-  if (action === "reopen") {
-    return (
-      <form action={reopenTask.bind(null, task.id)}>
-        <button className={`rounded-md border border-slate-300 bg-white hover:bg-slate-50 ${pad}`}>Reopen</button>
-      </form>
-    );
-  }
-  return null;
+  const primary = task.status !== "DONE";
+  return (
+    <a
+      href={target.href}
+      target="_blank"
+      rel="noreferrer"
+      className={`inline-block rounded-md font-medium ${pad} ${
+        primary ? "bg-slate-900 text-white hover:bg-slate-700" : "border border-slate-300 bg-white hover:bg-slate-50"
+      }`}
+    >
+      {openInAppLabel(task.appName, task.status)} ↗
+    </a>
+  );
 }
 
 export function TaskCard({ task, now }: { task: BoardTask; now: Date }) {
+  // A ready or completed task opens the AI app's result page; a running one opens Horizon's task page.
+  const target = openTarget(task, `/tasks/${task.id}`);
+  const linkClass = "after:absolute after:inset-0 hover:underline";
   const title = (
     <h3 className="font-medium [overflow-wrap:anywhere]">
-      <Link href={`/tasks/${task.id}`} className="after:absolute after:inset-0 hover:underline">
-        {task.title}
-      </Link>
+      {target.inApp ? (
+        <a href={target.href} target="_blank" rel="noreferrer" className={linkClass}>
+          {task.title}
+        </a>
+      ) : (
+        <Link href={target.href} className={linkClass}>
+          {task.title}
+        </Link>
+      )}
     </h3>
   );
 
@@ -93,17 +101,7 @@ export function TaskCard({ task, now }: { task: BoardTask; now: Date }) {
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-slate-500">{ageText(task, now)}</span>
         <div className="relative z-10 flex gap-2">
-          {task.resultUrl && (
-            <a
-              href={task.resultUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs hover:bg-slate-50"
-            >
-              Open result
-            </a>
-          )}
-          <TaskActionButton task={task} />
+          <OpenInAppButton task={task} />
         </div>
       </div>
     </article>

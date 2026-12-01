@@ -7,6 +7,7 @@
  */
 import { AI_APPS, type AiAppName } from "../../lib/constants";
 import {
+  DEMO_APP_INFO,
   DEMO_MAX_OPEN,
   DEMO_NEW_TASK_PER_SECOND,
   DEMO_PASSWORD,
@@ -23,10 +24,12 @@ import {
   STATUS_LABEL,
   ageText,
   groupIntoColumns,
-  taskAction,
+  openInAppLabel,
+  openTarget,
   taskColor,
   taskFacts,
   cardSummary,
+  formatDateTime,
   visibleResult,
   type TaskColor,
 } from "../../lib/board";
@@ -164,13 +167,22 @@ const DOT: Record<TaskColor, string> = {
   grey: "var(--grey)",
 };
 
+const fmtDate = (ms: number) => formatDateTime(ms);
+
 const progressPct = (t: DemoTask) => demoProgress(t.createdAt, t.runMs, now()) + "%";
 
+/** Where a task opens: the AI app's result page once there is a result, else Horizon's task page. */
+const targetOf = (t: DemoTask) => openTarget({ status: t.status, resultUrl: `#app/${t.id}` }, `#task/${t.id}`);
+
+/**
+ * Results are stored in the AI app, not in Horizon, so the button takes the
+ * employee to the (fake) AI app. Storing there completes the task.
+ */
 function actionButton(t: DemoTask) {
-  const action = taskAction(t.status);
-  if (action === "complete") return `<button class="small dark" data-complete="${t.id}">Mark complete</button>`;
-  if (action === "reopen") return `<button class="small ghost" data-reopen="${t.id}">Reopen</button>`;
-  return "";
+  const target = targetOf(t);
+  if (!target.inApp) return "";
+  const cls = t.status === "DONE" ? "small ghost" : "small dark";
+  return `<a class="${cls}" href="${target.href}">${openInAppLabel(t.app, t.status)} ↗</a>`;
 }
 
 const stateChip = (c: TaskColor) =>
@@ -223,9 +235,9 @@ function cardFor(t: DemoTask): HTMLElement {
       t.status === "RUNNING"
         ? // While the AI app is processing: just the app and the file name.
           `<div class="card-top"><span class="badge">${t.app}</span></div>
-           <h3 class="file"><a href="#task/${t.id}">${esc(t.title)}</a></h3>`
+           <h3 class="file"><a href="${targetOf(t).href}">${esc(t.title)}</a></h3>`
         : `<div class="card-top"><span class="badge">${t.app}</span>${stateChip(c)}</div>
-           <h3 class="file"><a href="#task/${t.id}">${esc(t.title)}</a></h3>
+           <h3 class="file"><a href="${targetOf(t).href}">${esc(t.title)}</a></h3>
            ${summary?.kind === "result" ? `<p class="result"><strong>Result:</strong> ${esc(summary.text)}</p>`
              : summary ? `<p>${esc(summary.text)}</p>` : ""}
            <div class="card-foot"><span class="age"></span>${actionButton(t)}</div>`;
@@ -295,6 +307,7 @@ function render() {
   }
   animateNew = true;
   renderDetail();
+  renderAppView();
 }
 
 // ---------- Task detail page (#task/<id>) ----------
@@ -304,16 +317,78 @@ function render() {
 let currentTaskId: string | null = null;
 let detailSig: string | null = null;
 
+let currentAppTaskId: string | null = null;
+
+/**
+ * #task/<id> = Horizon's task page, #app/<id> = the fake AI app's result
+ * page (in real life another application), anything else = the board.
+ */
 function route() {
-  const m = location.hash.match(/^#task\/(.+)$/);
-  currentTaskId = m ? decodeURIComponent(m[1]) : null;
+  const task = location.hash.match(/^#task\/(.+)$/);
+  const app = location.hash.match(/^#app\/(.+)$/);
+  currentTaskId = task ? decodeURIComponent(task[1]) : null;
+  currentAppTaskId = app ? decodeURIComponent(app[1]) : null;
   const onDetail = !!currentTaskId;
   $("board").classList.toggle("hidden", onDetail);
   $("filters").classList.toggle("hidden", onDetail);
   $("detail").classList.toggle("hidden", !onDetail);
   detailSig = null;
+  appSig = null;
+  showViews();
   window.scrollTo(0, 0);
   render();
+}
+
+/** Login page, Horizon, or the fake AI app. */
+function showViews() {
+  const loggedIn = !!state.user;
+  const inApp = loggedIn && !!currentAppTaskId;
+  $("loginView").classList.toggle("hidden", loggedIn);
+  $("boardView").classList.toggle("hidden", !loggedIn || inApp);
+  $("appView").classList.toggle("hidden", !inApp);
+}
+
+// ---------- Fake AI app (#app/<id>) ----------
+// Stands in for the real HIRO / HIPPO / HORSE result page. The employee
+// checks the result and stores it there; storing completes the task in Horizon.
+
+let appSig: string | null = null;
+
+function renderAppView() {
+  if (!currentAppTaskId) return;
+  const box = $("appView");
+  const t = state.tasks.find((x) => x.id === currentAppTaskId);
+  const sig = t ? [t.id, t.status, t.completedBy, visibleResult(t)].join("|") : "missing";
+  if (appSig === sig) return;
+  appSig = sig;
+  if (!t) {
+    box.innerHTML = `<div class="app-main"><p>This result no longer exists.</p><a href="#">← Back to Horizon</a></div>`;
+    return;
+  }
+  const info = DEMO_APP_INFO[t.app];
+  const result = visibleResult(t);
+  box.innerHTML = `
+    <div class="app-bar" style="background:${info.color}">
+      <div><strong>${t.app}</strong> <span class="tagline">${info.tagline}</span> <span class="app-demo">DEMO</span></div>
+      <a href="#">← Back to Horizon</a>
+    </div>
+    <div class="app-main">
+      <p class="muted">Result for</p>
+      <h1>${esc(t.title)}</h1>
+      <section class="app-box"><h2>Task</h2><p>${esc(t.description)}</p></section>
+      <section class="app-box"><h2>Result</h2>
+        ${result ? `<p class="app-result">${esc(result)}</p>` : `<p class="muted">${t.app} is still reading this PDF. The result is not ready yet.</p>`}
+      </section>
+      ${
+        t.status === "DONE"
+          ? `<div class="app-stored"><strong>✓ Stored</strong><p>${info.storedText} Stored ${t.completedAt ? fmtDate(t.completedAt) : ""}${t.completedBy ? ` by ${esc(t.completedBy)}` : ""}.</p>
+             <p class="small-note">The task has moved to Completed in Horizon.</p></div>`
+          : result
+            ? `<button class="app-store" style="background:${info.color}" data-store="${t.id}">${info.storeLabel}</button>
+               <p class="small-note">Storing the result moves the task to Completed in Horizon.</p>`
+            : ""
+      }
+    </div>`;
 }
 
 function renderDetail() {
@@ -399,8 +474,7 @@ function toast(msg: string) {
 
 function showBoard() {
   const loggedIn = !!state.user;
-  $("loginView").classList.toggle("hidden", loggedIn);
-  $("boardView").classList.toggle("hidden", !loggedIn);
+  showViews();
   if (loggedIn) {
     $("userName").textContent = state.user;
     renderChrome();
@@ -465,9 +539,11 @@ document.addEventListener("click", (e) => {
   const target = e.target as Element;
   const b = target.closest("button");
   if (!b) {
-    // A click anywhere on a card (except its buttons and links) opens the task page.
+    // A click anywhere on a card (except its buttons and links) opens the task:
+    // the AI app's result page if there is a result, else Horizon's task page.
     const card = target.closest<HTMLElement>("article.card[data-id]");
-    if (card && !target.closest("a")) location.hash = `#task/${card.dataset.id}`;
+    const t = card && state.tasks.find((x) => x.id === card.dataset.id);
+    if (t && !target.closest("a")) location.hash = targetOf(t).href;
     return;
   }
   // "Log in as demo user" buttons on the login page: no password needed.
@@ -480,26 +556,16 @@ document.addEventListener("click", (e) => {
     renderChrome();
     render();
   }
-  const find = (id: string) => state.tasks.find((t) => t.id === id);
-  if (b.dataset.complete) {
-    const t = find(b.dataset.complete);
+  // "Store" in the fake AI app: the result is stored there and the task is completed in Horizon.
+  if (b.dataset.store) {
+    const t = state.tasks.find((x) => x.id === b.dataset.store);
     if (t?.status === "READY") {
       t.status = "DONE";
       t.completedAt = now();
       t.completedBy = state.user;
       save();
       render();
-      toast("Task completed");
-    }
-  }
-  if (b.dataset.reopen) {
-    const t = find(b.dataset.reopen);
-    if (t?.status === "DONE") {
-      t.status = "READY";
-      t.completedAt = null;
-      t.completedBy = null;
-      save();
-      render();
+      toast(`Stored in ${t.app}. The task is completed in Horizon.`);
     }
   }
 });

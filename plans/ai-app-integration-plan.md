@@ -7,25 +7,31 @@
 Every PDF that HIRO, HIPPO or HORSE processes should appear on the Horizon board, so employees can see:
 
 - which files the AI apps are working on right now (orange, **Running**)
-- which results are ready for an employee to handle (green, **Ready**)
+- which results are ready for an employee to check and store (green, **Ready**)
 - which results have waited more than 3 days (red, **Overdue**)
+- which results have been stored (grey, **Completed**)
 
-To do this, each AI app tells Horizon when it **starts** a file and when it is **done**. Horizon does the rest: colors, the 3-day rule, the task page, and **Mark complete** for employees.
+**Horizon is the overview; the work happens in the AI apps.** Each result is checked and stored in the AI app that produced it, not in Horizon. Clicking a task in Horizon takes the employee to that AI app's result page. When the employee stores the result there, the AI app tells Horizon, and the task moves to **Completed**.
 
 ## 2. How it works
 
 ```
- AI app (HIRO / HIPPO / HORSE)                  Horizon
- ─────────────────────────────                  ───────
- 1. picks up a PDF            ── POST /tasks ──▶  card appears in Running (orange)
-                                                  shows: app + file name
- 2. finishes the PDF          ── PATCH /tasks ─▶  card moves to Ready (green)
-                                                  shows: file name + result
-                                                  after 3 days unhandled: Overdue (red)
- 3. (optional) checks status  ── GET /tasks ───▶  "DONE" = an employee completed it
+ AI app (HIRO / HIPPO / HORSE)                     Horizon
+ ─────────────────────────────                     ───────
+ 1. picks up a PDF            ── POST  status RUNNING ─▶  card in Running (orange)
+                                                          shows: app + file name
+ 2. finishes the PDF          ── PATCH status READY ───▶  card in Ready (green)
+                                 + result + resultUrl     shows: file name + result
+                                                          after 3 days: Overdue (red)
+
+ 3. employee clicks the card in Horizon  ◀── opens resultUrl (the AI app's result page)
+
+ 4. employee stores the result
+    in the AI app             ── PATCH status DONE ────▶  card in Completed (grey)
+                                 + completedBy            "Completed … by Anna Jensen"
 ```
 
-Two calls per PDF are enough: one at the start and one at the end.
+Three calls per PDF: when the app **starts**, when it is **done**, and when the employee has **stored** the result.
 
 ## 3. Shared rules for all three apps
 
@@ -39,11 +45,17 @@ Two calls per PDF are enough: one at the start and one at the end.
 
 **API keys**
 - An admin creates each key in Horizon under **Admin → AI applications → Regenerate API key**. The key is shown once.
-- The key decides which app a task belongs to. HIRO's key can only create and see HIRO's tasks.
+- The key decides which app a task belongs to. HIRO's key can only create, see and change HIRO's tasks.
 - Store the key in the app's secret store, never in code or logs.
 - Regenerating a key stops the old key at once. Plan the switch with the app team.
 
-### 3.2 Step 1: the app starts a PDF
+### 3.2 What each AI app must have
+
+1. **A result page per task**, at a stable URL, for example `https://hiro.example/results/<job id>`. It shows the PDF, the result, and a **Store** action. Employees reach it by clicking the task in Horizon.
+2. **A Store action** on that page. It stores the result where it belongs, for example in the finance system or the administrative tool, and then calls Horizon (step 3).
+3. **Login for employees.** Horizon only links to the page; the AI app decides who may open it and store results.
+
+### 3.3 Step 1: the app starts a PDF
 
 ```http
 POST /api/v1/tasks
@@ -58,9 +70,9 @@ Content-Type: application/json
 }
 ```
 
-Response: `201 Created` with the task. Horizon shows a card with the app name and the file name.
+Response: `201 Created`. Horizon shows a card with the app name and the file name.
 
-### 3.3 Step 2: the app is done
+### 3.4 Step 2: the app is done
 
 ```http
 PATCH /api/v1/tasks/<externalId>
@@ -70,75 +82,99 @@ Content-Type: application/json
 {
   "status": "READY",
   "result": "<short summary of what the app found>",
-  "resultUrl": "<link to the full output>"
+  "resultUrl": "<the AI app's result page for this task>"
 }
 ```
 
-Response: `200 OK`. The card turns green and shows the result. The 3-day clock starts now.
+Response: `200 OK`. The card turns green and shows the result. Clicking it opens `resultUrl`. The 3-day clock starts now.
 
-If the app only finds out about a file when it is already done, it can skip step 1. In that case it sends one `POST` with `"status": "READY"` and the `result`.
+If the app only finds out about a file when it is already done, it can skip step 1. In that case it sends one `POST` with `"status": "READY"`, the `result` and the `resultUrl`.
 
-### 3.4 Fields
+### 3.5 Step 3: the employee has stored the result
 
-| Field | Required | Max | What to send |
+When the employee presses **Store** in the AI app and the result is stored, the AI app sends:
+
+```http
+PATCH /api/v1/tasks/<externalId>
+Authorization: Bearer <key>
+Content-Type: application/json
+
+{
+  "status": "DONE",
+  "completedBy": "<the employee's email, or their name>"
+}
+```
+
+Response: `200 OK`. The task moves to **Completed** in Horizon, showing who stored it and when.
+
+- `completedBy` is optional, but recommended. If it is the email of a Horizon user, Horizon links the task to that user; otherwise it shows the text as the name.
+- Send this **after** the result is actually stored, not when the button is pressed.
+- `DONE` is only accepted for a task that is `READY`. A task that is still `RUNNING` is refused with `409`.
+- Horizon has no "Mark complete" button: a task is only completed by its AI app.
+
+### 3.6 Fields
+
+| Field | When | Max | What to send |
 |---|---|---|---|
-| `externalId` | yes (create) | 200 chars | The app's own unique id for this job. Used to update the task later. URL-encode it in the `PATCH`/`GET` path. |
-| `title` | yes (create) | 300 chars | **The PDF file name**, for example `fjordtech_invoice_A-2209.pdf`. HORSE sends both files: `old.pdf vs new.pdf`. |
-| `description` | no | 10,000 chars | What the app is asked to do. Shown on the task page. |
-| `result` | at `READY` | 10,000 chars | What the app found, in 1–3 short sentences. Shown on the card and the task page. Send it **only when done**. |
-| `resultUrl` | no | valid URL | A link to the full output, for example the record in the administrative tool. Shown as **Open result**. |
-| `status` | no | — | `RUNNING` (default) or `READY`. Only employees can set a task to done. |
+| `externalId` | create (required) | 200 chars | The app's own unique id for this job. Used to update the task later. URL-encode it in the `PATCH`/`GET` path. |
+| `title` | create (required) | 300 chars | **The PDF file name**, for example `fjordtech_invoice_A-2209.pdf`. HORSE sends both files: `old.pdf vs new.pdf`. |
+| `description` | create | 10,000 chars | What the app is asked to do. Shown on Horizon's task page. |
+| `status` | create / update | — | `RUNNING` (default), `READY`, or `DONE` (update only; the result is stored). |
+| `result` | with `READY` | 10,000 chars | What the app found, in 1–3 short sentences. Shown on the card. Send it **only when done**. |
+| `resultUrl` | with `READY` | valid URL | **The AI app's result page for this task**, where the employee checks and stores it. Clicking the task in Horizon opens this page. |
+| `completedBy` | with `DONE` | 200 chars | The email (preferred) or name of the employee who stored the result. |
 
-### 3.5 What employees see
+### 3.7 What employees see in Horizon
 
-- **While `RUNNING`:** only the app name and the file name. No result is shown, because none is known yet.
-- **When `READY`:** the file name and the `result`, plus **Mark complete**. The task page also shows the `description` and an **Open result** link.
-- **After 3 days in `READY` without an employee completing it:** the card turns red.
+- **`RUNNING`:** only the app name and the file name. Clicking it shows Horizon's own task page, because there is no result yet.
+- **`READY`:** the file name, the `result`, and an **Open in HIRO ↗** button (with the app's name). Clicking the card or the button opens `resultUrl` in a new tab.
+- **After 3 days in `READY` without being stored:** the card turns red.
+- **`DONE`:** the card moves to **Completed** with "Completed … by <name>", and a **View in HIRO ↗** button.
 
-### 3.6 Writing a good `result`
+### 3.8 Writing a good `result`
 
 - Keep it to 1–3 sentences. The card shows about three lines.
 - Start with the outcome, then the action needed. Use the same phrase whenever action is needed: **"Needs a manual check."** or **"Needs an underwriter's check."**
 - Include the key numbers an employee needs to decide: amounts, limits, changes.
-- Put the full output behind `resultUrl`, not in `result`.
-- **No sensitive personal data** (for example CPR numbers or health information). The text is visible to every logged-in employee.
+- Put the full details on the result page (`resultUrl`), not in `result`.
+- **No sensitive personal data** (for example CPR numbers or health information). The text is visible to every logged-in Horizon user.
 
-### 3.7 Responses and error handling
+### 3.9 Responses and error handling
 
 | Code | Meaning | What the app should do |
 |---|---|---|
 | `201` | Task created | Continue |
 | `200` | Task updated, or an existing `externalId` was posted again | Continue |
-| `400` | Invalid body; `details` says which field | Fix the data. Do not retry unchanged. |
+| `400` | Invalid body; `details` says which field. Also sent when `completedBy` comes without `DONE`. | Fix the data. Do not retry unchanged. |
 | `401` | Missing or wrong API key | Stop and alert. The key may have been regenerated. |
 | `404` | No task with this `externalId` for this app | Send the `POST` first, then retry. |
-| `409` | An employee has already completed the task | Stop. Do not change it. |
+| `409` | The task is already completed, or `DONE` was sent while it is still running | Stop. For an already completed task there is nothing left to do. |
 | `5xx` / network error | Horizon unavailable | Retry with backoff, for example after 5 s, 30 s, 2 min, then 10 min. |
 
-**Safe retries:** posting the same `externalId` again updates the task instead of creating a duplicate. Re-sending the same `POST` or `PATCH` is therefore safe, and so is retrying after a timeout.
+**Safe retries:** posting the same `externalId` again updates the task instead of creating a duplicate. Re-sending the same call is safe, and so is retrying after a timeout. A repeated `DONE` gets `409`, which the app can treat as success.
 
-**Never block the PDF processing on Horizon.** If Horizon is down, the app finishes its work as usual and sends the calls later, for example from a small outbox or queue.
+**Never block the work on Horizon.** If Horizon is down, the AI app still processes PDFs and still lets employees store results. It sends the calls later, for example from a small outbox or queue.
 
-### 3.8 When the app fails to process a PDF
+### 3.10 When the app fails to process a PDF
 
-There is no "failed" status yet (see section 6). Until there is one, report a failure as a finished task with the reason as the result:
+There is no "failed" status yet (see section 6). Until there is one:
 
-```json
-{ "status": "READY", "result": "Could not read the PDF: the file is password protected. Needs a manual check." }
-```
+1. Report the failure as a finished task with the reason as the result:
+   ```json
+   { "status": "READY", "result": "Could not read the PDF: the file is password protected. Needs a manual check.", "resultUrl": "https://hiro.example/results/123" }
+   ```
+2. The result page in the AI app shows the problem. Once the employee has handled it, for example by entering the data by hand, the app sends `DONE` as usual.
 
-An employee then sees it in **Ready** and handles it by hand.
+### 3.11 Reading tasks (optional)
 
-### 3.9 Checking whether an employee has handled a task (optional)
-
-- `GET /api/v1/tasks/<externalId>` returns the task. `"status": "DONE"` and `completedAt` mean an employee has completed it.
-- `GET /api/v1/tasks` lists the app's open (not completed) tasks.
+- `GET /api/v1/tasks/<externalId>` returns one task, including `status`, `completedAt` and `completedBy`.
+- `GET /api/v1/tasks` lists the app's open (not completed) tasks. It is useful to check for tasks the app has forgotten to update.
 
 ## 4. Per application
 
 ### 4.1 HIRO: invoice reader
 
-HIRO reads incoming invoice PDFs.
+HIRO reads incoming invoice PDFs. The employee checks the data in HIRO and stores it in the finance system.
 
 | Field | Value |
 |---|---|
@@ -146,9 +182,8 @@ HIRO reads incoming invoice PDFs.
 | `title` | The invoice PDF file name, for example `nordlys_office_invoice_4471.pdf` |
 | `description` | For example "Read supplier, amount and due date." or "Read the invoice and match it to the purchase order." |
 | `result` | For example "Supplier, amount DKK 12,480 and due date 15 Dec read. Ready to approve." or "The amount does not match the purchase order. Needs a manual check." |
-| `resultUrl` | Link to the invoice in the finance or ERP system |
-
-**When to send:** `POST` when HIRO picks up the PDF; `PATCH` with `READY` when the data is read (and registered, if HIRO does that).
+| `resultUrl` | HIRO's result page for this invoice |
+| Store in HIRO | Stores the invoice data in the finance system, then sends `DONE` |
 
 ```bash
 curl -X POST "$HORIZON/api/v1/tasks" \
@@ -157,32 +192,36 @@ curl -X POST "$HORIZON/api/v1/tasks" \
 
 curl -X PATCH "$HORIZON/api/v1/tasks/hiro-2026-000123" \
   -H "Authorization: Bearer $HIRO_KEY" -H "Content-Type: application/json" \
-  -d '{"status":"READY","result":"Supplier, amount DKK 12,480 and due date 15 Dec read. Ready to approve.","resultUrl":"https://erp.example/invoices/4471"}'
+  -d '{"status":"READY","result":"Supplier, amount DKK 12,480 and due date 15 Dec read. Ready to approve.","resultUrl":"https://hiro.example/results/hiro-2026-000123"}'
+
+# after the employee pressed "Store" in HIRO and the data is in the finance system:
+curl -X PATCH "$HORIZON/api/v1/tasks/hiro-2026-000123" \
+  -H "Authorization: Bearer $HIRO_KEY" -H "Content-Type: application/json" \
+  -d '{"status":"DONE","completedBy":"anna.jensen@example.com"}'
 ```
 
 ### 4.2 HIPPO: UW line reader for insurance policies
 
-HIPPO reads insurance policy PDFs, extracts the most important features and stores them in the administrative tool.
+HIPPO reads insurance policy PDFs and extracts the most important features. The employee checks them in HIPPO and stores them in the administrative tool.
 
 | Field | Value |
 |---|---|
 | `externalId` | HIPPO's job id, for example `hippo-7781` |
 | `title` | The policy PDF file name, for example `hansen_byg_property_policy_2026.pdf` |
 | `description` | "Extract the key features and store them in the administrative tool." |
-| `result` | What was extracted, and whether it was stored. For example "Sum insured, deductible and 12 coverage lines extracted and stored in the administrative tool." or "2 exclusions could not be matched to a known clause. Needs an underwriter's check." |
-| `resultUrl` | Link to the policy record in the administrative tool |
-
-**When to send:** `POST` when HIPPO picks up the PDF. Send `PATCH` with `READY` only **after** the features are stored in the administrative tool. If storing fails, say so in the `result`.
+| `result` | What was extracted. For example "Sum insured, deductible and 12 coverage lines extracted. Ready to store in the administrative tool." or "2 exclusions could not be matched to a known clause. Needs an underwriter's check." |
+| `resultUrl` | HIPPO's result page for this policy |
+| Store in HIPPO | Stores the features in the administrative tool, then sends `DONE` |
 
 ```bash
 curl -X PATCH "$HORIZON/api/v1/tasks/hippo-7781" \
   -H "Authorization: Bearer $HIPPO_KEY" -H "Content-Type: application/json" \
-  -d '{"status":"READY","result":"Sum insured, deductible and 12 coverage lines extracted and stored in the administrative tool.","resultUrl":"https://admin-tool.example/policies/HB-2026-01"}'
+  -d '{"status":"READY","result":"Sum insured, deductible and 12 coverage lines extracted. Ready to store in the administrative tool.","resultUrl":"https://hippo.example/results/hippo-7781"}'
 ```
 
 ### 4.3 HORSE: compares an old and a new policy
 
-HORSE compares two versions of an insurance policy and reports the differences.
+HORSE compares two versions of an insurance policy and reports the differences. The employee checks the comparison in HORSE and stores it on the policy.
 
 | Field | Value |
 |---|---|
@@ -190,7 +229,8 @@ HORSE compares two versions of an insurance policy and reports the differences.
 | `title` | **Both** file names, old first: `hansen_byg_property_2025.pdf vs hansen_byg_property_2026.pdf` |
 | `description` | For example "Compare the 2025 and the 2026 policy." |
 | `result` | The differences, most important first. For example "3 changes found: higher deductible, new flood exclusion, premium +8%." If there are none, say "No changes found." If something is unclear, end with "Needs an underwriter's check." |
-| `resultUrl` | Link to the full comparison report |
+| `resultUrl` | HORSE's comparison page |
+| Store in HORSE | Stores the comparison on the policy, then sends `DONE` |
 
 ```bash
 curl -X POST "$HORIZON/api/v1/tasks" \
@@ -206,38 +246,42 @@ The same steps apply to each app. Suggested order: **HIRO → HIPPO → HORSE**,
 |---|---|---|---|
 | 1 | Agree on the production URL for Horizon and run it with `DEMO_MODE=false` | Horizon team | Horizon is reachable over HTTPS from the AI app's servers |
 | 2 | Create the app's API key under **Admin** and hand it over securely | Horizon admin | The key is in the app's secret store |
-| 3 | Implement step 1 (`POST` at start) and step 2 (`PATCH` at end) | App team | Both calls are in the app's code |
-| 4 | Add retries, an outbox for when Horizon is down, and failure reporting (sections 3.7–3.8) | App team | Processing continues when Horizon is offline |
-| 5 | Test against a test instance of Horizon with real-looking PDFs | App team + Horizon team | Cards appear orange, then green with a sensible result |
-| 6 | Agree the wording of `result` with the employees who handle the tasks | App team + business | Employees can act on the card without opening the PDF |
-| 7 | Go live, then watch the board and the app's error logs for the first week | App team | No `4xx` errors in the logs; no tasks stuck in Running |
+| 3 | Make sure the app has a result page per task with a **Store** action, and employee login (section 3.2) | App team | An employee can open a result by URL and store it |
+| 4 | Implement step 1 (`POST` at start) and step 2 (`PATCH READY` with `result` and `resultUrl`) | App team | Cards appear in Horizon and link to the app |
+| 5 | Implement step 3 (`PATCH DONE` after storing, with `completedBy`) | App team | Storing in the app moves the card to Completed |
+| 6 | Add retries, an outbox for when Horizon is down, and failure reporting (sections 3.9–3.10) | App team | The app keeps working when Horizon is offline |
+| 7 | Test the whole flow on a test instance of Horizon with real-looking PDFs | App team + Horizon team | Orange → green → click → store → Completed works |
+| 8 | Agree the wording of `result` with the employees who handle the tasks | App team + business | Employees can tell from the card what needs attention |
+| 9 | Go live, then watch the board and the app's error logs for the first week | App team | No `4xx` errors; no tasks stuck in Running or Ready |
 
 ### Checklist per app
 
 - [ ] API key created and stored safely
+- [ ] Result page per task with a **Store** action and employee login
 - [ ] `POST` sent when a PDF is picked up (`title` = file name)
-- [ ] `PATCH` with `READY` and `result` sent when done
+- [ ] `PATCH` `READY` sent when done, with `result` and `resultUrl` (the result page)
+- [ ] `PATCH` `DONE` sent after the result is stored, with `completedBy`
 - [ ] `result` is short, starts with the outcome, and says when a manual check is needed
-- [ ] `resultUrl` points to the full output
-- [ ] Failures reported as `READY` with the reason (section 3.8)
-- [ ] Retries with backoff; `400`, `401` and `409` are not retried blindly
-- [ ] PDF processing does not wait for Horizon
+- [ ] Failures reported as `READY` with the reason; the employee handles them in the app (section 3.10)
+- [ ] Retries with backoff; `400` and `401` are not retried blindly; `409` on `DONE` is treated as done
+- [ ] The app does not wait for Horizon
 - [ ] Tested end to end on a test instance
 
 ## 6. Open questions and possible extensions
 
 These are **not built yet**. Decide them before or during the rollout:
 
-1. **Failed status:** should Horizon get its own `FAILED` status and color, instead of reporting failures as `READY` (section 3.8)?
-2. **Process steps:** the task page has a **Process** section, which currently shows "Coming soon". The apps could send their steps, for example "PDF received → text read → 14 fields found → stored". That needs a new field or endpoint, for example `POST /api/v1/tasks/<externalId>/steps`.
-3. **Stuck tasks:** should a task that has been `RUNNING` for too long (for example over 1 hour) be flagged?
-4. **Linking the files:** should the card link to the PDF itself, besides `resultUrl`?
-5. **Routing:** should tasks go to specific teams? For example, HIRO tasks to finance, and HIPPO and HORSE tasks to underwriting.
-6. **Retention:** how long should completed tasks stay in Horizon?
-7. **Production setup:** hosting, backups, and whether SQLite is enough or PostgreSQL is needed.
+1. **Failed status:** should Horizon get its own `FAILED` status and color, instead of reporting failures as `READY` (section 3.10)?
+2. **Rejected results:** what if an employee decides a result should *not* be stored, for example because the PDF was sent by mistake? Should the AI app then send `DONE` with a note, or should there be a separate status?
+3. **One login:** should Horizon and the three AI apps share a single sign-on, so clicking a task does not ask the employee to log in again?
+4. **Process steps:** Horizon's task page has a **Process** section ("Coming soon"). The apps could send their steps, for example "PDF received → text read → 14 fields found". That needs a new field or endpoint.
+5. **Stuck tasks:** should a task that has been `RUNNING` for too long (for example over 1 hour) be flagged?
+6. **Routing:** should tasks go to specific teams? For example, HIRO tasks to finance, and HIPPO and HORSE tasks to underwriting.
+7. **Retention:** how long should completed tasks stay in Horizon?
+8. **Production setup:** hosting, backups, and whether SQLite is enough or PostgreSQL is needed.
 
 ## 7. Trying it out without the real apps
 
-- **Real app with fake AI apps:** set `DEMO_MODE=true` (development only) and run `npm run dev`. See the main README.
-- **Real API with a simulator:** run `npm run simulate` with the three API keys. It sends real `POST`/`PATCH` calls, exactly like the plan above.
-- **Stand-alone demo:** `demo/horizon-demo.html`, plus the walkthrough video `demo/horizon-demo-walkthrough.mp4`.
+- **Real app with fake AI apps:** set `DEMO_MODE=true` (development only) and run `npm run dev`. Clicking a ready task opens a pretend HIRO, HIPPO or HORSE page with a **Store** button, so you can try the whole flow. See the main README.
+- **Real API with a simulator:** run `npm run simulate` with the three API keys. It sends real `POST`/`PATCH` calls for steps 1 and 2.
+- **Stand-alone demo:** `demo/horizon-demo.html`. It also has the pretend AI app pages.

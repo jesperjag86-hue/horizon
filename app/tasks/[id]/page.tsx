@@ -9,7 +9,7 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { DemoControls } from "@/components/DemoControls";
 import { Header } from "@/components/Header";
 import { ProgressBar } from "@/components/ProgressBar";
-import { AppBadge, StatusChip, TaskActionButton } from "@/components/TaskCard";
+import { AppBadge, OpenInAppButton, StatusChip } from "@/components/TaskCard";
 
 export const dynamic = "force-dynamic";
 
@@ -79,7 +79,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 <h1 className="mt-2.5 mb-1 text-2xl font-semibold break-words">{task.title}</h1>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
                   <span className="text-sm text-slate-500">{ageText(task, now)}</span>
-                  <TaskActionButton task={task} size="md" />
+                  <OpenInAppButton task={task} size="md" />
                 </div>
               </div>
 
@@ -111,20 +111,17 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
               </Panel>
 
               <Panel title="Result">
-                {task.resultUrl && (
-                  <a
-                    href={task.resultUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="mb-3 inline-block rounded-md border border-slate-300 px-3 py-1.5 text-sm hover:bg-slate-50"
-                  >
-                    Open result ↗
-                  </a>
-                )}
                 {task.result ? (
-                  <p className="rounded-md border-l-4 border-green-500 bg-green-50 px-4 py-3 leading-relaxed">
-                    {task.result}
-                  </p>
+                  <>
+                    <p className="rounded-md border-l-4 border-green-500 bg-green-50 px-4 py-3 leading-relaxed">
+                      {task.result}
+                    </p>
+                    <p className="mt-3 text-sm text-slate-500">
+                      {task.status === "DONE"
+                        ? `The result is stored in ${task.appName}.`
+                        : `Open ${task.appName} to check the result and store it. Storing it there moves this task to Completed.`}
+                    </p>
+                  </>
                 ) : (
                   <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50 p-5 text-center text-sm text-slate-500">
                     {task.status === "RUNNING" && <strong className="mb-1 block text-slate-900">Not ready yet</strong>}

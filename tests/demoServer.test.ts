@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
 import { groupIntoColumns } from "@/lib/board";
 import { demoRunMs } from "@/lib/demoData";
-import { DEMO_PREFIX, demoTick, fastForwardDemo, resetDemo, setDemoPaused } from "@/lib/demoServer";
+import { DEMO_PREFIX, demoTick, fastForwardDemo, resetDemo, setDemoPaused, storeDemoResult } from "@/lib/demoServer";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -41,6 +41,20 @@ describe("demo mode simulator", () => {
     expect(stillRunning.map((t) => t.externalId)).toContain("real-job-1");
     expect(stillRunning.some((t) => t.externalId.startsWith(DEMO_PREFIX) && t.title !== "Real job"
       && Date.now() - t.createdAt.getTime() > demoRunMs(t.id))).toBe(false);
+  });
+
+  it("storing a result in the fake AI app completes the task", async () => {
+    await resetDemo();
+    const ready = await db.task.findFirstOrThrow({ where: { status: "READY" }, include: { app: true } });
+    expect(ready.resultUrl).toBe(`/demo/apps/${ready.app.name.toLowerCase()}/${ready.externalId}`);
+    const anna = await db.user.findUniqueOrThrow({ where: { email: "anna@horizon.demo" } });
+
+    expect(await storeDemoResult(ready.app.name, ready.externalId, anna.id)).toBe(true);
+    const done = await db.task.findUniqueOrThrow({ where: { id: ready.id } });
+    expect(done.status).toBe("DONE");
+    expect(done.completedById).toBe(anna.id);
+    // Storing again does nothing.
+    expect(await storeDemoResult(ready.app.name, ready.externalId, anna.id)).toBe(false);
   });
 
   it("does nothing while paused", async () => {

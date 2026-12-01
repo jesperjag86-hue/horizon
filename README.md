@@ -12,7 +12,7 @@ Employees log in and see the tasks produced by the AI applications **HIRO**, **H
 | 🟢 Green | The task is ready for an employee |
 | 🔴 Red | The task has been ready for **more than 3 days** and nobody has completed it |
 
-When an employee clicks **Mark complete**, the task moves to the **Completed** column, with who completed it and when. The column shows the 10 most recent; **See all completed →** opens the full history. A completed task can be put back with **Reopen**. The board refreshes every 30 seconds.
+Results are checked and stored in the AI app that made them, not in Horizon. Clicking a ready task opens that AI app's result page. When the employee stores the result there, the AI app tells Horizon, and the task moves to the **Completed** column, with who stored it and when. The column shows the 10 most recent; **See all completed →** opens the full history. A running task has no result yet, so clicking it opens Horizon's own task page. The board refreshes every 30 seconds.
 
 ## Quick demo (no install)
 
@@ -28,6 +28,7 @@ For the full guide, including a short presentation script and troubleshooting, s
 
 Set `DEMO_MODE=true` in `.env` and start the app with `npm run dev`. The real application then works like `demo/horizon-demo.html`:
 - **Log in as demo user** buttons on the login page (Anna Jensen, Peter Holm, Admin). There is no password, or use `demo` in the normal form.
+- Clicking a ready task opens a pretend HIRO, HIPPO or HORSE result page with a **Store** button; storing moves the task to Completed.
 - Built-in fake HIRO, HIPPO and HORSE create tasks by themselves. A message pops up at the bottom when a task starts or finishes, and the task page shows a live progress bar.
 - **Demo controls** bar: Pause AI apps, New task now, Fast-forward 1 day, Reset demo.
 - The board updates every second without blinking.
@@ -139,7 +140,7 @@ curl -X PATCH http://localhost:3000/api/v1/tasks/job-123 \
 | Method | Path | Purpose |
 |---|---|---|
 | `POST` | `/api/v1/tasks` | Create a task (`status` = `RUNNING` by default, or `READY`). Re-posting the same `externalId` updates the task instead of making a duplicate. |
-| `PATCH` | `/api/v1/tasks/{externalId}` | Update `status`, `title`, `description`, `result` or `resultUrl` |
+| `PATCH` | `/api/v1/tasks/{externalId}` | Update `status`, `title`, `description`, `result` or `resultUrl`; `"status":"DONE"` (+ `completedBy`) when the result is stored |
 | `GET` | `/api/v1/tasks/{externalId}` | Read one task. `status: "DONE"` means an employee has completed it. |
 | `GET` | `/api/v1/tasks` | List the app's open tasks |
 
@@ -152,7 +153,9 @@ Fields:
 - `status`: `RUNNING` or `READY`
 
 **The result is only shown when the task is done.** While a task is `RUNNING`, its card shows just the AI app and the file name; nobody knows the result yet. When the app sets `READY`, the card shows the `result`, and the task page shows it in the **Result** section. The `description` is shown on the task page.
-Responses: `401` bad key, `400` invalid body, `404` unknown task, `409` task already completed by an employee.
+Responses: `401` bad key, `400` invalid body, `404` unknown task, `409` task already completed (or `DONE` sent while still running).
+
+When the employee has stored the result in the AI app, the app sends `PATCH /api/v1/tasks/{externalId}` with `{"status":"DONE","completedBy":"<employee email or name>"}`, and the task moves to Completed. See the integration plan for the full flow.
 
 The 3-day clock starts when the task first becomes `READY`. Updating the task again does not reset it.
 
@@ -182,7 +185,8 @@ The tests use a throwaway `prisma/test.db`. They cover the color rules (includin
 app/page.tsx                     board (Overdue / Ready / Running / Completed columns)
 app/login/page.tsx               login form
 app/admin/                       users + API keys (admins only)
-app/actions.ts                   login, logout, mark complete / reopen
+app/actions.ts                   login, logout
+app/demo/apps/                   pretend AI app result pages with a Store button (demo mode only)
 app/api/v1/tasks/                REST API for the AI apps
 lib/taskColor.ts                 the color rules
 lib/board.ts                     board logic shared with the demo: labels, columns, sorting, time texts

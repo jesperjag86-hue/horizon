@@ -51,7 +51,7 @@ export function toBoardTask(t: TaskRow, now: Date, demoMode: boolean): BoardTask
     createdAt: t.createdAt,
     readyAt: t.readyAt,
     completedAt: t.completedAt,
-    completedBy: t.completedBy?.name ?? null,
+    completedBy: t.completedBy?.name ?? t.completedByName ?? null,
     progress: isFakeJob ? demoProgress(t.createdAt.getTime(), demoRunMs(t.id), now.getTime()) : null,
   };
 }

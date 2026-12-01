@@ -67,7 +67,7 @@ Each card shows:
 
 While a task is running, the card shows only the AI app and the file name.
 - its age: "Started 20 s ago", "Ready 2 h ago" or "Ready 4 days ago"
-- a **Mark complete** button on ready and overdue tasks, and a **Reopen** button on completed tasks
+- an **Open in HIRO ↗** button (with the app's name) on ready and overdue tasks, and **View in HIRO ↗** on completed ones
 
 When you first open the demo, the board has these starting tasks:
 - 1 red: `fjordtech_invoice_A-2209.pdf` (HIRO, ready 4 days ago)
@@ -82,20 +82,20 @@ When you first open the demo, the board has these starting tasks:
 **Watch the AI apps work**
 Just wait. About every 12 seconds, one of the apps starts a new task, and a message appears at the bottom of the screen (for example "HIRO started: nordlys_office_invoice_4471.pdf"). The card appears in **Running** with just the app and the file name. After 8 to 22 seconds it moves to **Ready** and shows the result.
 
-**Open a task**
-Click anywhere on a card (or on its title) to open the task's own page. It shows:
-- the task text, the AI app, the status, and when it was started, became ready and was completed
-- **Process**: for a running task, a live progress bar. The AI app's actual steps will be shown here when the real AI applications are connected
-- **Result**: what the AI app found. It appears only when the task is done; while it runs, the section says "Not ready yet"
-- **Mark complete** or **Reopen**, the same as on the card
+**Open a ready task in its AI app and store the result**
+Results are checked and stored in the AI app that made them, not in Horizon. Click a green or red card (or its **Open in … ↗** button). You are taken to that AI app's result page, here a pretend HIRO, HIPPO or HORSE page in the app's own color. It shows the file, the task and the result, plus a button such as **Store in the finance system** (HIRO), **Store in the administrative tool** (HIPPO) or **Store the comparison on the policy** (HORSE).
 
-Click **← Back to board** or use the browser's back button to return. To open a task in a new browser tab, Cmd-click (Mac) or Ctrl-click (Windows) its title.
+Click the store button. The page says **✓ Stored**, and the task moves to the top of Horizon's **Completed** column with "Completed just now by Anna Jensen". Click **← Back to Horizon** to return to the board.
 
-**Complete a task**
-Click **Mark complete** on a green or red card. The card moves to the top of the **Completed** column and shows "Completed just now by Anna Jensen".
+Horizon itself has no "complete" button: a task is completed only by storing its result in the AI app.
 
-**Reopen a task**
-Click **Reopen** on a card in the **Completed** column. The task goes back to **Ready** (or **Overdue**, if it has been ready for more than 3 days).
+**Open a running task**
+A running task has no result yet, so clicking it opens Horizon's own task page instead. It shows:
+- the task text, the AI app, the status, and when it was started
+- **Process**: a live progress bar. The AI app's actual steps will be shown here when the real AI applications are connected
+- **Result**: "Not ready yet" until the AI app has finished
+
+Click **← Back to board** or use the browser's back button to return.
 
 **Filter by AI app**
 Click **HIRO**, **HIPPO** or **HORSE** to see only that app's tasks. Click **All apps** to see everything again.
@@ -121,7 +121,7 @@ The 3-day rule would normally take 3 days to see. Click **Fast-forward 1 day** i
 1. **Open the demo and sign in** as Anna. *"Every employee logs in and sees the same board."*
 2. **Explain the colors** using the columns. *"Orange means the AI is still working, green means ready for us, red means it has waited more than 3 days."*
 3. **Wait for a new task** or click **New task now**. *"HIRO, HIPPO and HORSE send tasks automatically; nobody has to type them in."* Watch it go from orange to green.
-4. **Click Mark complete** on a green task. *"When I have handled it, it moves to Completed, so we can see who did what."* Point at Anna's name on the card.
+4. **Click a green task** to open it in its AI app, then click the store button. *"We check and store the result in the AI app itself. Then Horizon moves it to Completed, so we can see who did what."* Click **← Back to Horizon** and point at Anna's name on the card.
 5. **Click Fast-forward 1 day** twice. *"If nobody acts, the task turns red after 3 days, so nothing gets forgotten."*
 6. **Filter by HIPPO.** *"Each team can focus on the app that is relevant to them."*
 7. **Click Reset demo** when you are done, so the next person starts fresh.

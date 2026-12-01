@@ -11,6 +11,7 @@ import {
   isDemoPaused,
   resetDemo,
   setDemoPaused,
+  storeDemoResult,
 } from "@/lib/demoServer";
 
 /** Every demo action needs demo mode and a logged-in user. */
@@ -23,6 +24,15 @@ async function requireDemo() {
 function refreshPages() {
   revalidatePath("/");
   revalidatePath("/tasks/[id]", "page");
+}
+
+/** "Store" on a fake AI app's result page: completes the task in Horizon. */
+export async function storeDemoTask(appName: string, externalId: string) {
+  await requireDemo();
+  const session = await auth();
+  await storeDemoResult(appName, externalId, session!.user.id);
+  refreshPages();
+  revalidatePath("/demo/apps/[app]/[externalId]", "page");
 }
 
 /** "Log in as demo user": no password needed. Returns an error message on failure. */

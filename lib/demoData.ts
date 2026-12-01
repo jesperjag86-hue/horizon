@@ -52,7 +52,7 @@ export const DEMO_JOBS: Record<AiAppName, readonly DemoJob[]> = {
       "Supplier, amount DKK 12,480 and due date 15 Dec read. Ready to approve."),
     job("mortensen_el_invoice_10234.pdf",
       "Read the invoice and register it.",
-      "Invoice of DKK 8,750 read and registered. The PO number is missing."),
+      "Invoice of DKK 8,750 read. The PO number is missing."),
     job("bakken_transport_creditnote_CN-118.pdf",
       "Read the credit note and link it to the original invoice.",
       "Credit note of DKK 3,200 read and linked to invoice #88123."),
@@ -62,16 +62,16 @@ export const DEMO_JOBS: Record<AiAppName, readonly DemoJob[]> = {
   HIPPO: [
     job("hansen_byg_property_policy_2026.pdf",
       "Extract the key features and store them in the administrative tool.",
-      "Sum insured, deductible and 12 coverage lines extracted and stored in the administrative tool."),
+      "Sum insured, deductible and 12 coverage lines extracted. Ready to store in the administrative tool."),
     job("skov_co_liability_policy.pdf",
       "Extract the key features and store them in the administrative tool.",
-      "Limit DKK 10m, 3 coverage lines and 2 exclusions extracted. Stored in the administrative tool."),
+      "Limit DKK 10m, 3 coverage lines and 2 exclusions extracted. Ready to store in the administrative tool."),
     job("nordic_freight_cargo_policy.pdf",
       "Extract the key features and store them in the administrative tool.",
       "2 exclusions could not be matched to a known clause. Needs an underwriter's check."),
     job("ostergaard_fleet_policy_2026.pdf",
       "Extract the key features and store them in the administrative tool.",
-      "14 vehicles and a deductible of DKK 5,000 per claim extracted and stored. 1 vehicle has no registration number."),
+      "14 vehicles and a deductible of DKK 5,000 per claim extracted. 1 vehicle has no registration number."),
   ],
   // HORSE compares an old and a new version of an insurance policy.
   HORSE: [
@@ -88,6 +88,32 @@ export const DEMO_JOBS: Record<AiAppName, readonly DemoJob[]> = {
       "Compare the old and the new policy.",
       "Limit raised from DKK 5m to 10m. No other changes."),
   ],
+};
+
+/**
+ * How each AI app presents itself on its result page, and what "store"
+ * means there. Results are stored in the AI app, not in Horizon; storing
+ * moves the task to Completed in Horizon.
+ */
+export const DEMO_APP_INFO: Record<AiAppName, { tagline: string; storeLabel: string; storedText: string; color: string }> = {
+  HIRO: {
+    tagline: "Invoice reader",
+    storeLabel: "Store in the finance system",
+    storedText: "The invoice data is stored in the finance system.",
+    color: "#1d4ed8",
+  },
+  HIPPO: {
+    tagline: "UW line reader for insurance policies",
+    storeLabel: "Store in the administrative tool",
+    storedText: "The key features are stored in the administrative tool.",
+    color: "#7c3aed",
+  },
+  HORSE: {
+    tagline: "Compares old and new policies",
+    storeLabel: "Store the comparison on the policy",
+    storedText: "The comparison is stored on the policy.",
+    color: "#0f766e",
+  },
 };
 
 /**

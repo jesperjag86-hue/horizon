@@ -15,7 +15,10 @@ export const updateTaskSchema = z
     description: z.string().max(10_000).optional(),
     result: z.string().max(10_000).optional(),
     resultUrl: z.string().url().optional(),
-    status: z.enum(["RUNNING", "READY"]).optional(),
+    // DONE = the employee stored the result in the AI app; the task moves to Completed.
+    status: z.enum(["RUNNING", "READY", "DONE"]).optional(),
+    // Who stored the result: a Horizon user's email (linked to that user) or a name.
+    completedBy: z.string().min(1).max(200).optional(),
   })
   .refine((v) => Object.keys(v).length > 0, { message: "Nothing to update" });
 
@@ -31,6 +34,8 @@ export function serializeTask(task: {
   createdAt: Date;
   readyAt: Date | null;
   completedAt: Date | null;
+  completedByName?: string | null;
+  completedBy?: { name: string } | null;
 }) {
   return {
     id: task.id,
@@ -43,6 +48,7 @@ export function serializeTask(task: {
     createdAt: task.createdAt.toISOString(),
     readyAt: task.readyAt?.toISOString() ?? null,
     completedAt: task.completedAt?.toISOString() ?? null,
+    completedBy: task.completedBy?.name ?? task.completedByName ?? null,
   };
 }
 

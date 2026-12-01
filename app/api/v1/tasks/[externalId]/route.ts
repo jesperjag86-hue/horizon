@@ -22,24 +22,47 @@ export async function GET(req: Request, ctx: Ctx) {
   return Response.json(serializeTask(task));
 }
 
-/** PATCH /api/v1/tasks/{externalId} — update fields or move RUNNING → READY. */
+/**
+ * PATCH /api/v1/tasks/{externalId}
+ * Update fields, move RUNNING → READY when the AI app is done, or READY → DONE
+ * when the employee has stored the result in the AI app (task moves to Completed).
+ */
 export async function PATCH(req: Request, ctx: Ctx) {
   const task = await findTask(req, ctx);
   if (task instanceof Response) return task;
-  if (task.status === "DONE") return jsonError(409, "Task is already completed by an employee");
+  if (task.status === "DONE") return jsonError(409, "Task is already completed");
 
   const body = await req.json().catch(() => null);
   const parsed = updateTaskSchema.safeParse(body);
   if (!parsed.success) return jsonError(400, "Invalid body", parsed.error.flatten());
 
-  const { status, ...fields } = parsed.data;
+  const { status, completedBy, ...fields } = parsed.data;
+  if (status === "DONE" && task.status === "RUNNING") {
+    return jsonError(409, "Task is still running: send READY with the result first");
+  }
+  if (completedBy && status !== "DONE") return jsonError(400, "completedBy is only allowed with status DONE");
+
   let readyAt = task.readyAt;
   if (status === "READY" && !readyAt) readyAt = new Date();
   if (status === "RUNNING") readyAt = null;
 
+  // Who stored it: link to the Horizon user with that email, or keep the name.
+  let completion = {};
+  if (status === "DONE") {
+    const user = completedBy?.includes("@")
+      ? await db.user.findUnique({ where: { email: completedBy.trim().toLowerCase() } })
+      : null;
+    completion = {
+      completedAt: new Date(),
+      completedById: user?.id ?? null,
+      completedByName: user ? null : (completedBy ?? null),
+    };
+  }
+
   const updated = await db.task.update({
     where: { id: task.id },
-    data: { ...fields, ...(status ? { status } : {}), readyAt },
+    data: { ...fields, ...(status ? { status } : {}), readyAt, ...completion },
+    include: { completedBy: { select: { name: true } } },
   });
   return Response.json(serializeTask(updated));
 }
