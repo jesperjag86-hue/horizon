@@ -3,10 +3,14 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { AI_APPS } from "@/lib/constants";
-import { COLUMNS, groupIntoColumns, taskColor, type TaskColor } from "@/lib/board";
+import { COLUMNS, groupIntoColumns, type TaskColor } from "@/lib/board";
+import { loadTasks, toBoardTask } from "@/lib/boardTasks";
+import { isDemoMode } from "@/lib/demoMode";
+import { isDemoPaused } from "@/lib/demoServer";
 import { AutoRefresh } from "@/components/AutoRefresh";
+import { DemoControls } from "@/components/DemoControls";
 import { Header } from "@/components/Header";
-import { TaskCard, type BoardTask } from "@/components/TaskCard";
+import { TaskCard } from "@/components/TaskCard";
 
 export const dynamic = "force-dynamic";
 
@@ -23,33 +27,6 @@ const ACCENT: Record<TaskColor, string> = {
   grey: "bg-slate-400",
 };
 
-type TaskRow = Awaited<ReturnType<typeof loadTasks>>[number];
-
-function loadTasks(where: object, orderBy: object, take?: number) {
-  return db.task.findMany({
-    where,
-    include: { app: true, completedBy: { select: { name: true } } },
-    orderBy,
-    take,
-  });
-}
-
-function toBoardTask(t: TaskRow, now: Date): BoardTask {
-  return {
-    id: t.id,
-    title: t.title,
-    description: t.description,
-    resultUrl: t.resultUrl,
-    status: t.status,
-    appName: t.app.name,
-    color: taskColor(t, now),
-    createdAt: t.createdAt,
-    readyAt: t.readyAt,
-    completedAt: t.completedAt,
-    completedBy: t.completedBy?.name ?? null,
-  };
-}
-
 export default async function BoardPage({ searchParams }: { searchParams: SearchParams }) {
   const session = await auth();
   if (!session?.user) redirect("/login");
@@ -58,6 +35,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   const appFilter = AI_APPS.find((a) => a === params.app);
   const showAllCompleted = params.view === "completed";
   const now = new Date();
+  const demo = isDemoMode();
   const appWhere = appFilter ? { app: { name: appFilter } } : {};
 
   const [openRows, doneRows, doneTotal] = await Promise.all([
@@ -70,7 +48,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
     db.task.count({ where: { status: "DONE", ...appWhere } }),
   ]);
 
-  const tasks = [...openRows, ...doneRows].map((t) => toBoardTask(t, now));
+  const tasks = [...openRows, ...doneRows].map((t) => toBoardTask(t, now, demo));
   const columns = groupIntoColumns(tasks, now);
 
   const href = (next: { app?: string | null; view?: string | null }) => {
@@ -90,9 +68,14 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
 
   return (
     <>
-      <AutoRefresh seconds={30} />
-      <Header name={session.user.name ?? session.user.email ?? ""} isAdmin={session.user.role === "ADMIN"} />
+      {!demo && <AutoRefresh seconds={30} />}
+      <Header
+        name={session.user.name ?? session.user.email ?? ""}
+        isAdmin={session.user.role === "ADMIN"}
+        demo={demo}
+      />
       <main className="mx-auto max-w-7xl px-4 py-6">
+        {demo && <DemoControls paused={isDemoPaused()} />}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             <Link href={href({ app: null })} className={pill(!appFilter)}>

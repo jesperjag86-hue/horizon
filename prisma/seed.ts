@@ -3,16 +3,17 @@
  * Prints a fresh API key for every app that does not have one yet.
  *
  *   npm run db:seed              # admin + apps
- *   npm run db:seed -- --demo    # also add demo tasks (incl. one overdue)
+ *   npm run db:seed -- --demo    # also replace all tasks with the demo board + demo accounts
  */
 import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 import { generateApiKey, hashApiKey } from "../lib/apiKey";
 import { AI_APPS } from "../lib/constants";
+import { DEMO_PASSWORD, DEMO_USERS } from "../lib/demoData";
+import { resetDemo } from "../lib/demoServer";
 
 const db = new PrismaClient();
-const DAY = 24 * 60 * 60 * 1000;
 
 async function main() {
   const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@horizon.local").toLowerCase();
@@ -42,33 +43,11 @@ async function main() {
   }
 
   if (process.argv.includes("--demo")) {
-    const apps = await db.aiApp.findMany();
-    const byName = Object.fromEntries(apps.map((a) => [a.name, a.id]));
-    const now = Date.now();
-    const demo = [
-      { app: "HIRO", externalId: "demo-1", title: "Candidate screening: Backend Developer", status: "READY", readyAt: new Date(now - 4 * DAY) },
-      { app: "HIPPO", externalId: "demo-2", title: "Invoice batch reconciliation", status: "READY", readyAt: new Date(now - 2 * 3600_000) },
-      { app: "HORSE", externalId: "demo-3", title: "Weekly logistics forecast", status: "RUNNING", readyAt: null },
-      { app: "HIRO", externalId: "demo-4", title: "Interview summary: Sales Lead", status: "RUNNING", readyAt: null },
-      { app: "HORSE", externalId: "demo-5", title: "Route optimisation report", status: "READY", readyAt: new Date(now - 1 * DAY) },
-    ];
-    for (const t of demo) {
-      const appId = byName[t.app];
-      await db.task.upsert({
-        where: { appId_externalId: { appId, externalId: t.externalId } },
-        update: { status: t.status, readyAt: t.readyAt, completedAt: null, completedById: null },
-        create: {
-          appId,
-          externalId: t.externalId,
-          title: t.title,
-          description: `Demo task produced by ${t.app}.`,
-          status: t.status,
-          readyAt: t.readyAt,
-          createdAt: new Date((t.readyAt?.getTime() ?? now) - 3600_000),
-        },
-      });
-    }
-    console.log(`Added ${demo.length} demo tasks.`);
+    // Same starting board as the stand-alone demo (lib/demoData.ts).
+    // Note: this replaces ALL existing tasks.
+    await resetDemo();
+    console.log("Replaced all tasks with the demo starting board, and created the demo accounts:");
+    for (const u of DEMO_USERS) console.log(`  ${u.email} (password: ${DEMO_PASSWORD})`);
   }
 }
 

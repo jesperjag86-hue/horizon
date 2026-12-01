@@ -5,7 +5,17 @@
  * regenerate demo/horizon-demo.html. The board rules, labels and texts come
  * from lib/board.ts, the same code the real app uses.
  */
-import { AI_APPS } from "../../lib/constants";
+import { AI_APPS, type AiAppName } from "../../lib/constants";
+import {
+  DEMO_MAX_OPEN,
+  DEMO_NEW_TASK_PER_SECOND,
+  DEMO_PASSWORD,
+  DEMO_RUN_MS,
+  demoProgress,
+  findDemoUser,
+  initialDemoTasks,
+  randomDemoJob,
+} from "../../lib/demoData";
 import {
   COLUMNS,
   DETAIL_TEXT,
@@ -23,35 +33,7 @@ import {
 const DAY = 24 * 60 * 60 * 1000;
 const STORE_KEY = "horizon-demo-v1";
 
-const USERS: Record<string, string> = {
-  "anna@horizon.demo": "Anna Jensen",
-  "peter@horizon.demo": "Peter Holm",
-  "admin@horizon.demo": "Admin",
-};
-
-type AppName = (typeof AI_APPS)[number];
-
-/** Job templates per AI app: [title, description]. */
-const JOBS: Record<AppName, [string, string][]> = {
-  HIRO: [
-    ["Candidate screening: Backend Developer", "Ranked 42 CVs against the job profile."],
-    ["Interview summary: Sales Lead", "Summary and scorecard from 3 interviews."],
-    ["Reference check: Project Manager", "Collected and summarised 2 references."],
-    ["Job ad draft: Data Analyst", "First draft of the job posting."],
-  ],
-  HIPPO: [
-    ["Invoice batch reconciliation", "118 invoices matched, 4 need a manual check."],
-    ["Monthly expense report", "Expenses grouped by department."],
-    ["Supplier payment proposal", "Payment run proposal for Friday."],
-    ["VAT pre-check", "Flagged 6 lines with unusual VAT codes."],
-  ],
-  HORSE: [
-    ["Weekly logistics forecast", "Expected shipments for next week."],
-    ["Route optimisation report", "New routes save an estimated 7% distance."],
-    ["Stock level warning", "3 items are expected to run out within 10 days."],
-    ["Delivery delay analysis", "Root causes for last week's late deliveries."],
-  ],
-};
+type AppName = AiAppName;
 
 interface DemoTask {
   id: string;
@@ -82,38 +64,23 @@ let filterApp: AppName | null = null;
 const now = () => Date.now() + state.offset;
 const colorOf = (t: DemoTask) => taskColor(t, new Date(now()));
 
+/** The shared starting board (lib/demoData.ts), as demo tasks. */
 function freshState(): DemoState {
-  const t = Date.now();
-  const mk = (
-    app: AppName,
-    i: number,
-    status: DemoTask["status"],
-    readyAgo: number | null,
-    extra: Partial<DemoTask> = {},
-  ): DemoTask => ({
-    id: crypto.randomUUID(),
-    app,
-    title: JOBS[app][i][0],
-    description: JOBS[app][i][1],
-    status,
-    createdAt: t - (readyAgo ?? 0) - 3600_000,
-    readyAt: status === "RUNNING" || readyAgo === null ? null : t - readyAgo,
-    runMs: 20_000,
-    completedAt: null,
-    completedBy: null,
-    ...extra,
-  });
   return {
     offset: 0,
     user: null,
-    tasks: [
-      mk("HIRO", 0, "READY", 4 * DAY), // red
-      mk("HIPPO", 0, "READY", 2 * 3600_000), // green
-      mk("HORSE", 1, "READY", 1 * DAY), // green
-      mk("HORSE", 0, "RUNNING", null, { createdAt: t - 5_000 }),
-      mk("HIRO", 1, "RUNNING", null, { createdAt: t - 12_000 }),
-      mk("HIPPO", 1, "DONE", 3 * DAY, { completedAt: t - 2 * DAY, completedBy: "Peter Holm" }),
-    ],
+    tasks: initialDemoTasks(Date.now()).map((t) => ({
+      id: crypto.randomUUID(),
+      app: t.app,
+      title: t.title,
+      description: t.description,
+      status: t.status,
+      createdAt: t.createdAt,
+      readyAt: t.readyAt,
+      runMs: 20_000,
+      completedAt: t.completedAt,
+      completedBy: t.completedBy,
+    })),
   };
 }
 
@@ -137,8 +104,7 @@ function save() {
 // ---------- Fake AI apps ----------
 
 function createTask(app?: AppName) {
-  const name = app ?? AI_APPS[Math.floor(Math.random() * AI_APPS.length)];
-  const [title, description] = JOBS[name][Math.floor(Math.random() * JOBS[name].length)];
+  const { app: name, title, description } = randomDemoJob(app);
   state.tasks.push({
     id: crypto.randomUUID(),
     app: name,
@@ -147,7 +113,7 @@ function createTask(app?: AppName) {
     status: "RUNNING",
     createdAt: now(),
     readyAt: null,
-    runMs: 8_000 + Math.random() * 14_000,
+    runMs: DEMO_RUN_MS.min + Math.random() * (DEMO_RUN_MS.max - DEMO_RUN_MS.min),
     completedAt: null,
     completedBy: null,
   });
@@ -167,7 +133,7 @@ function tick() {
     }
     // Roughly one new task every ~12 seconds, keeping the board readable.
     const open = state.tasks.filter((t) => t.status !== "DONE").length;
-    if (open < 14 && Math.random() < 1 / 12) {
+    if (open < DEMO_MAX_OPEN && Math.random() < DEMO_NEW_TASK_PER_SECOND) {
       createTask();
       changed = true;
     }
@@ -189,8 +155,7 @@ const DOT: Record<TaskColor, string> = {
   grey: "var(--grey)",
 };
 
-const progressPct = (t: DemoTask) =>
-  Math.round(Math.min(100, ((now() - t.createdAt) / t.runMs) * 100)) + "%";
+const progressPct = (t: DemoTask) => demoProgress(t.createdAt, t.runMs, now()) + "%";
 
 function actionButton(t: DemoTask) {
   const action = taskAction(t.status);
@@ -426,8 +391,10 @@ function showBoard() {
 // ---------- Events ----------
 
 function loginAs(email: string) {
+  const user = findDemoUser(email);
+  if (!user) return;
   $("loginError").textContent = "";
-  state.user = USERS[email];
+  state.user = user.name;
   save();
   showBoard();
 }
@@ -436,7 +403,7 @@ $("loginForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const email = ($("email") as HTMLInputElement).value.trim().toLowerCase();
   const password = ($("password") as HTMLInputElement).value;
-  if (!USERS[email] || password !== "demo") {
+  if (!findDemoUser(email) || password !== DEMO_PASSWORD) {
     $("loginError").textContent = "Wrong email or password.";
     return;
   }
@@ -484,7 +451,7 @@ document.addEventListener("click", (e) => {
     return;
   }
   // "Log in as demo user" buttons on the login page: no password needed.
-  if (b.dataset.demoLogin && USERS[b.dataset.demoLogin]) {
+  if (b.dataset.demoLogin) {
     loginAs(b.dataset.demoLogin);
     return;
   }

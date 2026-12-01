@@ -20,6 +20,23 @@ Open **`demo/horizon-demo.html`** in any browser by double-clicking it. It is a 
 
 For the full guide, including a short presentation script and troubleshooting, see **[demo/README.md](demo/README.md)**.
 
+## Demo mode (real app behaves like the demo)
+
+Set `DEMO_MODE=true` in `.env` and start the app with `npm run dev`. The real application then works like `demo/horizon-demo.html`:
+- **Log in as demo user** buttons on the login page (Anna Jensen, Peter Holm, Admin). There is no password, or use `demo` in the normal form.
+- Built-in fake HIRO, HIPPO and HORSE create tasks by themselves. Running tasks show a live progress bar, and a message pops up at the bottom when a task starts or finishes.
+- **Demo controls** bar: Pause AI apps, New task now, Fast-forward 1 day, Reset demo.
+- The board updates every second without blinking.
+
+Things to know:
+- **Reset demo** and `npm run db:seed -- --demo` delete **all** tasks in the database and restore the demo's starting board.
+- **Fast-forward 1 day** really changes the tasks' dates in the database (it makes them one day older).
+- The fake apps only touch their own tasks (`externalId` starting with `demo-`). Tasks sent by real AI apps through the API are never finished by the simulator.
+- The demo accounts are created automatically the first time someone logs in with them.
+- **Never set `DEMO_MODE=true` in production.** Anyone could log in without a password. It is `false` in `.env.example`.
+
+Clicking a task opens its own page (`/tasks/<id>`) in both modes. It shows the task, its timeline, and the Process and Result sections that will show the AI app's steps and output once connected.
+
 ## How to run the application
 
 ### What you need
@@ -83,6 +100,7 @@ Make sure `.env` contains `AUTH_TRUST_HOST=true`; without it, login fails. See a
 | `npm run dev` | Start the board in development mode |
 | `npm run build` then `npm start` | Build and start the production server |
 | `npm run db:seed` | Create the database, admin user and AI apps (safe to run again) |
+| `npm run db:seed -- --demo` | Same, plus replace all tasks with the demo starting board |
 | `npm run db:studio` | Open a browser view of the database (useful to edit tasks by hand) |
 | `npm run simulate` | Fake AI apps that send tasks to the board |
 | `npm run build:demo` | Rebuild `demo/horizon-demo.html` after changing the demo or `lib/board.ts` |
@@ -154,6 +172,9 @@ app/actions.ts                   login, logout, mark complete / reopen
 app/api/v1/tasks/                REST API for the AI apps
 lib/taskColor.ts                 the color rules
 lib/board.ts                     board logic shared with the demo: labels, columns, sorting, time texts
+lib/demoData.ts                  demo accounts, fake jobs and starting board, shared with the demo
+lib/demoMode.ts, demoServer.ts   demo mode switch and the built-in fake AI apps
+app/tasks/[id]/page.tsx          task page (task, process, result)
 lib/apiKey.ts                    API key generation / hashing / lookup
 auth.ts, auth.config.ts          Auth.js (email + password)
 middleware.ts                    every page needs login, except /login and the API

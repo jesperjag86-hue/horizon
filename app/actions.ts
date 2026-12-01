@@ -31,6 +31,7 @@ export async function completeTask(taskId: string) {
     data: { status: "DONE", completedAt: new Date(), completedById: session.user.id },
   });
   revalidatePath("/");
+  revalidatePath("/tasks/[id]", "page");
 }
 
 export async function reopenTask(taskId: string) {
@@ -41,4 +42,5 @@ export async function reopenTask(taskId: string) {
     data: { status: "READY", completedAt: null, completedById: null },
   });
   revalidatePath("/");
+  revalidatePath("/tasks/[id]", "page");
 }

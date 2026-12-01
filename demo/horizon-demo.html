@@ -199,6 +199,91 @@
   // lib/constants.ts
   var AI_APPS = ["HIRO", "HIPPO", "HORSE"];
 
+  // lib/demoData.ts
+  var DAY = 24 * 60 * 60 * 1e3;
+  var DEMO_PASSWORD = "demo";
+  var DEMO_USERS = [
+    { email: "anna@horizon.demo", name: "Anna Jensen", role: "EMPLOYEE" },
+    { email: "peter@horizon.demo", name: "Peter Holm", role: "EMPLOYEE" },
+    { email: "admin@horizon.demo", name: "Admin", role: "ADMIN" }
+  ];
+  function findDemoUser(email) {
+    const e = email.trim().toLowerCase();
+    return DEMO_USERS.find((u) => u.email === e) ?? null;
+  }
+  var DEMO_JOBS = {
+    HIRO: [
+      ["Candidate screening: Backend Developer", "Ranked 42 CVs against the job profile."],
+      ["Interview summary: Sales Lead", "Summary and scorecard from 3 interviews."],
+      ["Reference check: Project Manager", "Collected and summarised 2 references."],
+      ["Job ad draft: Data Analyst", "First draft of the job posting."]
+    ],
+    HIPPO: [
+      ["Invoice batch reconciliation", "118 invoices matched, 4 need a manual check."],
+      ["Monthly expense report", "Expenses grouped by department."],
+      ["Supplier payment proposal", "Payment run proposal for Friday."],
+      ["VAT pre-check", "Flagged 6 lines with unusual VAT codes."]
+    ],
+    HORSE: [
+      ["Weekly logistics forecast", "Expected shipments for next week."],
+      ["Route optimisation report", "New routes save an estimated 7% distance."],
+      ["Stock level warning", "3 items are expected to run out within 10 days."],
+      ["Delivery delay analysis", "Root causes for last week's late deliveries."]
+    ]
+  };
+  function randomDemoJob(app, rand = Math.random) {
+    const name = app ?? AI_APPS[Math.floor(rand() * AI_APPS.length)];
+    const jobs = DEMO_JOBS[name];
+    const [title, description] = jobs[Math.floor(rand() * jobs.length)];
+    return { app: name, title, description };
+  }
+  var DEMO_RUN_MS = { min: 8e3, max: 22e3 };
+  var DEMO_MAX_OPEN = 14;
+  var DEMO_NEW_TASK_PER_SECOND = 1 / 12;
+  function demoProgress(startedAt, runMs, now2) {
+    return Math.round(Math.min(100, Math.max(0, (now2 - startedAt) / runMs * 100)));
+  }
+  function initialDemoTasks(now2 = Date.now()) {
+    const job = (app, i) => ({ app, title: DEMO_JOBS[app][i][0], description: DEMO_JOBS[app][i][1] });
+    const ready = (key, app, i, readyAgo) => ({
+      key,
+      ...job(app, i),
+      status: "READY",
+      createdAt: now2 - readyAgo - 36e5,
+      readyAt: now2 - readyAgo,
+      completedAt: null,
+      completedBy: null
+    });
+    const running = (key, app, i, startedAgo) => ({
+      key,
+      ...job(app, i),
+      status: "RUNNING",
+      createdAt: now2 - startedAgo,
+      readyAt: null,
+      completedAt: null,
+      completedBy: null
+    });
+    return [
+      ready("start-1", "HIRO", 0, 4 * DAY),
+      // overdue (red)
+      ready("start-2", "HIPPO", 0, 2 * 36e5),
+      // ready (green)
+      ready("start-3", "HORSE", 1, 1 * DAY),
+      // ready (green)
+      running("start-4", "HORSE", 0, 5e3),
+      running("start-5", "HIRO", 1, 12e3),
+      {
+        key: "start-6",
+        ...job("HIPPO", 1),
+        status: "DONE",
+        createdAt: now2 - 3 * DAY - 36e5,
+        readyAt: now2 - 3 * DAY,
+        completedAt: now2 - 2 * DAY,
+        completedBy: "Peter Holm"
+      }
+    ];
+  }
+
   // lib/taskColor.ts
   var OVERDUE_MS = 3 * 24 * 60 * 60 * 1e3;
   function taskColor(task, now2 = /* @__PURE__ */ new Date()) {
@@ -285,67 +370,29 @@
   }
 
   // demo/src/demo.ts
-  var DAY = 24 * 60 * 60 * 1e3;
+  var DAY2 = 24 * 60 * 60 * 1e3;
   var STORE_KEY = "horizon-demo-v1";
-  var USERS = {
-    "anna@horizon.demo": "Anna Jensen",
-    "peter@horizon.demo": "Peter Holm",
-    "admin@horizon.demo": "Admin"
-  };
-  var JOBS = {
-    HIRO: [
-      ["Candidate screening: Backend Developer", "Ranked 42 CVs against the job profile."],
-      ["Interview summary: Sales Lead", "Summary and scorecard from 3 interviews."],
-      ["Reference check: Project Manager", "Collected and summarised 2 references."],
-      ["Job ad draft: Data Analyst", "First draft of the job posting."]
-    ],
-    HIPPO: [
-      ["Invoice batch reconciliation", "118 invoices matched, 4 need a manual check."],
-      ["Monthly expense report", "Expenses grouped by department."],
-      ["Supplier payment proposal", "Payment run proposal for Friday."],
-      ["VAT pre-check", "Flagged 6 lines with unusual VAT codes."]
-    ],
-    HORSE: [
-      ["Weekly logistics forecast", "Expected shipments for next week."],
-      ["Route optimisation report", "New routes save an estimated 7% distance."],
-      ["Stock level warning", "3 items are expected to run out within 10 days."],
-      ["Delivery delay analysis", "Root causes for last week's late deliveries."]
-    ]
-  };
   var state = load() ?? freshState();
   var paused = false;
   var filterApp = null;
   var now = () => Date.now() + state.offset;
   var colorOf = (t) => taskColor(t, new Date(now()));
   function freshState() {
-    const t = Date.now();
-    const mk = (app, i, status, readyAgo, extra = {}) => ({
-      id: crypto.randomUUID(),
-      app,
-      title: JOBS[app][i][0],
-      description: JOBS[app][i][1],
-      status,
-      createdAt: t - (readyAgo ?? 0) - 36e5,
-      readyAt: status === "RUNNING" || readyAgo === null ? null : t - readyAgo,
-      runMs: 2e4,
-      completedAt: null,
-      completedBy: null,
-      ...extra
-    });
     return {
       offset: 0,
       user: null,
-      tasks: [
-        mk("HIRO", 0, "READY", 4 * DAY),
-        // red
-        mk("HIPPO", 0, "READY", 2 * 36e5),
-        // green
-        mk("HORSE", 1, "READY", 1 * DAY),
-        // green
-        mk("HORSE", 0, "RUNNING", null, { createdAt: t - 5e3 }),
-        mk("HIRO", 1, "RUNNING", null, { createdAt: t - 12e3 }),
-        mk("HIPPO", 1, "DONE", 3 * DAY, { completedAt: t - 2 * DAY, completedBy: "Peter Holm" })
-      ]
+      tasks: initialDemoTasks(Date.now()).map((t) => ({
+        id: crypto.randomUUID(),
+        app: t.app,
+        title: t.title,
+        description: t.description,
+        status: t.status,
+        createdAt: t.createdAt,
+        readyAt: t.readyAt,
+        runMs: 2e4,
+        completedAt: t.completedAt,
+        completedBy: t.completedBy
+      }))
     };
   }
   function load() {
@@ -363,8 +410,7 @@
     }
   }
   function createTask(app) {
-    const name = app ?? AI_APPS[Math.floor(Math.random() * AI_APPS.length)];
-    const [title, description] = JOBS[name][Math.floor(Math.random() * JOBS[name].length)];
+    const { app: name, title, description } = randomDemoJob(app);
     state.tasks.push({
       id: crypto.randomUUID(),
       app: name,
@@ -373,7 +419,7 @@
       status: "RUNNING",
       createdAt: now(),
       readyAt: null,
-      runMs: 8e3 + Math.random() * 14e3,
+      runMs: DEMO_RUN_MS.min + Math.random() * (DEMO_RUN_MS.max - DEMO_RUN_MS.min),
       completedAt: null,
       completedBy: null
     });
@@ -391,7 +437,7 @@
         }
       }
       const open = state.tasks.filter((t) => t.status !== "DONE").length;
-      if (open < 14 && Math.random() < 1 / 12) {
+      if (open < DEMO_MAX_OPEN && Math.random() < DEMO_NEW_TASK_PER_SECOND) {
         createTask();
         changed = true;
       }
@@ -407,7 +453,7 @@
     green: "var(--green)",
     grey: "var(--grey)"
   };
-  var progressPct = (t) => Math.round(Math.min(100, (now() - t.createdAt) / t.runMs * 100)) + "%";
+  var progressPct = (t) => demoProgress(t.createdAt, t.runMs, now()) + "%";
   function actionButton(t) {
     const action = taskAction(t.status);
     if (action === "complete") return `<button class="small dark" data-complete="${t.id}">Mark complete</button>`;
@@ -485,7 +531,7 @@
   }
   function render() {
     if (!state.user) return;
-    setText($("clock"), state.offset ? `Demo clock: +${Math.round(state.offset / DAY)} day(s)` : "");
+    setText($("clock"), state.offset ? `Demo clock: +${Math.round(state.offset / DAY2)} day(s)` : "");
     setText($("pauseBtn"), paused ? "Resume AI apps" : "Pause AI apps");
     ensureLayout();
     const tasks = state.tasks.filter((t) => !filterApp || t.app === filterApp);
@@ -594,8 +640,10 @@
     }
   }
   function loginAs(email) {
+    const user = findDemoUser(email);
+    if (!user) return;
     $("loginError").textContent = "";
-    state.user = USERS[email];
+    state.user = user.name;
     save();
     showBoard();
   }
@@ -603,7 +651,7 @@
     e.preventDefault();
     const email = $("email").value.trim().toLowerCase();
     const password = $("password").value;
-    if (!USERS[email] || password !== "demo") {
+    if (!findDemoUser(email) || password !== DEMO_PASSWORD) {
       $("loginError").textContent = "Wrong email or password.";
       return;
     }
@@ -624,8 +672,8 @@
     render();
   };
   $("ffBtn").onclick = () => {
-    for (const t of state.tasks) if (t.status === "RUNNING") t.createdAt += DAY;
-    state.offset += DAY;
+    for (const t of state.tasks) if (t.status === "RUNNING") t.createdAt += DAY2;
+    state.offset += DAY2;
     save();
     render();
     toast("Moved the clock forward 1 day");
@@ -646,7 +694,7 @@
       if (card && !target.closest("a")) location.hash = `#task/${card.dataset.id}`;
       return;
     }
-    if (b.dataset.demoLogin && USERS[b.dataset.demoLogin]) {
+    if (b.dataset.demoLogin) {
       loginAs(b.dataset.demoLogin);
       return;
     }
