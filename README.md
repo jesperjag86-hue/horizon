@@ -2,6 +2,8 @@
 
 Employees log in and see the tasks produced by the AI applications **HIRO**, **HIPPO** and **HORSE**.
 
+- **HIRO** reads incoming invoices.
+
 | Color | Meaning |
 |---|---|
 | 🟠 Orange | The AI app is still running the task |
@@ -120,7 +122,7 @@ Each app sends its own API key: `Authorization: Bearer <key>`. The key decides w
 ```bash
 curl -X POST http://localhost:3000/api/v1/tasks \
   -H "Authorization: Bearer $HIRO_KEY" -H "Content-Type: application/json" \
-  -d '{"externalId":"job-123","title":"Screen candidates for Backend Developer","description":"42 CVs"}'
+  -d '{"externalId":"job-123","title":"Invoice read: Nordlys Office Supplies #4471","description":"Amount DKK 12,480, due 15 Dec"}'
 ```
 
 **2. Job finishes: mark it ready (green)**

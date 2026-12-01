@@ -67,7 +67,7 @@ Each card shows:
 - a **Mark complete** button on ready and overdue tasks, and a **Reopen** button on completed tasks
 
 When you first open the demo, the board has these starting tasks:
-- 1 red: *Candidate screening: Backend Developer* (HIRO, ready 4 days ago)
+- 1 red: *Unclear invoice: Fjordtech ApS #A-2209* (HIRO, ready 4 days ago)
 - 2 green: *Invoice batch reconciliation* (HIPPO) and *Route optimisation report* (HORSE)
 - 2 orange: tasks that finish within about 20 seconds
 - 1 already completed by Peter Holm, in the **Completed** column

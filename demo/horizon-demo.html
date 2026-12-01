@@ -212,11 +212,12 @@
     return DEMO_USERS.find((u) => u.email === e) ?? null;
   }
   var DEMO_JOBS = {
+    // HIRO reads incoming invoices.
     HIRO: [
-      ["Candidate screening: Backend Developer", "Ranked 42 CVs against the job profile."],
-      ["Interview summary: Sales Lead", "Summary and scorecard from 3 interviews."],
-      ["Reference check: Project Manager", "Collected and summarised 2 references."],
-      ["Job ad draft: Data Analyst", "First draft of the job posting."]
+      ["Unclear invoice: Fjordtech ApS #A-2209", "The amount does not match the purchase order. Needs a manual check."],
+      ["Invoice read: Nordlys Office Supplies #4471", "Supplier, amount DKK 12,480 and due date 15 Dec read. Ready to approve."],
+      ["Invoice batch: 23 supplier invoices", "23 invoices read and registered. 2 are missing a PO number."],
+      ["Credit note read: Bakken Transport #CN-118", "Credit note of DKK 3,200 read and linked to invoice #88123."]
     ],
     HIPPO: [
       ["Invoice batch reconciliation", "118 invoices matched, 4 need a manual check."],
