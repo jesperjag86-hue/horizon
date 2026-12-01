@@ -49,7 +49,14 @@ Horizon adds the demo conveniences:
   - The bar shows whether each AI app is reachable: green when running, amber when paused, red when it can't be reached.
 - The board refreshes every 2 seconds, and a message pops up when an app starts, finishes or stores a task.
 
-**Turning it on.** Horizon's `.env`:
+**Quick start.** Two commands:
+```bash
+npm run demo:setup    # one time: API keys, the apps' .env files, demo settings
+npm run demo:start    # starts Horizon and HIRO, HIPPO, HORSE; Ctrl+C stops them
+```
+Then open http://localhost:3000, log in with one click, and press **Reset demo**. `npm run demo:setup -- --real` sets everything up without demo mode instead.
+
+**What the setup does.** Horizon's `.env`:
 ```
 DEMO_MODE=true
 DEMO_AI_APPS=HIRO=http://localhost:8001,HIPPO=http://localhost:8002,HORSE=http://localhost:8003

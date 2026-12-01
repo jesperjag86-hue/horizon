@@ -12,7 +12,9 @@
     "db:studio": "prisma studio",
     "simulate": "tsx scripts/simulate.ts",
     "postinstall": "prisma generate",
-    "build:demo": "tsx scripts/build-demo.ts"
+    "build:demo": "tsx scripts/build-demo.ts",
+    "demo:setup": "tsx scripts/demo-setup.ts",
+    "demo:start": "bash scripts/demo-start.sh"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
