@@ -12,24 +12,22 @@ from .spec import AppSpec
 from .testing import FakeHorizon, make_pdf, make_settings
 
 
-def run_flow(spec: AppSpec[Any], tmp_path: Path, file_names: list[str]) -> dict[str, Any]:
-    """Drops the PDF(s) in the inbox, lets the app read them with the fake reader,
-    stores the result as Anna, and returns what was sent to Horizon."""
+def run_flow(spec: AppSpec[Any], tmp_path: Path, file_names: list[str], titles: list[str]) -> dict[str, Any]:
+    """Drops the PDF(s) in the inbox, lets the app read them with the dummy reader
+    (which reads the PDF titles), stores the result as Anna, and returns what was sent to Horizon."""
     fake = FakeHorizon()
     settings = make_settings(tmp_path)
     app = create_app(spec, settings, sender=fake, start_worker=False)
 
-    if spec.files_per_job == 1:
-        make_pdf(settings.inbox_dir / file_names[0])
-    else:
-        for name in file_names:
-            make_pdf(settings.inbox_dir / "comparison-1" / name)
+    folder = settings.inbox_dir if spec.files_per_job == 1 else settings.inbox_dir / "comparison-1"
+    for name, title in zip(file_names, titles):
+        make_pdf(folder / name, text=title)
     app.state.worker.run_once()
 
     jobs = app.state.db.list_jobs()
     assert len(jobs) == 1
     job = jobs[0]
-    assert job.status == "READY" and job.reader == "mock" and job.error is None
+    assert job.status == "READY" and job.reader == "dummy" and job.error is None
 
     post, ready = fake.calls[0], fake.calls[1]
     assert post[0] == "POST" and post[1] == "http://horizon.test/api/v1/tasks"

@@ -27,6 +27,10 @@ def test_unclear_changes_need_a_check():
 
 
 def test_full_flow_with_old_and_new_file(tmp_path: Path):
-    sent = run_flow(SPEC, tmp_path, ["hansen_byg_property_2026.pdf", "hansen_byg_property_2025.pdf"])
+    sent = run_flow(
+        SPEC, tmp_path,
+        ["hansen_byg_property_2026.pdf", "hansen_byg_property_2025.pdf"],
+        ["Hansen Byg property policy 2026", "Hansen Byg property policy 2025"],
+    )
     # The old policy (2025) comes first, whatever order the files were dropped in.
     assert sent["post"]["title"] == "hansen_byg_property_2025.pdf vs hansen_byg_property_2026.pdf"

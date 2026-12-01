@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from aiapp_core import AppSpec, DisplayRow, create_app
 from aiapp_core.horizon import Horizon, HttpResponse
 from aiapp_core.inbox import order_pair, scan
-from aiapp_core.reader import ClaudeReader, ReadError
+from aiapp_core.reader import ClaudeReader, DummyReader, ReadError, pdf_title
 from aiapp_core.testing import FakeHorizon, make_pdf, make_settings as _settings, settle
 
 
@@ -32,7 +32,7 @@ def spec(files_per_job: int = 1) -> AppSpec[Data]:
         output_model=Data,
         system_prompt="system",
         user_prompt="Read it.",
-        mock_read=lambda files: Data(words=len(files[0].name), issues=[]),
+        dummy_read=lambda titles: Data(words=len(titles[0].split()), issues=[]),
         summarize=lambda d: f"{d.words} words.",
         display=lambda d: [DisplayRow("Words", str(d.words))],
         store_target="test_target",
@@ -72,6 +72,42 @@ def test_pairs_are_ordered_old_first():
     p = lambda n: Path(n)  # noqa: E731
     assert [f.name for f in order_pair([p("x_new.pdf"), p("x_old.pdf")])] == ["x_old.pdf", "x_new.pdf"]
     assert [f.name for f in order_pair([p("y_2026.pdf"), p("y_2025.pdf")])] == ["y_2025.pdf", "y_2026.pdf"]
+
+
+# ---------- dummy reader: reads only the PDF title ----------
+
+def test_pdf_title_comes_from_the_document_properties_first(tmp_path: Path):
+    f = make_pdf(tmp_path / "scan_0001.pdf", text="Some first line", title="Invoice 4471 from Nordlys Office")
+    assert pdf_title(f) == "Invoice 4471 from Nordlys Office"
+
+
+def test_pdf_title_falls_back_to_the_first_line_of_text(tmp_path: Path):
+    f = make_pdf(tmp_path / "scan_0002.pdf", text="Hansen Byg A/S property policy 2026")
+    assert pdf_title(f) == "Hansen Byg A/S property policy 2026"
+
+
+def test_pdf_title_falls_back_to_the_file_name(tmp_path: Path):
+    f = make_pdf(tmp_path / "nordic_freight_cargo.pdf", text="")
+    assert pdf_title(f) == "nordic_freight_cargo"
+
+
+def test_dummy_reader_fails_like_a_real_reader_on_a_broken_pdf(tmp_path: Path):
+    broken = tmp_path / "broken.pdf"
+    broken.write_bytes(b"this is not a pdf")
+    with pytest.raises(ReadError, match="not a readable PDF"):
+        DummyReader().read(spec(), [broken])
+
+
+def test_dummy_reader_makes_data_from_the_titles(tmp_path: Path):
+    f = make_pdf(tmp_path / "x.pdf", title="three word title")
+    assert DummyReader().read(spec(), [f]) == Data(words=3, issues=[])
+
+
+def test_mock_is_still_accepted_as_the_old_name_for_dummy():
+    from aiapp_core.config import Settings
+
+    assert Settings.from_env(8000, {"AI_READER": "mock"}).reader == "dummy"
+    assert Settings.from_env(8000, {"AI_READER": "dummy"}).use_claude() is False
 
 
 # ---------- Horizon outbox ----------

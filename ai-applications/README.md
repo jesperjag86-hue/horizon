@@ -15,7 +15,7 @@ Each app is a **separate service**. It has its own Python project, settings, dat
 ```
  inbox/  ──▶  the app picks up the PDF        ──▶  Horizon: card in Running (orange)
               reads it with Claude                  (POST, status RUNNING)
-              (or the fake reader)
+              (or the dummy reader)
          ──▶  result ready                    ──▶  Horizon: card in Ready (green), with the result
                                                      and a link to this app's result page
                                                      (PATCH, status READY, result, resultUrl)
@@ -33,9 +33,10 @@ Each app is a **separate service**. It has its own Python project, settings, dat
 
 The apps send the PDF(s) to Claude (`claude-opus-5-5` by default) and get the data back as structured output. That means validated JSON in the app's own schema: invoice fields, policy features, or a list of changes. The short result text shown in Horizon is built from that data.
 
-- **When Claude is used:** with `AI_READER=auto` (the default), the app uses Claude when `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) is set. Otherwise it uses a **fake reader**, which invents plausible data from the file name, at no cost and with no AI. The result page says "read by the fake reader (no AI)" when that happens. `AI_READER=claude` always uses Claude, including with credentials from `ant auth login`; `AI_READER=mock` never does.
+- **When Claude is used:** with `AI_READER=auto` (the default), the app uses Claude when `ANTHROPIC_API_KEY` (or `ANTHROPIC_AUTH_TOKEN`) is set. Otherwise it uses the **dummy reader**. `AI_READER=claude` always uses Claude, including with credentials from `ant auth login`; `AI_READER=dummy` never does.
+- **The dummy reader** (no AI, no cost) opens the PDF and reads only its **title**: the Title in the PDF's document properties, or else the first line of text on page 1, or else the file name. From that title it makes up a plausible result, for example supplier "Nordlys Office Supplies" and invoice number "4471" from the title *Invoice 4471 from Nordlys Office Supplies*. The amounts and other details are invented. If the file is not a readable PDF, or is password protected, the task fails with "Needs a manual check", just as with Claude. The result page says "dummy result: only the PDF title was read (no AI)".
 - **Refusals:** if Claude's safety classifiers decline a request, the API retries it on Anthropic's recommended fallback model (server-side `fallbacks: "default"`). If every model declines, the task is reported as "Needs a manual check".
-- **Costs money:** each PDF is one Claude API request, billed by tokens. A typical invoice or policy is a few pages. Use `AI_READER=mock` for demos.
+- **Costs money:** each PDF is one Claude API request, billed by tokens. A typical invoice or policy is a few pages. Use `AI_READER=dummy` for demos.
 - **Not for sensitive personal data in results:** the result text is visible to everyone in Horizon. The prompts ask for business data only.
 - **Tuning:** `CLAUDE_MODEL` and `CLAUDE_EFFORT` (`low`, `medium`, `high`; default `medium`) can be changed per app.
 
@@ -72,7 +73,7 @@ All settings are environment variables. Each app reads a `.env` file in its fold
 | `DATA_DIR` | `./data` | Holds `inbox/`, `processing/`, `done/`, `rejected/` and `app.db` |
 | `HORIZON_URL` | — | Horizon's address, for example `https://horizon.example`. Without it, nothing is sent (the calls wait in the outbox). |
 | `HORIZON_API_KEY` | — | This app's key from Horizon's Admin page |
-| `AI_READER` | `auto` | `auto`, `claude` or `mock` (see above) |
+| `AI_READER` | `auto` | `auto`, `claude` or `dummy` (see above; `mock` still works as an old name for `dummy`) |
 | `ANTHROPIC_API_KEY` | — | Claude API key |
 | `CLAUDE_MODEL` | `claude-opus-5-5` | Claude model |
 | `CLAUDE_EFFORT` | `medium` | Reasoning effort |
@@ -108,7 +109,7 @@ ai-applications/
       spec.py             AppSpec: what makes an app (schema, prompts, summary, store)
       worker.py           inbox → read → report to Horizon (background thread)
       inbox.py            finds settled PDFs; HORSE pairs (old first)
-      reader.py           Claude reader (structured output) and fake reader
+      reader.py           Claude reader (structured output) and dummy reader (PDF title only)
       horizon.py          Horizon calls via the outbox, in order, with retries
       db.py               SQLite: jobs, stored results, outbox
       web.py, templates/  login, result list, result page with Store, /health

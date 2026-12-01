@@ -9,6 +9,8 @@ from typing import Any, Protocol
 
 import anthropic
 from pydantic import BaseModel
+from pypdf import PdfReader
+from pypdf.errors import PdfReadError
 
 from .spec import AppSpec
 
@@ -28,13 +30,36 @@ class Reader(Protocol):
     def read(self, spec: AppSpec[Any], files: list[Path]) -> BaseModel: ...
 
 
-class MockReader:
-    """Fake reader: makes plausible data from the file names. No AI involved."""
+def pdf_title(path: Path) -> str:
+    """The PDF's title: the Title in its document properties, else the first
+    line of text on page 1, else the file name. Raises ReadError if the file
+    is not a readable PDF."""
+    try:
+        pdf = PdfReader(str(path))
+        if pdf.is_encrypted:
+            raise ReadError(f"{path.name} is password protected")
+        title = (pdf.metadata.title if pdf.metadata else None) or ""
+        if not title.strip() and pdf.pages:
+            text = pdf.pages[0].extract_text() or ""
+            title = next((line for line in text.splitlines() if line.strip()), "")
+    except ReadError:
+        raise
+    except (PdfReadError, ValueError, KeyError, OSError) as e:
+        raise ReadError(f"{path.name} is not a readable PDF") from e
+    title = " ".join(title.split())[:120]
+    return title or path.stem
 
-    name = "mock"
+
+class DummyReader:
+    """No AI: reads only the PDF title(s) and makes up a plausible result from them.
+    For demos and tests; it costs nothing."""
+
+    name = "dummy"
 
     def read(self, spec: AppSpec[Any], files: list[Path]) -> BaseModel:
-        return spec.mock_read(files)
+        titles = [pdf_title(f) for f in files]
+        log.info("Dummy reader: titles %s", titles)
+        return spec.dummy_read(titles)
 
 
 class ClaudeReader:
@@ -107,4 +132,4 @@ class ClaudeReader:
 
 
 def make_reader(use_claude: bool, model: str, effort: str) -> Reader:
-    return ClaudeReader(model, effort) if use_claude else MockReader()
+    return ClaudeReader(model, effort) if use_claude else DummyReader()

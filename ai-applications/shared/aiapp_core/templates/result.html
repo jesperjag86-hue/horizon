@@ -10,7 +10,7 @@
   <p class="muted" style="margin:0;font-size:14px">
     {% for name in file_names %}<a href="/results/{{ job.external_id }}/files/{{ loop.index0 }}" target="_blank">{{ name }}</a>{% if not loop.last %} · {% endif %}{% endfor %}
     · <span class="pill {{ job.status }}">{{ status_label[job.status] }}</span>
-    {% if job.reader == "mock" %} · read by the fake reader (no AI){% endif %}
+    {% if job.reader == "dummy" %} · dummy result: only the PDF title was read (no AI){% endif %}
   </p>
 </section>
 

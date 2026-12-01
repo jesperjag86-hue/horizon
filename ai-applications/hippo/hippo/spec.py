@@ -3,8 +3,6 @@ The employee checks them and stores them in the administrative tool."""
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from pydantic import BaseModel, Field
 
 from aiapp_core import AppSpec, DisplayRow
@@ -67,14 +65,15 @@ def display(d: PolicyFeatures) -> list[DisplayRow]:
     ]
 
 
-def mock_read(files: list[Path]) -> PolicyFeatures:
-    f = files[0]
-    n = seed(files)
+def dummy_read(titles: list[str]) -> PolicyFeatures:
+    """Dummy result made up from the PDF title, e.g. 'Hansen Byg A/S - Commercial property policy 2026'."""
+    title = titles[0]
+    n = seed(titles)
     coverages = ["Fire", "Storm", "Water damage", "Theft", "Business interruption", "Glass", "Electrical", "Flood"]
     k = 3 + n % 5
     unclear = n % 4 == 0
     return PolicyFeatures(
-        policyholder=words_from_name(f, drop=("policy", "pdf", "property", "liability", "cargo", "fleet", "motor")),
+        policyholder=words_from_name(title, drop=("policy", "property", "commercial", "liability", "cargo", "fleet", "motor", "insurance")),
         policy_number=f"P-{n % 900000 + 100000}",
         line_of_business="commercial property",
         period_start="2026-01-01",
@@ -99,7 +98,7 @@ SPEC = AppSpec(
     output_model=PolicyFeatures,
     system_prompt=SYSTEM_PROMPT,
     user_prompt=USER_PROMPT,
-    mock_read=mock_read,
+    dummy_read=dummy_read,
     summarize=summarize,
     display=display,
     store_target="administrative_tool",

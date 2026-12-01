@@ -35,7 +35,7 @@ class Settings:
     horizon_url: str | None
     horizon_api_key: str | None
     poll_seconds: float
-    reader: str  # "auto" | "claude" | "mock"
+    reader: str  # "auto" | "claude" | "dummy"
     claude_model: str
     claude_effort: str
     users: dict[str, User] = field(default_factory=dict)
@@ -69,7 +69,7 @@ class Settings:
     def use_claude(self) -> bool:
         if self.reader == "claude":
             return True
-        if self.reader == "mock":
+        if self.reader == "dummy":
             return False
         # auto: Claude when an API credential is in the environment.
         return bool(os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"))
@@ -80,8 +80,9 @@ class Settings:
         port = int(e.get("PORT", default_port))
         secret = e.get("SESSION_SECRET", "")
         reader = e.get("AI_READER", "auto").lower()
-        if reader not in ("auto", "claude", "mock"):
-            raise ValueError("AI_READER must be auto, claude or mock")
+        reader = {"mock": "dummy"}.get(reader, reader)  # "mock" is the old name
+        if reader not in ("auto", "claude", "dummy"):
+            raise ValueError("AI_READER must be auto, claude or dummy")
         return cls(
             port=port,
             public_url=e.get("PUBLIC_URL", f"http://localhost:{port}").rstrip("/"),

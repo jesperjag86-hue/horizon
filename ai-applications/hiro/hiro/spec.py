@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from pydantic import BaseModel, Field
 
 from aiapp_core import AppSpec, DisplayRow
-from aiapp_core.fmt import money, needs_check, seed, text, words_from_name
+from aiapp_core.fmt import first_number, money, needs_check, seed, text, words_from_name
 
 
 class InvoiceData(BaseModel):
@@ -54,15 +52,15 @@ def display(d: InvoiceData) -> list[DisplayRow]:
     ]
 
 
-def mock_read(files: list[Path]) -> InvoiceData:
-    f = files[0]
-    n = seed(files)
-    number = next((p for p in f.stem.replace("-", "_").split("_") if any(c.isdigit() for c in p)), None)
+def dummy_read(titles: list[str]) -> InvoiceData:
+    """Dummy result made up from the PDF title, e.g. 'Invoice 4471 from Nordlys Office Supplies'."""
+    title = titles[0]
+    n = seed(titles)
     total = round(1000 + (n % 40000) + (n % 100) / 100, 2)
     has_po = n % 3 != 0
     return InvoiceData(
-        supplier_name=words_from_name(f, drop=("invoice", "creditnote", "credit", "note", "cn", "pdf")),
-        invoice_number=number,
+        supplier_name=words_from_name(title, drop=("invoice", "creditnote", "credit", "note", "cn", "faktura")),
+        invoice_number=first_number(title),
         invoice_date="2026-11-20",
         due_date="2026-12-15",
         currency="DKK",
@@ -83,7 +81,7 @@ SPEC = AppSpec(
     output_model=InvoiceData,
     system_prompt=SYSTEM_PROMPT,
     user_prompt=USER_PROMPT,
-    mock_read=mock_read,
+    dummy_read=dummy_read,
     summarize=summarize,
     display=display,
     store_target="finance_system",

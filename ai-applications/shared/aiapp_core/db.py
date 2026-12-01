@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS jobs (
   result          TEXT,                      -- short summary, sent to Horizon
   data            TEXT,                      -- JSON of the extracted data
   error           TEXT,                      -- why reading failed, if it did
-  reader          TEXT,                      -- claude | mock
+  reader          TEXT,                      -- claude | dummy
   created_at      TEXT NOT NULL,
   ready_at        TEXT,
   stored_at       TEXT,

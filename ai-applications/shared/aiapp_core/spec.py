@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from pathlib import Path
 from typing import Callable, Generic, TypeVar
 
 from pydantic import BaseModel
@@ -38,7 +37,8 @@ class AppSpec(Generic[DataT]):
     output_model: type[DataT]
     system_prompt: str
     user_prompt: str
-    mock_read: Callable[[list[Path]], DataT]
+    # Dummy reading (no AI): make up plausible data from the PDF title(s).
+    dummy_read: Callable[[list[str]], DataT]
 
     # Turning the data into the short result shown in Horizon, and whether a
     # person must check it ("Needs a manual check.").

@@ -22,15 +22,29 @@ def text(value: object | None) -> str:
     return str(value)
 
 
-def seed(files: list[Path]) -> int:
-    """A stable number per file name, so the fake reader gives the same answer every time."""
-    return int(hashlib.sha256("|".join(f.name for f in files).encode()).hexdigest()[:8], 16)
+STOPWORDS = ("from", "to", "the", "of", "for", "and", "no", "nr", "pdf", "a/s", "aps")
 
 
-def words_from_name(path: Path, drop: tuple[str, ...] = ()) -> str:
-    """'nordlys_office_invoice_4471.pdf' -> 'Nordlys Office' (dropping numbers and given words)."""
-    parts = [p for p in re.split(r"[_\-\s]+", path.stem) if p and not p.isdigit() and p.lower() not in drop]
-    return " ".join(p.capitalize() for p in parts) or path.stem
+def seed(titles: list[str]) -> int:
+    """A stable number per title, so the dummy reader gives the same answer every time."""
+    return int(hashlib.sha256("|".join(titles).encode()).hexdigest()[:8], 16)
+
+
+def words_from_name(title: str | Path, drop: tuple[str, ...] = ()) -> str:
+    """'Invoice 4471 from Nordlys Office' or 'nordlys_office_invoice_4471.pdf' -> 'Nordlys Office'
+    (dropping numbers, common words and the given words)."""
+    text = title.stem if isinstance(title, Path) else re.sub(r"\.pdf$", "", title, flags=re.I)
+    parts = [
+        p for p in re.split(r"[_\-\s:#,.()]+", text)
+        if p and not any(c.isdigit() for c in p) and p.lower() not in drop + STOPWORDS
+    ]
+    return " ".join(p if p.isupper() and len(p) > 1 else p.capitalize() for p in parts) or text.strip()
+
+
+def first_number(title: str) -> str | None:
+    """'Invoice 4471 from Nordlys' -> '4471'; 'CN-118' -> 'CN-118'."""
+    m = re.search(r"[A-Za-z]{0,3}-?\d[\w-]*", title)
+    return m.group(0) if m else None
 
 
 def needs_check(summary: str, issues: list[str], phrase: str) -> str:

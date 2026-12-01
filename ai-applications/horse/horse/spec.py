@@ -3,7 +3,6 @@ The employee checks the comparison and stores it on the policy."""
 
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -78,8 +77,9 @@ def display(d: PolicyComparison) -> list[DisplayRow]:
     return rows
 
 
-def mock_read(files: list[Path]) -> PolicyComparison:
-    n = seed(files)
+def dummy_read(titles: list[str]) -> PolicyComparison:
+    """Dummy comparison made up from the titles of the old and the new PDF."""
+    n = seed(titles)
     pool = [
         PolicyChange(area="flood exclusion", old=None, new="added", importance="high"),
         PolicyChange(area="deductible", old="DKK 10,000", new="DKK 25,000", importance="medium"),
@@ -89,9 +89,9 @@ def mock_read(files: list[Path]) -> PolicyComparison:
     ]
     k = n % 4  # 0-3 changes
     return PolicyComparison(
-        policyholder=words_from_name(files[0], drop=("old", "new", "policy", "pdf", "property", "liability", "cargo", "fleet")),
-        old_policy=files[0].stem,
-        new_policy=files[-1].stem,
+        policyholder=words_from_name(titles[0], drop=("old", "new", "policy", "property", "commercial", "liability", "cargo", "fleet", "insurance")),
+        old_policy=titles[0],
+        new_policy=titles[-1],
         changes=[pool[(n + i) % len(pool)] for i in range(k)],
         unclear=["A new clause has no match in the old policy"] if n % 5 == 0 else [],
     )
@@ -107,7 +107,7 @@ SPEC = AppSpec(
     output_model=PolicyComparison,
     system_prompt=SYSTEM_PROMPT,
     user_prompt=USER_PROMPT,
-    mock_read=mock_read,
+    dummy_read=dummy_read,
     summarize=summarize,
     display=display,
     store_target="policy",

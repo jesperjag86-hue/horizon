@@ -21,6 +21,7 @@ def test_summary_when_something_must_be_checked():
 
 
 def test_full_flow(tmp_path: Path):
-    sent = run_flow(SPEC, tmp_path, ["nordlys_office_invoice_4471.pdf"])
-    assert sent["post"]["title"] == "nordlys_office_invoice_4471.pdf"
-    assert sent["ready"]["result"].startswith("Nordlys Office invoice 4471: DKK ")
+    sent = run_flow(SPEC, tmp_path, ["scan_0001.pdf"], ["Invoice 4471 from Nordlys Office Supplies"])
+    assert sent["post"]["title"] == "scan_0001.pdf"
+    # The dummy result is made up from the PDF's title, not its file name.
+    assert sent["ready"]["result"].startswith("Nordlys Office Supplies invoice 4471: DKK ")

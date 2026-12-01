@@ -28,7 +28,7 @@ For the full guide, including a short presentation script and troubleshooting, s
 
 HIRO, HIPPO and HORSE are in **[ai-applications/](ai-applications/README.md)**. Each is its own Python (FastAPI) service, deployed separately from each other and from Horizon. Each one:
 - picks up PDFs from an inbox folder
-- reads them with Claude, or with a fake reader when no API key is set
+- reads them with Claude, or with a dummy reader (it reads only the PDF title and makes up a result) when no API key is set
 - reports each task to Horizon
 - lets employees check and store the result, which moves the task to Completed in Horizon
 

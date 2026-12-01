@@ -25,5 +25,6 @@ def test_summary_when_an_underwriter_must_check():
 
 
 def test_full_flow(tmp_path: Path):
-    sent = run_flow(SPEC, tmp_path, ["hansen_byg_property_policy_2026.pdf"])
+    sent = run_flow(SPEC, tmp_path, ["hansen_byg_property_policy_2026.pdf"], ["Hansen Byg A/S - Commercial property policy 2026"])
+    assert sent["ready"]["result"].startswith("Hansen Byg: sum insured DKK ")
     assert sent["post"]["description"] == "Extract the key features and store them in the administrative tool."
