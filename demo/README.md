@@ -157,3 +157,9 @@ Send the single file `horizon-demo.html` (for example by e-mail or Teams). The r
 | Admin page | Not included | Users and API keys |
 
 The colors and the 3-day rule work the same way in both.
+
+---
+
+## For developers
+
+`horizon-demo.html` is generated. Don't edit it by hand. Edit `demo/src/demo.ts` or `demo/src/template.html`, then run `npm run build:demo`. The board rules come from `lib/board.ts`, the same code the real application uses. See the [main README](../README.md#shared-code-between-the-app-and-the-demo).

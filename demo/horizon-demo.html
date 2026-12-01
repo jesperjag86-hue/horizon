@@ -1,4 +1,9 @@
 <!doctype html>
+<!--
+  GENERATED FILE – do not edit by hand.
+  Source: demo/src/template.html + demo/src/demo.ts (+ lib/board.ts).
+  Rebuild with: npm run build:demo
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -169,176 +174,253 @@
 <div id="toast" class="toast"></div>
 
 <script>
+"use strict";
 (() => {
-  const DAY = 24 * 60 * 60 * 1000;
-  const OVERDUE_MS = 3 * DAY;          // ready longer than this → red
-  const APPS = ["HIRO", "HIPPO", "HORSE"];
-  const USERS = {
+  // lib/constants.ts
+  var AI_APPS = ["HIRO", "HIPPO", "HORSE"];
+
+  // lib/taskColor.ts
+  var OVERDUE_MS = 3 * 24 * 60 * 60 * 1e3;
+  function taskColor(task, now2 = /* @__PURE__ */ new Date()) {
+    const status = task.status;
+    if (status === "DONE") return "grey";
+    if (status === "RUNNING") return "orange";
+    const readyAt = task.readyAt ? new Date(task.readyAt) : null;
+    if (readyAt && now2.getTime() - readyAt.getTime() > OVERDUE_MS) return "red";
+    return "green";
+  }
+
+  // lib/board.ts
+  function toMs(date) {
+    if (date instanceof Date) return date.getTime();
+    return typeof date === "number" ? date : new Date(date).getTime();
+  }
+  var STATUS_LABEL = {
+    red: "Overdue",
+    orange: "Running",
+    green: "Ready",
+    grey: "Completed"
+  };
+  var COLUMNS = [
+    { color: "red", title: "Overdue", hint: "Ready for more than 3 days" },
+    { color: "green", title: "Ready", hint: "Waiting for an employee" },
+    { color: "orange", title: "Running", hint: "AI is still working" },
+    { color: "grey", title: "Completed", hint: "Handled by an employee" }
+  ];
+  function taskAction(status) {
+    if (status === "READY") return "complete";
+    if (status === "DONE") return "reopen";
+    return null;
+  }
+  function timeAgo(date, now2 = Date.now()) {
+    const diff = toMs(now2) - toMs(date);
+    const mins = Math.floor(diff / 6e4);
+    if (diff < 1e4) return "just now";
+    if (mins < 1) return `${Math.floor(diff / 1e3)} s ago`;
+    if (mins < 60) return `${mins} min ago`;
+    const hours = Math.floor(mins / 60);
+    if (hours < 24) return `${hours} h ago`;
+    const days = Math.floor(hours / 24);
+    return `${days} day${days === 1 ? "" : "s"} ago`;
+  }
+  function ageText(task, now2 = Date.now()) {
+    if (task.status === "DONE" && task.completedAt) {
+      return `Completed ${timeAgo(task.completedAt, now2)}${task.completedBy ? ` by ${task.completedBy}` : ""}`;
+    }
+    if (task.status === "READY" && task.readyAt) return `Ready ${timeAgo(task.readyAt, now2)}`;
+    return `Started ${timeAgo(task.createdAt, now2)}`;
+  }
+  function formatDateTime(date, locale) {
+    return new Date(toMs(date)).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" });
+  }
+  function groupIntoColumns(tasks, now2 = Date.now()) {
+    const nowDate = new Date(toMs(now2));
+    const groups = { red: [], green: [], orange: [], grey: [] };
+    for (const t of tasks) groups[taskColor(t, nowDate)].push(t);
+    const waitingSince = (t) => toMs(t.readyAt ?? t.createdAt);
+    for (const color of ["red", "green", "orange"]) {
+      groups[color].sort((a, b) => waitingSince(a) - waitingSince(b));
+    }
+    groups.grey.sort((a, b) => toMs(b.completedAt ?? 0) - toMs(a.completedAt ?? 0));
+    return groups;
+  }
+  var DETAIL_TEXT = {
+    comingSoon: "Coming soon",
+    working: (app) => `${app} is working on this task\u2026`,
+    process: (app) => `The steps ${app} takes to solve this task will be shown here when the AI applications are connected.`,
+    result: (app, running) => running ? `The result will appear here when ${app} has finished.` : `${app}'s result for this task will be shown here when the AI applications are connected.`
+  };
+  function taskFacts(task, now2 = Date.now()) {
+    const when = (d) => d ? `${formatDateTime(d)} (${timeAgo(d, now2)})` : "Not yet";
+    return [
+      { label: "AI application", value: task.app },
+      { label: "Status", value: STATUS_LABEL[taskColor(task, new Date(toMs(now2)))] },
+      { label: "Started", value: when(task.createdAt) },
+      { label: "Ready", value: when(task.readyAt) },
+      {
+        label: "Completed",
+        value: task.completedAt ? `${formatDateTime(task.completedAt)} by ${task.completedBy ?? "unknown"}` : "Not yet"
+      }
+    ];
+  }
+
+  // demo/src/demo.ts
+  var DAY = 24 * 60 * 60 * 1e3;
+  var STORE_KEY = "horizon-demo-v1";
+  var USERS = {
     "anna@horizon.demo": "Anna Jensen",
     "peter@horizon.demo": "Peter Holm",
-    "admin@horizon.demo": "Admin",
+    "admin@horizon.demo": "Admin"
   };
-  const STORE_KEY = "horizon-demo-v1";
-
-  // Job templates per AI app: [title, description]
-  const JOBS = {
+  var JOBS = {
     HIRO: [
       ["Candidate screening: Backend Developer", "Ranked 42 CVs against the job profile."],
       ["Interview summary: Sales Lead", "Summary and scorecard from 3 interviews."],
       ["Reference check: Project Manager", "Collected and summarised 2 references."],
-      ["Job ad draft: Data Analyst", "First draft of the job posting."],
+      ["Job ad draft: Data Analyst", "First draft of the job posting."]
     ],
     HIPPO: [
       ["Invoice batch reconciliation", "118 invoices matched, 4 need a manual check."],
       ["Monthly expense report", "Expenses grouped by department."],
       ["Supplier payment proposal", "Payment run proposal for Friday."],
-      ["VAT pre-check", "Flagged 6 lines with unusual VAT codes."],
+      ["VAT pre-check", "Flagged 6 lines with unusual VAT codes."]
     ],
     HORSE: [
       ["Weekly logistics forecast", "Expected shipments for next week."],
       ["Route optimisation report", "New routes save an estimated 7% distance."],
       ["Stock level warning", "3 items are expected to run out within 10 days."],
-      ["Delivery delay analysis", "Root causes for last week's late deliveries."],
-    ],
+      ["Delivery delay analysis", "Root causes for last week's late deliveries."]
+    ]
   };
-
-  // ---------- State ----------
-  // Simulated clock: real time plus any "fast-forward" offset.
-  let state = load() || freshState();
-  let paused = false;
-  let filterApp = null;
-
-  function now() { return Date.now() + state.offset; }
-
+  var state = load() ?? freshState();
+  var paused = false;
+  var filterApp = null;
+  var now = () => Date.now() + state.offset;
+  var colorOf = (t) => taskColor(t, new Date(now()));
   function freshState() {
     const t = Date.now();
     const mk = (app, i, status, readyAgo, extra = {}) => ({
       id: crypto.randomUUID(),
-      app, title: JOBS[app][i][0], description: JOBS[app][i][1],
+      app,
+      title: JOBS[app][i][0],
+      description: JOBS[app][i][1],
       status,
-      createdAt: t - (readyAgo ?? 0) - 3600_000,
-      readyAt: status === "RUNNING" ? null : t - readyAgo,
-      runMs: 20_000, completedAt: null, completedBy: null, ...extra,
+      createdAt: t - (readyAgo ?? 0) - 36e5,
+      readyAt: status === "RUNNING" || readyAgo === null ? null : t - readyAgo,
+      runMs: 2e4,
+      completedAt: null,
+      completedBy: null,
+      ...extra
     });
     return {
       offset: 0,
       user: null,
       tasks: [
-        mk("HIRO", 0, "READY", 4 * DAY),               // red
-        mk("HIPPO", 0, "READY", 2 * 3600_000),         // green
-        mk("HORSE", 1, "READY", 1 * DAY),              // green
-        mk("HORSE", 0, "RUNNING", null, { createdAt: t - 5_000 }),
-        mk("HIRO", 1, "RUNNING", null, { createdAt: t - 12_000 }),
-        mk("HIPPO", 1, "DONE", 3 * DAY, { completedAt: t - 2 * DAY, completedBy: "Peter Holm" }),
-      ],
+        mk("HIRO", 0, "READY", 4 * DAY),
+        // red
+        mk("HIPPO", 0, "READY", 2 * 36e5),
+        // green
+        mk("HORSE", 1, "READY", 1 * DAY),
+        // green
+        mk("HORSE", 0, "RUNNING", null, { createdAt: t - 5e3 }),
+        mk("HIRO", 1, "RUNNING", null, { createdAt: t - 12e3 }),
+        mk("HIPPO", 1, "DONE", 3 * DAY, { completedAt: t - 2 * DAY, completedBy: "Peter Holm" })
+      ]
     };
   }
-
   function load() {
-    try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); return s && Array.isArray(s.tasks) ? s : null; }
-    catch { return null; }
+    try {
+      const s = JSON.parse(localStorage.getItem(STORE_KEY) ?? "null");
+      return s && Array.isArray(s.tasks) ? s : null;
+    } catch {
+      return null;
+    }
   }
   function save() {
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* storage unavailable: demo still works */ }
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(state));
+    } catch {
+    }
   }
-
-  // ---------- Rules (same as lib/taskColor.ts in the real app) ----------
-  function colorOf(task) {
-    if (task.status === "DONE") return "grey";
-    if (task.status === "RUNNING") return "orange";
-    return now() - task.readyAt > OVERDUE_MS ? "red" : "green";
-  }
-
-  // ---------- Fake AI apps ----------
   function createTask(app) {
-    app = app || APPS[Math.floor(Math.random() * APPS.length)];
-    const [title, description] = JOBS[app][Math.floor(Math.random() * JOBS[app].length)];
+    const name = app ?? AI_APPS[Math.floor(Math.random() * AI_APPS.length)];
+    const [title, description] = JOBS[name][Math.floor(Math.random() * JOBS[name].length)];
     state.tasks.push({
-      id: crypto.randomUUID(), app, title, description, status: "RUNNING",
-      createdAt: now(), readyAt: null, runMs: 8_000 + Math.random() * 14_000,
-      completedAt: null, completedBy: null,
+      id: crypto.randomUUID(),
+      app: name,
+      title,
+      description,
+      status: "RUNNING",
+      createdAt: now(),
+      readyAt: null,
+      runMs: 8e3 + Math.random() * 14e3,
+      completedAt: null,
+      completedBy: null
     });
-    toast(`${app} started: ${title}`);
+    toast(`${name} started: ${title}`);
   }
-
   function tick() {
     let changed = false;
     if (!paused) {
       for (const t of state.tasks) {
         if (t.status === "RUNNING" && now() - t.createdAt >= t.runMs) {
-          t.status = "READY"; t.readyAt = now(); changed = true;
+          t.status = "READY";
+          t.readyAt = now();
+          changed = true;
           toast(`${t.app} finished: ${t.title}`);
         }
       }
-      // Roughly one new task every ~12 seconds, keeping the board readable.
       const open = state.tasks.filter((t) => t.status !== "DONE").length;
-      if (open < 14 && Math.random() < 1 / 12) { createTask(); changed = true; }
+      if (open < 14 && Math.random() < 1 / 12) {
+        createTask();
+        changed = true;
+      }
     }
     if (changed) save();
     render();
   }
-
-  // ---------- Rendering ----------
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-
-  function ago(ms) {
-    const d = now() - ms, m = Math.floor(d / 60000);
-    if (d < 10_000) return "just now";
-    if (m < 1) return `${Math.floor(d / 1000)} s ago`;
-    if (m < 60) return `${m} min ago`;
-    const h = Math.floor(m / 60);
-    if (h < 24) return `${h} h ago`;
-    const days = Math.floor(h / 24);
-    return `${days} day${days === 1 ? "" : "s"} ago`;
+  var $ = (id) => document.getElementById(id);
+  var esc = (s) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+  var DOT = {
+    red: "var(--red)",
+    orange: "var(--orange)",
+    green: "var(--green)",
+    grey: "var(--grey)"
+  };
+  var progressPct = (t) => Math.round(Math.min(100, (now() - t.createdAt) / t.runMs * 100)) + "%";
+  function actionButton(t) {
+    const action = taskAction(t.status);
+    if (action === "complete") return `<button class="small dark" data-complete="${t.id}">Mark complete</button>`;
+    if (action === "reopen") return `<button class="small ghost" data-reopen="${t.id}">Reopen</button>`;
+    return "";
   }
-
-  const LABEL = { red: "Overdue", orange: "Running", green: "Ready", grey: "Completed" };
-  const DOT = { red: "var(--red)", orange: "var(--orange)", green: "var(--green)", grey: "var(--grey)" };
-
-  // ---------- Rendering without flicker ----------
-  // The board layout is built once. After that, each card is a
-  // long-lived element: every second only its age text and progress bar
-  // change. Its content is rebuilt only when the task really changes
-  // (e.g. running → ready), and only brand-new tasks fade in.
-
-  const COLS = [
-    ["red", "Overdue", "Ready for more than 3 days"],
-    ["green", "Ready", "Waiting for an employee"],
-    ["orange", "Running", "AI is still working"],
-    ["grey", "Completed", "Handled by an employee"],
-  ];
-  const cardEls = new Map();   // task id → { el, sig }
-  let layoutBuilt = false;
-  let animateNew = false;      // false while filling the board the first time
-
+  var stateChip = (c) => `<span class="state"><span class="dot" style="background:${DOT[c]}"></span>${STATUS_LABEL[c]}</span>`;
+  var cardEls = /* @__PURE__ */ new Map();
+  var layoutBuilt = false;
+  var animateNew = false;
   function ensureLayout() {
     if (layoutBuilt) return;
     layoutBuilt = true;
-    $("board").innerHTML = `<div class="columns">${COLS.map(([c, title, hint]) => `<section>
-           <div class="col-head"><span class="dot" style="background:${DOT[c]}"></span>
-             <h2>${title} <span class="count">(<span data-count="${c}">0</span>)</span></h2></div>
-           <p class="col-hint">${hint}</p>
-           <div class="stack" data-list="${c}"></div>
-           <p class="empty" data-empty="${c}">Nothing here</p>
-         </section>`).join("")}</div>`;
+    $("board").innerHTML = `<div class="columns">${COLUMNS.map(
+      ({ color: c, title, hint }) => `<section>
+      <div class="col-head"><span class="dot" style="background:${DOT[c]}"></span>
+        <h2>${title} <span class="count">(<span data-count="${c}">0</span>)</span></h2></div>
+      <p class="col-hint">${hint}</p>
+      <div class="stack" data-list="${c}"></div>
+      <p class="empty" data-empty="${c}">Nothing here</p>
+    </section>`
+    ).join("")}</div>`;
   }
-
-  function ageText(t) {
-    return t.status === "DONE" ? `Completed ${ago(t.completedAt)}${t.completedBy ? " by " + t.completedBy : ""}`
-      : t.status === "READY" ? `Ready ${ago(t.readyAt)}` : `Started ${ago(t.createdAt)}`;
-  }
-
   function cardFor(t) {
     let entry = cardEls.get(t.id);
     if (!entry) {
-      const el = document.createElement("article");
-      el.dataset.id = t.id;
+      const el2 = document.createElement("article");
+      el2.dataset.id = t.id;
       if (animateNew) {
-        el.classList.add("enter");
-        el.addEventListener("animationend", () => el.classList.remove("enter"), { once: true });
+        el2.classList.add("enter");
+        el2.addEventListener("animationend", () => el2.classList.remove("enter"), { once: true });
       }
-      entry = { el, sig: null };
+      entry = { el: el2, sig: null };
       cardEls.set(t.id, entry);
     }
     const { el } = entry;
@@ -347,27 +429,22 @@
     if (entry.sig !== sig) {
       entry.sig = sig;
       el.className = `card ${c}` + (el.classList.contains("enter") ? " enter" : "");
-      const action = t.status === "READY" ? `<button class="small dark" data-complete="${t.id}">Mark complete</button>`
-        : t.status === "DONE" ? `<button class="small ghost" data-reopen="${t.id}">Reopen</button>` : "";
       el.innerHTML = `
-        <div class="card-top"><span class="badge">${t.app}</span>
-          <span class="state"><span class="dot" style="background:${DOT[c]}"></span>${LABEL[c]}</span></div>
-        <h3><a href="#task/${t.id}">${esc(t.title)}</a></h3><p>${esc(t.description)}</p>
-        ${t.status === "RUNNING" ? `<div class="progress"><div style="width:0%"></div></div>` : ""}
-        <div class="card-foot"><span class="age"></span>${action}</div>`;
+      <div class="card-top"><span class="badge">${t.app}</span>${stateChip(c)}</div>
+      <h3><a href="#task/${t.id}">${esc(t.title)}</a></h3><p>${esc(t.description)}</p>
+      ${t.status === "RUNNING" ? `<div class="progress"><div style="width:0%"></div></div>` : ""}
+      <div class="card-foot"><span class="age"></span>${actionButton(t)}</div>`;
     }
-    // Cheap per-second updates; only touch the DOM when the value differs.
-    const age = el.querySelector(".age"), text = ageText(t);
-    if (age.textContent !== text) age.textContent = text;
-    const bar = el.querySelector(".progress div");
-    if (bar) {
-      const pct = Math.round(Math.min(100, ((now() - t.createdAt) / t.runMs) * 100)) + "%";
-      if (bar.style.width !== pct) bar.style.width = pct;
-    }
+    setText(el.querySelector(".age"), ageText(t, now()));
+    setWidth(el.querySelector(".progress div"), progressPct(t));
     return el;
   }
-
-  /** Puts the given cards into the container in order, moving as little as possible. */
+  function setText(el, text) {
+    if (el && el.textContent !== text) el.textContent = text;
+  }
+  function setWidth(el, width) {
+    if (el && el.style.width !== width) el.style.width = width;
+  }
   function syncList(container, tasks) {
     let expected = container.firstElementChild;
     for (const t of tasks) {
@@ -375,52 +452,43 @@
       if (el !== expected) container.insertBefore(el, expected);
       else expected = expected.nextElementSibling;
     }
-    // Anything left after the last expected card does not belong here.
-    while (expected) { const next = expected.nextElementSibling; expected.remove(); expected = next; }
+    while (expected) {
+      const next = expected.nextElementSibling;
+      expected.remove();
+      expected = next;
+    }
   }
-
   function renderChrome() {
-    $("appPills").innerHTML = [null, ...APPS].map((a) =>
-      `<button class="pill ${filterApp === a ? "active" : ""}" data-app="${a ?? ""}">${a ?? "All apps"}</button>`).join("");
+    $("appPills").innerHTML = [null, ...AI_APPS].map(
+      (a) => `<button class="pill ${filterApp === a ? "active" : ""}" data-app="${a ?? ""}">${a ?? "All apps"}</button>`
+    ).join("");
   }
-
   function render() {
     if (!state.user) return;
-    const clock = state.offset ? `Demo clock: +${Math.round(state.offset / DAY)} day(s)` : "";
-    if ($("clock").textContent !== clock) $("clock").textContent = clock;
-    const pauseLabel = paused ? "Resume AI apps" : "Pause AI apps";
-    if ($("pauseBtn").textContent !== pauseLabel) $("pauseBtn").textContent = pauseLabel;
-
+    setText($("clock"), state.offset ? `Demo clock: +${Math.round(state.offset / DAY)} day(s)` : "");
+    setText($("pauseBtn"), paused ? "Resume AI apps" : "Pause AI apps");
     ensureLayout();
     const tasks = state.tasks.filter((t) => !filterApp || t.app === filterApp);
-    const groups = Object.fromEntries(COLS.map(([c]) => [c, tasks
-      .filter((t) => colorOf(t) === c)
-      .sort((a, b) => c === "grey"
-        ? b.completedAt - a.completedAt                                   // newest completed on top
-        : (a.readyAt ?? a.createdAt) - (b.readyAt ?? b.createdAt))]));    // longest waiting on top
-
-    // Forget cards that are no longer shown in this view.
-    const shown = new Set(Object.values(groups).flat().map((t) => t.id));
-    for (const [id, { el }] of cardEls) if (!shown.has(id)) { el.remove(); cardEls.delete(id); }
-
+    const groups = groupIntoColumns(tasks, now());
+    const shown = new Set(tasks.map((t) => t.id));
+    for (const [id, { el }] of cardEls) {
+      if (!shown.has(id)) {
+        el.remove();
+        cardEls.delete(id);
+      }
+    }
     const board = $("board");
-    for (const [c, list] of Object.entries(groups)) {
+    for (const { color: c } of COLUMNS) {
+      const list = groups[c];
       syncList(board.querySelector(`[data-list="${c}"]`), list);
-      const count = String(list.length), countEl = board.querySelector(`[data-count="${c}"]`);
-      if (countEl.textContent !== count) countEl.textContent = count;
+      setText(board.querySelector(`[data-count="${c}"]`), String(list.length));
       board.querySelector(`[data-empty="${c}"]`).classList.toggle("hidden", list.length > 0);
     }
     animateNew = true;
     renderDetail();
   }
-
-  // ---------- Task detail page (#task/<id>) ----------
-  // Like the cards, the page is rebuilt only when the task really changes;
-  // every second only the times and the progress bar are updated.
-
-  let currentTaskId = null;
-  let detailSig = null;
-
+  var currentTaskId = null;
+  var detailSig = null;
   function route() {
     const m = location.hash.match(/^#task\/(.+)$/);
     currentTaskId = m ? decodeURIComponent(m[1]) : null;
@@ -432,9 +500,6 @@
     window.scrollTo(0, 0);
     render();
   }
-
-  const fmt = (ms) => new Date(ms).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
-
   function renderDetail() {
     if (!currentTaskId) return;
     const box = $("detail");
@@ -442,136 +507,154 @@
     if (!t) {
       if (detailSig !== "missing") {
         detailSig = "missing";
-        box.innerHTML = `<a class="back" href="#">← Back to board</a>
-          <div class="panel"><h2>Task not found</h2>
-          <p>This task no longer exists. It may have been removed when the demo was reset.</p></div>`;
+        box.innerHTML = `<a class="back" href="#">\u2190 Back to board</a>
+        <div class="panel"><h2>Task not found</h2>
+        <p>This task no longer exists. It may have been removed when the demo was reset.</p></div>`;
       }
       return;
     }
-
     const c = colorOf(t);
+    const running = t.status === "RUNNING";
+    const facts = taskFacts(t, now());
     const sig = [t.id, c, t.status, t.completedBy].join("|");
     if (detailSig !== sig) {
       detailSig = sig;
-      const action = t.status === "READY" ? `<button class="small dark" data-complete="${t.id}">Mark complete</button>`
-        : t.status === "DONE" ? `<button class="small ghost" data-reopen="${t.id}">Reopen</button>` : "";
-      const running = t.status === "RUNNING";
       box.innerHTML = `
-        <a class="back" href="#">← Back to board</a>
+      <a class="back" href="#">\u2190 Back to board</a>
 
-        <div class="detail-head ${c}">
-          <div class="card-top"><span class="badge">${t.app}</span>
-            <span class="state"><span class="dot" style="background:${DOT[c]}"></span>${LABEL[c]}</span></div>
-          <h1>${esc(t.title)}</h1>
-          <div class="row"><span class="age" data-f="age"></span>${action}</div>
-        </div>
+      <div class="detail-head ${c}">
+        <div class="card-top"><span class="badge">${t.app}</span>${stateChip(c)}</div>
+        <h1>${esc(t.title)}</h1>
+        <div class="row"><span class="age" data-f="age"></span>${actionButton(t)}</div>
+      </div>
 
-        <section class="panel">
-          <h2>Task</h2>
-          <p>${esc(t.description)}</p>
-          <dl class="facts">
-            <dt>AI application</dt><dd>${t.app}</dd>
-            <dt>Status</dt><dd>${LABEL[c]}</dd>
-            <dt>Started</dt><dd data-f="started"></dd>
-            <dt>Ready</dt><dd data-f="ready"></dd>
-            <dt>Completed</dt><dd data-f="completed"></dd>
-          </dl>
-        </section>
+      <section class="panel">
+        <h2>Task</h2>
+        <p>${esc(t.description)}</p>
+        <dl class="facts">${facts.map((f, i) => `<dt>${f.label}</dt><dd data-f="fact${i}"></dd>`).join("")}</dl>
+      </section>
 
-        <section class="panel">
-          <h2>Process</h2>
-          ${running ? `<div class="working"><span>${t.app} is working on this task…</span>
-            <div class="progress"><div style="width:0%"></div></div><span data-f="pct"></span></div>` : ""}
-          <div class="placeholder"><strong>Coming soon</strong>
-            The steps ${t.app} takes to solve this task will be shown here when the AI applications are connected.</div>
-        </section>
+      <section class="panel">
+        <h2>Process</h2>
+        ${running ? `<div class="working"><span>${DETAIL_TEXT.working(t.app)}</span>
+          <div class="progress"><div style="width:0%"></div></div><span data-f="pct"></span></div>` : ""}
+        <div class="placeholder"><strong>${DETAIL_TEXT.comingSoon}</strong>${DETAIL_TEXT.process(t.app)}</div>
+      </section>
 
-        <section class="panel">
-          <h2>Result</h2>
-          <div class="placeholder"><strong>Coming soon</strong>
-            ${running ? `The result will appear here when ${t.app} has finished.`
-              : `${t.app}'s result for this task will be shown here when the AI applications are connected.`}</div>
-        </section>`;
+      <section class="panel">
+        <h2>Result</h2>
+        <div class="placeholder"><strong>${DETAIL_TEXT.comingSoon}</strong>${DETAIL_TEXT.result(t.app, running)}</div>
+      </section>`;
     }
-
-    // Live values
-    const set = (f, v) => { const el = box.querySelector(`[data-f="${f}"]`); if (el && el.textContent !== v) el.textContent = v; };
-    set("age", ageText(t));
-    set("started", `${fmt(t.createdAt)} (${ago(t.createdAt)})`);
-    set("ready", t.readyAt ? `${fmt(t.readyAt)} (${ago(t.readyAt)})` : "Not yet");
-    set("completed", t.completedAt ? `${fmt(t.completedAt)} by ${t.completedBy ?? "unknown"}` : "Not yet");
-    const bar = box.querySelector(".progress div");
-    if (bar) {
-      const pct = Math.round(Math.min(100, ((now() - t.createdAt) / t.runMs) * 100)) + "%";
-      if (bar.style.width !== pct) bar.style.width = pct;
-      set("pct", pct);
+    const field = (f) => box.querySelector(`[data-f="${f}"]`);
+    setText(field("age"), ageText(t, now()));
+    facts.forEach((f, i) => setText(field(`fact${i}`), f.value));
+    if (running) {
+      const pct = progressPct(t);
+      setWidth(box.querySelector(".progress div"), pct);
+      setText(field("pct"), pct);
     }
   }
-
-  window.addEventListener("hashchange", route);
-
-  let toastTimer;
+  var toastTimer;
   function toast(msg) {
     const el = $("toast");
-    el.textContent = msg; el.classList.add("show");
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
   }
-
   function showBoard() {
     const loggedIn = !!state.user;
     $("loginView").classList.toggle("hidden", loggedIn);
     $("boardView").classList.toggle("hidden", !loggedIn);
-    if (loggedIn) { $("userName").textContent = state.user; renderChrome(); render(); }
+    if (loggedIn) {
+      $("userName").textContent = state.user;
+      renderChrome();
+      render();
+    }
   }
-
-  // ---------- Events ----------
   $("loginForm").addEventListener("submit", (e) => {
     e.preventDefault();
     const email = $("email").value.trim().toLowerCase();
-    if (!USERS[email] || $("password").value !== "demo") {
+    const password = $("password").value;
+    if (!USERS[email] || password !== "demo") {
       $("loginError").textContent = "Wrong email or password.";
       return;
     }
     $("loginError").textContent = "";
-    state.user = USERS[email]; save(); showBoard();
+    state.user = USERS[email];
+    save();
+    showBoard();
   });
-
-  $("logoutBtn").onclick = () => { state.user = null; save(); showBoard(); };
-  $("pauseBtn").onclick = () => { paused = !paused; render(); };
-  $("newTaskBtn").onclick = () => { createTask(); save(); render(); };
+  $("logoutBtn").onclick = () => {
+    state.user = null;
+    save();
+    showBoard();
+  };
+  $("pauseBtn").onclick = () => {
+    paused = !paused;
+    render();
+  };
+  $("newTaskBtn").onclick = () => {
+    createTask();
+    save();
+    render();
+  };
   $("ffBtn").onclick = () => {
-    // Running tasks keep their progress; only the "ready" age moves forward.
     for (const t of state.tasks) if (t.status === "RUNNING") t.createdAt += DAY;
-    state.offset += DAY; save(); render(); toast("Moved the clock forward 1 day");
+    state.offset += DAY;
+    save();
+    render();
+    toast("Moved the clock forward 1 day");
   };
   $("resetBtn").onclick = () => {
     if (!confirm("Reset the demo to its starting tasks?")) return;
-    const user = state.user; state = freshState(); state.user = user; save(); render();
+    const user = state.user;
+    state = freshState();
+    state.user = user;
+    save();
+    render();
   };
-
   document.addEventListener("click", (e) => {
-    const b = e.target.closest("button");
+    const target = e.target;
+    const b = target.closest("button");
     if (!b) {
-      // A click anywhere on a card (except its buttons and links) opens the task page.
-      const card = e.target.closest("article.card[data-id]");
-      if (card && !e.target.closest("a")) location.hash = `#task/${card.dataset.id}`;
+      const card = target.closest("article.card[data-id]");
+      if (card && !target.closest("a")) location.hash = `#task/${card.dataset.id}`;
       return;
     }
-    if (b.dataset.app !== undefined) { filterApp = b.dataset.app || null; renderChrome(); render(); }
+    if (b.dataset.app !== void 0) {
+      filterApp = b.dataset.app || null;
+      renderChrome();
+      render();
+    }
     const find = (id) => state.tasks.find((t) => t.id === id);
     if (b.dataset.complete) {
       const t = find(b.dataset.complete);
-      if (t?.status === "READY") { t.status = "DONE"; t.completedAt = now(); t.completedBy = state.user; save(); render(); toast("Task completed"); }
+      if (t?.status === "READY") {
+        t.status = "DONE";
+        t.completedAt = now();
+        t.completedBy = state.user;
+        save();
+        render();
+        toast("Task completed");
+      }
     }
     if (b.dataset.reopen) {
       const t = find(b.dataset.reopen);
-      if (t?.status === "DONE") { t.status = "READY"; t.completedAt = null; t.completedBy = null; save(); render(); }
+      if (t?.status === "DONE") {
+        t.status = "READY";
+        t.completedAt = null;
+        t.completedBy = null;
+        save();
+        render();
+      }
     }
   });
-
+  window.addEventListener("hashchange", route);
   showBoard();
   route();
-  setInterval(tick, 1000);
+  setInterval(tick, 1e3);
 })();
 </script>
 </body>

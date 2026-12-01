@@ -85,6 +85,7 @@ Make sure `.env` contains `AUTH_TRUST_HOST=true`; without it, login fails. See a
 | `npm run db:seed` | Create the database, admin user and AI apps (safe to run again) |
 | `npm run db:studio` | Open a browser view of the database (useful to edit tasks by hand) |
 | `npm run simulate` | Fake AI apps that send tasks to the board |
+| `npm run build:demo` | Rebuild `demo/horizon-demo.html` after changing the demo or `lib/board.ts` |
 | `npm test` | Run the automated tests |
 
 ### Troubleshooting
@@ -152,9 +153,30 @@ app/admin/                       users + API keys (admins only)
 app/actions.ts                   login, logout, mark complete / reopen
 app/api/v1/tasks/                REST API for the AI apps
 lib/taskColor.ts                 the color rules
+lib/board.ts                     board logic shared with the demo: labels, columns, sorting, time texts
 lib/apiKey.ts                    API key generation / hashing / lookup
 auth.ts, auth.config.ts          Auth.js (email + password)
 middleware.ts                    every page needs login, except /login and the API
 prisma/schema.prisma, seed.ts    database
 scripts/simulate.ts              fake AI apps
+scripts/build-demo.ts            builds the single-file demo
+demo/src/                        demo source (template.html + demo.ts)
+demo/horizon-demo.html           generated single-file demo (do not edit by hand)
 ```
+
+## Shared code between the app and the demo
+
+The board rules live in **`lib/board.ts`** (plus `lib/taskColor.ts`). Both versions use them:
+- the real app (`app/page.tsx`, `components/TaskCard.tsx`)
+- the demo (`demo/src/demo.ts`)
+
+They cover the colors, the 3-day rule, status labels, column titles and order, sorting, the "5 min ago" texts, date formatting, and the texts on the task detail page. Change them once and both versions follow.
+
+`lib/board.ts` must stay free of Node, Prisma, React and DOM code, so it can run in both places.
+
+**To change the demo:**
+1. Edit `demo/src/demo.ts` (behavior) or `demo/src/template.html` (layout and styles).
+2. Run `npm run build:demo`.
+3. Commit the regenerated `demo/horizon-demo.html` too. It stays one file you can double-click and share.
+
+`npm test` fails if `demo/horizon-demo.html` is out of date with its source, so you can't forget step 2.

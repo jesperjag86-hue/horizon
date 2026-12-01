@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { AI_APPS } from "@/lib/constants";
-import { taskColor, type TaskColor } from "@/lib/taskColor";
+import { COLUMNS, groupIntoColumns, taskColor, type TaskColor } from "@/lib/board";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { Header } from "@/components/Header";
 import { TaskCard, type BoardTask } from "@/components/TaskCard";
@@ -15,12 +15,13 @@ type SearchParams = Promise<{ app?: string; view?: string }>;
 /** How many recently completed tasks the Completed column shows. */
 const COMPLETED_IN_COLUMN = 10;
 
-const COLUMNS: { color: TaskColor; title: string; hint: string; accent: string }[] = [
-  { color: "red", title: "Overdue", hint: "Ready for more than 3 days", accent: "bg-red-500" },
-  { color: "green", title: "Ready", hint: "Waiting for an employee", accent: "bg-green-500" },
-  { color: "orange", title: "Running", hint: "AI is still working", accent: "bg-orange-500" },
-  { color: "grey", title: "Completed", hint: "Handled by an employee", accent: "bg-slate-400" },
-];
+/** Column dot color. Titles, hints and order come from lib/board.ts. */
+const ACCENT: Record<TaskColor, string> = {
+  red: "bg-red-500",
+  green: "bg-green-500",
+  orange: "bg-orange-500",
+  grey: "bg-slate-400",
+};
 
 type TaskRow = Awaited<ReturnType<typeof loadTasks>>[number];
 
@@ -45,7 +46,7 @@ function toBoardTask(t: TaskRow, now: Date): BoardTask {
     createdAt: t.createdAt,
     readyAt: t.readyAt,
     completedAt: t.completedAt,
-    completedByName: t.completedBy?.name ?? null,
+    completedBy: t.completedBy?.name ?? null,
   };
 }
 
@@ -70,6 +71,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   ]);
 
   const tasks = [...openRows, ...doneRows].map((t) => toBoardTask(t, now));
+  const columns = groupIntoColumns(tasks, now);
 
   const href = (next: { app?: string | null; view?: string | null }) => {
     const q = new URLSearchParams();
@@ -126,20 +128,12 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
           <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
             {COLUMNS.map((col) => {
               const isDone = col.color === "grey";
-              const list = tasks
-                .filter((t) => t.color === col.color)
-                .sort((a, b) =>
-                  isDone
-                    ? // Completed: most recently completed on top.
-                      (b.completedAt?.getTime() ?? 0) - (a.completedAt?.getTime() ?? 0)
-                    : // Open: the task that has waited longest is on top.
-                      (a.readyAt ?? a.createdAt).getTime() - (b.readyAt ?? b.createdAt).getTime(),
-                );
+              const list = columns[col.color];
               const count = isDone ? doneTotal : list.length;
               return (
                 <section key={col.color}>
                   <div className="mb-3 flex items-center gap-2">
-                    <span className={`h-3 w-3 rounded-full ${col.accent}`} />
+                    <span className={`h-3 w-3 rounded-full ${ACCENT[col.color]}`} />
                     <h2 className="font-semibold">
                       {col.title} <span className="text-slate-400">({count})</span>
                     </h2>
