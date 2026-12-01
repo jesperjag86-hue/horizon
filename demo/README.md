@@ -49,25 +49,26 @@ To switch user, click **Sign out** in the top right corner.
 
 ## 3. Understand the board
 
-The board has three columns. The most urgent column is on the left, and in each column the task that has waited longest is on top.
+The board has four columns. The most urgent column is on the left. In the first three, the task that has waited longest is on top; in **Completed**, the most recently completed task is on top.
 
 | Column | Color | Meaning |
 |---|---|---|
 | **Overdue** | 🔴 Red | The task has been ready for **more than 3 days** and nobody has completed it |
 | **Ready** | 🟢 Green | The AI has finished; an employee should handle the task |
 | **Running** | 🟠 Orange | The AI app is still working. The progress bar shows how far it has got |
+| **Completed** | ⚪ Grey | An employee has handled the task. The card shows who and when |
 
 Each card shows:
 - the AI app that produced the task (**HIRO**, **HIPPO** or **HORSE**)
 - the title and a short description
 - its age: "Started 20 s ago", "Ready 2 h ago" or "Ready 4 days ago"
-- a **Mark complete** button on ready and overdue tasks
+- a **Mark complete** button on ready and overdue tasks, and a **Reopen** button on completed tasks
 
 When you first open the demo, the board has these starting tasks:
 - 1 red: *Candidate screening: Backend Developer* (HIRO, ready 4 days ago)
 - 2 green: *Invoice batch reconciliation* (HIPPO) and *Route optimisation report* (HORSE)
 - 2 orange: tasks that finish within about 20 seconds
-- 1 already completed by Peter Holm, shown under **Completed**
+- 1 already completed by Peter Holm, in the **Completed** column
 
 ---
 
@@ -77,10 +78,10 @@ When you first open the demo, the board has these starting tasks:
 Just wait. About every 12 seconds, one of the apps starts a new task, and a message appears at the bottom of the screen (for example "HORSE started: Weekly logistics forecast"). The card appears in **Running**, its progress bar fills up, and after 8 to 22 seconds it moves to **Ready**.
 
 **Complete a task**
-Click **Mark complete** on a green or red card. The card leaves the board.
+Click **Mark complete** on a green or red card. The card moves to the top of the **Completed** column and shows "Completed just now by Anna Jensen".
 
-**See completed tasks**
-Click **Completed** (top right). You see every completed task, with when and by whom. Click **Reopen** to put a task back on the board. Click **Open tasks** to go back.
+**Reopen a task**
+Click **Reopen** on a card in the **Completed** column. The task goes back to **Ready** (or **Overdue**, if it has been ready for more than 3 days).
 
 **Filter by AI app**
 Click **HIRO**, **HIPPO** or **HORSE** to see only that app's tasks. Click **All apps** to see everything again.
@@ -104,9 +105,9 @@ The 3-day rule would normally take 3 days to see. Click **Fast-forward 1 day** i
 ## 5. A 3-minute presentation script
 
 1. **Open the demo and sign in** as Anna. *"Every employee logs in and sees the same board."*
-2. **Explain the colors** using the three columns. *"Orange means the AI is still working, green means ready for us, red means it has waited more than 3 days."*
+2. **Explain the colors** using the columns. *"Orange means the AI is still working, green means ready for us, red means it has waited more than 3 days."*
 3. **Wait for a new task** or click **New task now**. *"HIRO, HIPPO and HORSE send tasks automatically; nobody has to type them in."* Watch it go from orange to green.
-4. **Click Mark complete** on a green task. *"When I have handled it, it leaves the board."* Show it under **Completed** with Anna's name.
+4. **Click Mark complete** on a green task. *"When I have handled it, it moves to Completed, so we can see who did what."* Point at Anna's name on the card.
 5. **Click Fast-forward 1 day** twice. *"If nobody acts, the task turns red after 3 days, so nothing gets forgotten."*
 6. **Filter by HIPPO.** *"Each team can focus on the app that is relevant to them."*
 7. **Click Reset demo** when you are done, so the next person starts fresh.

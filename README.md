@@ -8,7 +8,7 @@ Employees log in and see the tasks produced by the AI applications **HIRO**, **H
 | 🟢 Green | The task is ready for an employee |
 | 🔴 Red | The task has been ready for **more than 3 days** and nobody has completed it |
 
-When an employee clicks **Mark complete**, the task leaves the board. You can still find it under **Completed**, and it can be reopened from there. The board refreshes every 30 seconds.
+When an employee clicks **Mark complete**, the task moves to the **Completed** column, with who completed it and when. The column shows the 10 most recent; **See all completed →** opens the full history. A completed task can be put back with **Reopen**. The board refreshes every 30 seconds.
 
 ## Quick demo (no install)
 
@@ -146,7 +146,7 @@ The tests use a throwaway `prisma/test.db`. They cover the color rules (includin
 
 ## Project layout
 ```
-app/page.tsx                     board (Overdue / Ready / Running columns)
+app/page.tsx                     board (Overdue / Ready / Running / Completed columns)
 app/login/page.tsx               login form
 app/admin/                       users + API keys (admins only)
 app/actions.ts                   login, logout, mark complete / reopen

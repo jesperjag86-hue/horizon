@@ -53,8 +53,9 @@
   .pill.active { background: var(--dark); border-color: var(--dark); color: #fff; }
 
   /* Board */
-  .columns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
-  @media (max-width: 800px) { .columns { grid-template-columns: 1fr; } .who .name { display: none; } }
+  .columns { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; }
+  @media (max-width: 1100px) { .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 640px) { .columns { grid-template-columns: 1fr; } .who .name { display: none; } }
   .col-head { display: flex; align-items: center; gap: 8px; }
   .col-head h2 { margin: 0; font-size: 16px; }
   .col-head .count { color: var(--grey); font-weight: 400; }
@@ -128,10 +129,6 @@
 
     <div class="filters">
       <div class="pills" id="appPills"></div>
-      <div class="pills">
-        <button class="pill active" data-view="open">Open tasks</button>
-        <button class="pill" data-view="completed">Completed</button>
-      </div>
     </div>
 
     <div id="board"></div>
@@ -179,7 +176,6 @@
   let state = load() || freshState();
   let paused = false;
   let filterApp = null;
-  let view = "open";
 
   function now() { return Date.now() + state.offset; }
 
@@ -270,7 +266,7 @@
   const DOT = { red: "var(--red)", orange: "var(--orange)", green: "var(--green)", grey: "var(--grey)" };
 
   // ---------- Rendering without flicker ----------
-  // The board layout is built once per view. After that, each card is a
+  // The board layout is built once. After that, each card is a
   // long-lived element: every second only its age text and progress bar
   // change. Its content is rebuilt only when the task really changes
   // (e.g. running → ready), and only brand-new tasks fade in.
@@ -279,21 +275,16 @@
     ["red", "Overdue", "Ready for more than 3 days"],
     ["green", "Ready", "Waiting for an employee"],
     ["orange", "Running", "AI is still working"],
+    ["grey", "Completed", "Handled by an employee"],
   ];
   const cardEls = new Map();   // task id → { el, sig }
-  let layoutView = null;       // which layout is currently in #board
-  let animateNew = false;      // false while filling a fresh layout
+  let layoutBuilt = false;
+  let animateNew = false;      // false while filling the board the first time
 
   function ensureLayout() {
-    if (layoutView === view) return;
-    layoutView = view;
-    cardEls.clear();
-    animateNew = false;
-    $("board").innerHTML = view === "completed"
-      ? `<h2 style="font-size:16px;margin:0 0 12px">Completed (<span data-count="grey">0</span>)</h2>
-         <div class="grid" data-list="grey"></div>
-         <p class="empty" data-empty="grey">No completed tasks yet.</p>`
-      : `<div class="columns">${COLS.map(([c, title, hint]) => `<section>
+    if (layoutBuilt) return;
+    layoutBuilt = true;
+    $("board").innerHTML = `<div class="columns">${COLS.map(([c, title, hint]) => `<section>
            <div class="col-head"><span class="dot" style="background:${DOT[c]}"></span>
              <h2>${title} <span class="count">(<span data-count="${c}">0</span>)</span></h2></div>
            <p class="col-hint">${hint}</p>
@@ -359,7 +350,6 @@
   function renderChrome() {
     $("appPills").innerHTML = [null, ...APPS].map((a) =>
       `<button class="pill ${filterApp === a ? "active" : ""}" data-app="${a ?? ""}">${a ?? "All apps"}</button>`).join("");
-    document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
   }
 
   function render() {
@@ -371,11 +361,11 @@
 
     ensureLayout();
     const tasks = state.tasks.filter((t) => !filterApp || t.app === filterApp);
-    const groups = view === "completed"
-      ? { grey: tasks.filter((t) => t.status === "DONE").sort((a, b) => b.completedAt - a.completedAt) }
-      : Object.fromEntries(COLS.map(([c]) => [c, tasks
-          .filter((t) => colorOf(t) === c)
-          .sort((a, b) => (a.readyAt ?? a.createdAt) - (b.readyAt ?? b.createdAt))]));
+    const groups = Object.fromEntries(COLS.map(([c]) => [c, tasks
+      .filter((t) => colorOf(t) === c)
+      .sort((a, b) => c === "grey"
+        ? b.completedAt - a.completedAt                                   // newest completed on top
+        : (a.readyAt ?? a.createdAt) - (b.readyAt ?? b.createdAt))]));    // longest waiting on top
 
     // Forget cards that are no longer shown in this view.
     const shown = new Set(Object.values(groups).flat().map((t) => t.id));
@@ -434,7 +424,6 @@
     const b = e.target.closest("button");
     if (!b) return;
     if (b.dataset.app !== undefined) { filterApp = b.dataset.app || null; renderChrome(); render(); }
-    if (b.dataset.view) { view = b.dataset.view; renderChrome(); render(); }
     const find = (id) => state.tasks.find((t) => t.id === id);
     if (b.dataset.complete) {
       const t = find(b.dataset.complete);
