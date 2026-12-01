@@ -11,5 +11,15 @@
     {% if not settings.users %}<p class="muted">No users are configured (APP_USERS).</p>{% endif %}
     <button class="btn" style="width:100%">Sign in</button>
   </form>
+  {% if settings.demo_mode and settings.users %}
+  <p class="muted" style="text-align:center;margin:18px 0 10px">Demo mode: log in with one click</p>
+  {% for u in settings.users.values() %}
+  <form method="post" action="/login/demo" style="margin:0 0 8px">
+    <input type="hidden" name="next" value="{{ next }}">
+    <input type="hidden" name="email" value="{{ u.email }}">
+    <button class="btn" style="width:100%;background:#f0fdf4;color:#14532d;border:1px solid #86efac">Log in as {{ u.name }}</button>
+  </form>
+  {% endfor %}
+  {% endif %}
 </div>
 {% endblock %}

@@ -9,7 +9,7 @@ reads and stores with an `AppSpec`; this package supplies the rest:
 - the result pages where employees check and store results, with login.
 """
 
-from .spec import AppSpec, DisplayRow
+from .spec import AppSpec, DemoSample, DisplayRow
 from .web import create_app
 
-__all__ = ["AppSpec", "DisplayRow", "create_app"]
+__all__ = ["AppSpec", "DemoSample", "DisplayRow", "create_app"]

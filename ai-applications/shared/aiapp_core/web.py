@@ -56,6 +56,10 @@ def create_app(
             log.warning("SESSION_SECRET is not set: everyone is logged out when the app restarts")
         if not settings.users:
             log.warning("APP_USERS is empty: nobody can log in")
+        if settings.demo_mode:
+            log.info("%s is in DEMO MODE: sample PDFs, dummy reader, one-click login", spec.name)
+            if not settings.demo_control_token:
+                log.warning("DEMO_CONTROL_TOKEN is not set: Horizon's demo controls cannot reach %s", spec.name)
         if start_worker:
             worker.start()
         yield
@@ -103,6 +107,15 @@ def create_app(
         user = settings.users.get(email.strip().lower())
         if not user or not hmac.compare_digest(user.password.encode(), password.encode()):
             return page(request, "login.html", next=_safe_next(next), error="Wrong email or password.")
+        request.session["email"] = user.email
+        return RedirectResponse(_safe_next(next), status_code=303)
+
+    @app.post("/login/demo")
+    def login_demo(request: Request, email: str = Form(...), next: str = Form("/")):
+        """Demo mode only: log in as a configured user without a password."""
+        user = settings.users.get(email.strip().lower())
+        if not settings.demo_mode or not user:
+            raise HTTPException(404)
         request.session["email"] = user.email
         return RedirectResponse(_safe_next(next), status_code=303)
 
@@ -155,6 +168,48 @@ def create_app(
                 log.info("%s stored by %s", job.external_id, user.email)
         return RedirectResponse(f"/results/{quote(external_id)}", status_code=303)
 
+    # ---- demo controls: called by Horizon's demo controls, demo mode only ----
+    def require_demo(request: Request) -> None:
+        token = request.headers.get("x-demo-token", "")
+        if not settings.demo_mode:
+            raise HTTPException(404, "Demo mode is off")
+        if not settings.demo_control_token or not hmac.compare_digest(token, settings.demo_control_token):
+            raise HTTPException(403, "Wrong demo control token")
+
+    def demo_status() -> dict[str, Any]:
+        return {"app": spec.name, "paused": worker.paused, "open": len(db.open_titles())}
+
+    @app.get("/demo/status")
+    def demo_status_endpoint(request: Request):
+        require_demo(request)
+        return demo_status()
+
+    @app.post("/demo/pause")
+    def demo_pause(request: Request):
+        require_demo(request)
+        worker.paused = True
+        return demo_status()
+
+    @app.post("/demo/resume")
+    def demo_resume(request: Request):
+        require_demo(request)
+        worker.paused = False
+        worker.wake()
+        return demo_status()
+
+    @app.post("/demo/new-task")
+    def demo_new_task(request: Request):
+        require_demo(request)
+        assert worker.demo is not None
+        title = worker.demo.feed()
+        return {**demo_status(), "started": title}
+
+    @app.post("/demo/reset")
+    def demo_reset(request: Request):
+        require_demo(request)
+        started = worker.demo_reset()
+        return {**demo_status(), "started": started}
+
     @app.get("/health")
     def health():
         counts = db.outbox_counts()
@@ -165,6 +220,7 @@ def create_app(
                 "horizon": "configured" if horizon.configured else "not configured",
                 "outbox_pending": counts.get("pending", 0),
                 "outbox_failed": counts.get("failed", 0),
+                "demo_mode": settings.demo_mode,
             }
         )
 

@@ -6,7 +6,6 @@ import { AI_APPS } from "@/lib/constants";
 import { COLUMNS, groupIntoColumns, type TaskColor } from "@/lib/board";
 import { loadTasks, toBoardTask } from "@/lib/boardTasks";
 import { isDemoMode } from "@/lib/demoMode";
-import { isDemoPaused } from "@/lib/demoServer";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { DemoControls } from "@/components/DemoControls";
 import { Header } from "@/components/Header";
@@ -48,7 +47,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
     db.task.count({ where: { status: "DONE", ...appWhere } }),
   ]);
 
-  const tasks = [...openRows, ...doneRows].map((t) => toBoardTask(t, now, demo));
+  const tasks = [...openRows, ...doneRows].map((t) => toBoardTask(t, now));
   const columns = groupIntoColumns(tasks, now);
 
   const href = (next: { app?: string | null; view?: string | null }) => {
@@ -75,7 +74,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
         demo={demo}
       />
       <main className="mx-auto max-w-7xl px-4 py-6">
-        {demo && <DemoControls paused={isDemoPaused()} />}
+        {demo && <DemoControls />}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap gap-2">
             <Link href={href({ app: null })} className={pill(!appFilter)}>

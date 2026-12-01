@@ -4,11 +4,9 @@ import { auth } from "@/auth";
 import { DETAIL_TEXT, ageText, taskFacts } from "@/lib/board";
 import { loadTask, toBoardTask } from "@/lib/boardTasks";
 import { isDemoMode } from "@/lib/demoMode";
-import { isDemoPaused } from "@/lib/demoServer";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { DemoControls } from "@/components/DemoControls";
 import { Header } from "@/components/Header";
-import { ProgressBar } from "@/components/ProgressBar";
 import { AppBadge, OpenInAppButton, StatusChip } from "@/components/TaskCard";
 
 export const dynamic = "force-dynamic";
@@ -46,7 +44,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
   const demo = isDemoMode();
   const now = new Date();
   const row = await loadTask(id);
-  const task = row ? toBoardTask(row, now, demo) : null;
+  const task = row ? toBoardTask(row, now) : null;
 
   return (
     <>
@@ -57,7 +55,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         demo={demo}
       />
       <main className="mx-auto max-w-7xl px-4 py-6">
-        {demo && <DemoControls paused={isDemoPaused()} />}
+        {demo && <DemoControls />}
         <div className="mx-auto max-w-3xl">
           <Link href="/" className="mb-4 inline-block text-sm text-slate-500 hover:text-slate-900">
             ← Back to board
@@ -99,12 +97,6 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 {task.status === "RUNNING" && (
                   <div className="mb-3 flex items-center gap-3 text-sm text-orange-800">
                     <span>{DETAIL_TEXT.working(task.appName)}</span>
-                    {task.progress !== null && (
-                      <>
-                        <ProgressBar value={task.progress} className="h-1.5 flex-1" />
-                        <span>{task.progress}%</span>
-                      </>
-                    )}
                   </div>
                 )}
                 <ComingSoon>{DETAIL_TEXT.process(task.appName)}</ComingSoon>

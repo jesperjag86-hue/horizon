@@ -240,7 +240,7 @@ def test_failed_read_is_reported_and_can_be_marked_handled(tmp_path: Path):
     settings = _settings(tmp_path)
     app = create_app(spec(), settings, reader=Broken(), sender=fake, start_worker=False)
     make_pdf(settings.inbox_dir / "locked.pdf")
-    app.state.worker.run_once()
+    app.state.worker.run_once(wait=True)
 
     ready = fake.calls[-1][2]
     assert ready["status"] == "READY"

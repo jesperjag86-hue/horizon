@@ -32,23 +32,46 @@ HIRO, HIPPO and HORSE are in **[ai-applications/](ai-applications/README.md)**. 
 - reports each task to Horizon
 - lets employees check and store the result, which moves the task to Completed in Horizon
 
-## Demo mode (real app behaves like the demo)
+## Demo mode
 
-Set `DEMO_MODE=true` in `.env` and start the app with `npm run dev`. The real application then works like `demo/horizon-demo.html`:
-- **Log in as demo user** buttons on the login page (Anna Jensen, Peter Holm, Admin). There is no password, or use `demo` in the normal form.
-- Clicking a ready task opens a pretend HIRO, HIPPO or HORSE result page with a **Store** button; storing moves the task to Completed.
-- Built-in fake HIRO, HIPPO and HORSE create tasks by themselves. A message pops up at the bottom when a task starts or finishes, and the task page shows a live progress bar.
-- **Demo controls** bar: Pause AI apps, New task now, Fast-forward 1 day, Reset demo.
-- The board updates every second without blinking.
+Demo mode uses **the same flow as production, with dummy data**. The tasks come from the real AI applications (HIRO, HIPPO, HORSE in `ai-applications/`), also running in demo mode. Each app:
+- drops sample PDFs into its own inbox now and then
+- reads them with the dummy reader, which reads only the PDF title and makes up a result, taking 8–22 seconds like a real read
+- reports them to Horizon through the normal API
+
+Clicking a ready task opens the real AI app, and **Store** there moves the task to Completed in Horizon.
+
+Horizon adds the demo conveniences:
+- **Log in as demo user** buttons on the login page (Anna Jensen, Peter Holm, Admin). The AI apps have one-click login too.
+- **Demo controls** bar:
+  - **Pause AI apps**, **New task now** and **Reset demo** are passed on to the AI apps.
+  - **Fast-forward 1 day** only changes dates in Horizon.
+  - The bar shows whether each AI app is reachable: green when running, amber when paused, red when it can't be reached.
+- The board refreshes every 2 seconds, and a message pops up when an app starts, finishes or stores a task.
+
+**Turning it on.** Horizon's `.env`:
+```
+DEMO_MODE=true
+DEMO_AI_APPS=HIRO=http://localhost:8001,HIPPO=http://localhost:8002,HORSE=http://localhost:8003
+DEMO_CONTROL_TOKEN=<a random secret>
+```
+In each AI app's `.env` (see [ai-applications/README.md](ai-applications/README.md)):
+```
+DEMO_MODE=true
+DEMO_CONTROL_TOKEN=<the same secret>
+HORIZON_API_KEY=<that app's key from Horizon's Admin page>
+```
+Start Horizon and the three apps, log in with one click, and press **Reset demo**. The board then starts like the stand-alone demo:
+- **HIRO:** one overdue invoice and one being read.
+- **HORSE:** one comparison ready for 1 day (red after two fast-forwards) and one running.
+- **HIPPO:** one ready policy, and one completed 2 days ago by Peter Holm.
 
 Things to know:
-- **Reset demo** and `npm run db:seed -- --demo` delete **all** tasks in the database and restore the demo's starting board.
-- **Fast-forward 1 day** really changes the tasks' dates in the database (it makes them one day older).
-- The fake apps only touch their own tasks (`externalId` starting with `demo-`). Tasks sent by real AI apps through the API are never finished by the simulator.
-- The demo accounts are created automatically the first time someone logs in with them.
-- **Never set `DEMO_MODE=true` in production.** Anyone could log in without a password. It is `false` in `.env.example`.
-
-Clicking a task opens its own page (`/tasks/<id>`) in both modes. It shows the task, its timeline, and the Process and Result sections that will show the AI app's steps and output once connected.
+- **Reset demo** deletes **all** tasks in Horizon and all data in the AI apps, then starts the samples again.
+- **Fast-forward 1 day** really changes the tasks' dates in Horizon's database.
+- **Turning demo mode off:** without `DEMO_MODE=true` the AI apps read PDFs for real (with Claude, or the dummy reader if no API key is set) and do not add samples. Nothing else changes in the flow.
+- **Never use demo mode in production.** Anyone could log in without a password. It is `false` in the `.env.example` files.
+- For a demo with nothing to install, use the stand-alone `demo/horizon-demo.html`.
 
 ## How to run the application
 
@@ -78,7 +101,7 @@ npm run db:seed
 ```
 This prints one API key per AI app (HIRO, HIPPO, HORSE). **Copy them now.** They are shown only this once. You can make new ones later on the Admin page.
 
-To start with the demo's example board (one overdue, two ready, two running and one completed task) plus the demo accounts, run this instead. It replaces all existing tasks:
+To also create the demo accounts (for demo mode), run this instead:
 ```bash
 npm run db:seed -- --demo
 ```
@@ -113,7 +136,7 @@ Make sure `.env` contains `AUTH_TRUST_HOST=true`; without it, login fails. See a
 | `npm run dev` | Start the board in development mode |
 | `npm run build` then `npm start` | Build and start the production server |
 | `npm run db:seed` | Create the database, admin user and AI apps (safe to run again) |
-| `npm run db:seed -- --demo` | Same, plus replace all tasks with the demo starting board |
+| `npm run db:seed -- --demo` | Same, plus the demo accounts |
 | `npm run db:studio` | Open a browser view of the database (useful to edit tasks by hand) |
 | `npm run simulate` | Fake AI apps that send tasks to the board |
 | `npm run build:demo` | Rebuild `demo/horizon-demo.html` after changing the demo or `lib/board.ts` |
@@ -194,12 +217,11 @@ app/page.tsx                     board (Overdue / Ready / Running / Completed co
 app/login/page.tsx               login form
 app/admin/                       users + API keys (admins only)
 app/actions.ts                   login, logout
-app/demo/apps/                   pretend AI app result pages with a Store button (demo mode only)
 app/api/v1/tasks/                REST API for the AI apps
 lib/taskColor.ts                 the color rules
 lib/board.ts                     board logic shared with the demo: labels, columns, sorting, time texts
 lib/demoData.ts                  demo accounts, fake jobs and starting board, shared with the demo
-lib/demoMode.ts, demoServer.ts   demo mode switch and the built-in fake AI apps
+lib/demoMode.ts, demoServer.ts   demo mode switch; passes the demo controls on to the AI apps
 app/tasks/[id]/page.tsx          task page (task, process, result)
 lib/apiKey.ts                    API key generation / hashing / lookup
 auth.ts, auth.config.ts          Auth.js (email + password)

@@ -36,7 +36,7 @@ def words_from_name(title: str | Path, drop: tuple[str, ...] = ()) -> str:
     text = title.stem if isinstance(title, Path) else re.sub(r"\.pdf$", "", title, flags=re.I)
     parts = [
         p for p in re.split(r"[_\-\s:#,.()]+", text)
-        if p and not any(c.isdigit() for c in p) and p.lower() not in drop + STOPWORDS
+        if len(p) > 1 and not any(c.isdigit() for c in p) and p.lower() not in drop + STOPWORDS
     ]
     return " ".join(p if p.isupper() and len(p) > 1 else p.capitalize() for p in parts) or text.strip()
 

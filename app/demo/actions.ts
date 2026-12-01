@@ -5,13 +5,13 @@ import { revalidatePath } from "next/cache";
 import { auth, signIn } from "@/auth";
 import { isDemoMode } from "@/lib/demoMode";
 import {
-  createDemoTask,
-  demoTick,
+  callAllDemoApps,
+  demoApps,
+  demoEvents,
+  demoNewTask,
   fastForwardDemo,
-  isDemoPaused,
   resetDemo,
-  setDemoPaused,
-  storeDemoResult,
+  type DemoAppReply,
 } from "@/lib/demoServer";
 
 /** Every demo action needs demo mode and a logged-in user. */
@@ -26,13 +26,30 @@ function refreshPages() {
   revalidatePath("/tasks/[id]", "page");
 }
 
-/** "Store" on a fake AI app's result page: completes the task in Horizon. */
-export async function storeDemoTask(appName: string, externalId: string) {
+export type DemoPulse = {
+  events: string[];
+  apps: DemoAppReply[];
+  configured: boolean;
+  paused: boolean;
+  now: string;
+};
+
+/**
+ * Called every few seconds by the board: what happened since the last call
+ * (for the pop-up messages), and whether the AI apps are reachable.
+ */
+export async function demoPulse(since: string | null): Promise<DemoPulse> {
   await requireDemo();
-  const session = await auth();
-  await storeDemoResult(appName, externalId, session!.user.id);
-  refreshPages();
-  revalidatePath("/demo/apps/[app]/[externalId]", "page");
+  const now = new Date();
+  const events = since ? await demoEvents(new Date(since)) : [];
+  const apps = await callAllDemoApps("status", { timeoutMs: 1500 });
+  return {
+    events,
+    apps,
+    configured: demoApps().length > 0,
+    paused: apps.some((a) => a.ok) && apps.filter((a) => a.ok).every((a) => a.paused),
+    now: now.toISOString(),
+  };
 }
 
 /** "Log in as demo user": no password needed. Returns an error message on failure. */
@@ -46,25 +63,19 @@ export async function demoLogin(email: string): Promise<string | undefined> {
   }
 }
 
-/** Called every second by the board: the fake AI apps do their work. */
-export async function tickDemo(): Promise<string[]> {
-  await requireDemo();
-  return demoTick();
-}
-
+/** Asks one of the AI apps to start a sample task. Returns a message for the pop-up. */
 export async function newDemoTask(): Promise<string> {
   await requireDemo();
-  const message = await createDemoTask();
-  refreshPages();
-  return message;
+  const reply = await demoNewTask();
+  if (!reply) return "No AI app could start a task (not running, or already busy).";
+  return `${reply.app} picked up ${reply.started}`;
 }
 
-/** Pauses or resumes the fake AI apps. Returns the new paused state. */
-export async function togglePauseDemo(): Promise<boolean> {
+/** Pauses or resumes the AI apps. Returns the new paused state. */
+export async function setDemoPaused(paused: boolean): Promise<boolean> {
   await requireDemo();
-  setDemoPaused(!isDemoPaused());
-  refreshPages();
-  return isDemoPaused();
+  const replies = await callAllDemoApps(paused ? "pause" : "resume");
+  return replies.some((r) => r.ok) ? paused : !paused;
 }
 
 export async function fastForwardDemoDay() {
@@ -73,8 +84,11 @@ export async function fastForwardDemoDay() {
   refreshPages();
 }
 
-export async function resetDemoBoard() {
+/** Empties the board and lets every AI app start its sample tasks again. */
+export async function resetDemoBoard(): Promise<string> {
   await requireDemo();
-  await resetDemo();
+  const replies = await resetDemo();
   refreshPages();
+  const down = replies.filter((r) => !r.ok).map((r) => `${r.app} (${r.error})`);
+  return down.length ? `Board reset. Not reset: ${down.join(", ")}` : "Board reset: the AI apps start their sample tasks";
 }

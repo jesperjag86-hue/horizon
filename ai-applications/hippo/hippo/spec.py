@@ -5,7 +5,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from aiapp_core import AppSpec, DisplayRow
+from aiapp_core import AppSpec, DemoSample, DisplayRow
 from aiapp_core.fmt import money, needs_check, seed, text, words_from_name
 
 
@@ -104,4 +104,11 @@ SPEC = AppSpec(
     store_target="administrative_tool",
     store_label="Store in the administrative tool",
     stored_text="The key features are stored in the administrative tool.",
+    demo_samples=(
+        DemoSample((("hansen_byg_property_policy_2026.pdf", "Hansen Byg A/S - Commercial property policy 2026"),)),
+        DemoSample((("skov_co_liability_policy.pdf", "Skov & Co - Liability policy 2026"),)),
+        DemoSample((("nordic_freight_cargo_policy.pdf", "Nordic Freight - Cargo policy 2026"),)),
+        DemoSample((("ostergaard_fleet_policy_2026.pdf", "Østergaard Holding - Motor fleet policy 2026"),)),
+    ),
+    demo_start=("ready", "completed"),
 )

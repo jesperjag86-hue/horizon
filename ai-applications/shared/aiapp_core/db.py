@@ -150,13 +150,15 @@ class Database:
 
     def mark_ready(
         self, external_id: str, result: str, data: dict[str, Any] | None, error: str | None, reader: str
-    ) -> None:
+    ) -> bool:
+        """False if the job is gone or no longer running (e.g. after a demo reset)."""
         with self.conn() as c:
-            c.execute(
+            cur = c.execute(
                 "UPDATE jobs SET status='READY', result=?, data=?, error=?, reader=?, ready_at=? "
                 "WHERE external_id=? AND status='RUNNING'",
                 (result, json.dumps(data) if data is not None else None, error, reader, now_iso(), external_id),
             )
+            return cur.rowcount > 0
 
     def store(self, job: Job, target: str, email: str, name: str) -> bool:
         """Saves the result in the target and marks the job STORED. False if it was not READY."""
@@ -184,6 +186,23 @@ class Database:
     def stored_results(self, external_id: str) -> list[sqlite3.Row]:
         with self.conn() as c:
             return c.execute("SELECT * FROM stored_results WHERE external_id = ?", (external_id,)).fetchall()
+
+    def open_titles(self) -> set[str]:
+        """Titles of jobs still being read or waiting to be stored."""
+        with self.conn() as c:
+            rows = c.execute("SELECT title FROM jobs WHERE status IN ('RUNNING', 'READY')").fetchall()
+        return {r["title"] for r in rows}
+
+    def all_titles(self) -> set[str]:
+        with self.conn() as c:
+            return {r["title"] for r in c.execute("SELECT title FROM jobs").fetchall()}
+
+    def reset_all(self) -> None:
+        """Demo reset: forgets every job, stored result and pending Horizon call."""
+        with self.conn() as c:
+            c.execute("DELETE FROM jobs")
+            c.execute("DELETE FROM stored_results")
+            c.execute("DELETE FROM outbox")
 
     # ---- outbox ----
     def enqueue(self, method: str, path: str, body: dict[str, Any]) -> None:

@@ -290,6 +290,6 @@ App teams can use it as a starting point, or as a reference for their own system
 
 ## 8. Trying it out without the real apps
 
-- **Real app with fake AI apps:** set `DEMO_MODE=true` (development only) and run `npm run dev`. Clicking a ready task opens a pretend HIRO, HIPPO or HORSE page with a **Store** button, so you can try the whole flow. See the main README.
+- **Demo mode:** run Horizon and the three AI apps with `DEMO_MODE=true` (development only). The apps feed themselves sample PDFs and read them with the dummy reader, so the whole flow runs exactly as above, with dummy data. See the main README.
 - **Real API with a simulator:** run `npm run simulate` with the three API keys. It sends real `POST`/`PATCH` calls for steps 1 and 2.
 - **Stand-alone demo:** `demo/horizon-demo.html`. It also has the pretend AI app pages.

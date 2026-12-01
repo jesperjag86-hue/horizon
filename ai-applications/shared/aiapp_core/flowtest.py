@@ -22,7 +22,7 @@ def run_flow(spec: AppSpec[Any], tmp_path: Path, file_names: list[str], titles: 
     folder = settings.inbox_dir if spec.files_per_job == 1 else settings.inbox_dir / "comparison-1"
     for name, title in zip(file_names, titles):
         make_pdf(folder / name, text=title)
-    app.state.worker.run_once()
+    app.state.worker.run_once(wait=True)
 
     jobs = app.state.db.list_jobs()
     assert len(jobs) == 1

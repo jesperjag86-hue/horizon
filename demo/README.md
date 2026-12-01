@@ -161,6 +161,7 @@ Send the single file `horizon-demo.html` (for example by e-mail or Teams). The r
 | Clock | Can fast-forward | Real time |
 | Admin page | Not included | Users and API keys |
 | One-click demo login and demo controls | Always | Only with `DEMO_MODE=true` in `.env` |
+| Where the tasks come from | Fake apps inside the file | The real AI apps (`ai-applications/`) in their demo mode: sample PDFs, dummy reader, same flow as production |
 
 The colors, the 3-day rule, the demo accounts and the fake jobs are the same in both, because they come from the same shared code (`lib/board.ts`, `lib/demoData.ts`). Turn on `DEMO_MODE=true` to make the real application look and behave like this demo.
 

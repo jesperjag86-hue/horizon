@@ -19,6 +19,17 @@ class DisplayRow:
 
 
 @dataclass(frozen=True)
+class DemoSample:
+    """A sample document for demo mode: (file name, PDF title) for each PDF in one task."""
+
+    files: tuple[tuple[str, str], ...]
+
+    @property
+    def title(self) -> str:
+        return " vs ".join(name for name, _ in self.files)
+
+
+@dataclass(frozen=True)
 class AppSpec(Generic[DataT]):
     # Identity (must match the app's name in Horizon: HIRO, HIPPO or HORSE)
     name: str
@@ -49,6 +60,11 @@ class AppSpec(Generic[DataT]):
     store_target: str
     store_label: str
     stored_text: str
+
+    # Demo mode: sample documents the app feeds into its own inbox, and the
+    # tasks a "Reset demo" starts with ("ready", "running" or "completed").
+    demo_samples: tuple[DemoSample, ...] = ()
+    demo_start: tuple[str, ...] = ("ready", "running")
 
     def parse_data(self, raw: str) -> DataT:
         return self.output_model.model_validate_json(raw)

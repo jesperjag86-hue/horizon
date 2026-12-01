@@ -7,7 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from aiapp_core import AppSpec, DisplayRow
+from aiapp_core import AppSpec, DemoSample, DisplayRow
 from aiapp_core.fmt import seed, text, words_from_name
 
 
@@ -113,4 +113,11 @@ SPEC = AppSpec(
     store_target="policy",
     store_label="Store the comparison on the policy",
     stored_text="The comparison is stored on the policy.",
+    demo_samples=(
+        DemoSample((("hansen_byg_property_2025.pdf", "Hansen Byg A/S - Commercial property policy 2025"), ("hansen_byg_property_2026.pdf", "Hansen Byg A/S - Commercial property policy 2026"))),
+        DemoSample((("ostergaard_fleet_2025.pdf", "Østergaard Holding - Motor fleet policy 2025"), ("ostergaard_fleet_2026.pdf", "Østergaard Holding - Motor fleet policy 2026"))),
+        DemoSample((("nordic_freight_cargo_2025.pdf", "Nordic Freight - Cargo policy 2025"), ("nordic_freight_cargo_2026.pdf", "Nordic Freight - Cargo policy 2026"))),
+        DemoSample((("skov_co_liability_2025.pdf", "Skov & Co - Liability policy 2025"), ("skov_co_liability_2026.pdf", "Skov & Co - Liability policy 2026"))),
+    ),
+    demo_start=("ready", "running"),
 )

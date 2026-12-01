@@ -3,7 +3,7 @@
  * Prints a fresh API key for every app that does not have one yet.
  *
  *   npm run db:seed              # admin + apps
- *   npm run db:seed -- --demo    # also replace all tasks with the demo board + demo accounts
+ *   npm run db:seed -- --demo    # also create the demo accounts
  */
 import "dotenv/config";
 import bcrypt from "bcryptjs";
@@ -11,7 +11,7 @@ import { PrismaClient } from "@prisma/client";
 import { generateApiKey, hashApiKey } from "../lib/apiKey";
 import { AI_APPS } from "../lib/constants";
 import { DEMO_PASSWORD, DEMO_USERS } from "../lib/demoData";
-import { resetDemo } from "../lib/demoServer";
+import { ensureDemoUsers } from "../lib/demoServer";
 
 const db = new PrismaClient();
 
@@ -43,10 +43,10 @@ async function main() {
   }
 
   if (process.argv.includes("--demo")) {
-    // Same starting board as the stand-alone demo (lib/demoData.ts).
-    // Note: this replaces ALL existing tasks.
-    await resetDemo();
-    console.log("Replaced all tasks with the demo starting board, and created the demo accounts:");
+    // Demo accounts for one-click login. The demo tasks come from the AI apps
+    // (ai-applications/, in demo mode); "Reset demo" on the board starts them.
+    await ensureDemoUsers();
+    console.log("Demo accounts:");
     for (const u of DEMO_USERS) console.log(`  ${u.email} (password: ${DEMO_PASSWORD})`);
   }
 }

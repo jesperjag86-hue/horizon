@@ -41,6 +41,14 @@ class Settings:
     users: dict[str, User] = field(default_factory=dict)
     session_secret: str = ""
     session_secret_is_random: bool = False
+    # Demo mode: the app feeds itself sample PDFs, reads them with the dummy
+    # reader (taking a few seconds, like a real read), and lets Horizon's demo
+    # controls pause, add and reset tasks.
+    demo_mode: bool = False
+    demo_control_token: str | None = None
+    demo_new_task_seconds: float = 40.0
+    demo_read_seconds: tuple[float, float] = (8.0, 22.0)
+    demo_max_open: int = 4
 
     @property
     def inbox_dir(self) -> Path:
@@ -67,6 +75,8 @@ class Settings:
             d.mkdir(parents=True, exist_ok=True)
 
     def use_claude(self) -> bool:
+        if self.demo_mode:
+            return False  # demo mode always uses dummy data
         if self.reader == "claude":
             return True
         if self.reader == "dummy":
@@ -96,6 +106,9 @@ class Settings:
             users=_parse_users(e.get("APP_USERS", "")),
             session_secret=secret or secrets.token_urlsafe(32),
             session_secret_is_random=not secret,
+            demo_mode=e.get("DEMO_MODE", "false").lower() == "true",
+            demo_control_token=e.get("DEMO_CONTROL_TOKEN") or None,
+            demo_new_task_seconds=float(e.get("DEMO_NEW_TASK_SECONDS", "40")),
         )
 
 

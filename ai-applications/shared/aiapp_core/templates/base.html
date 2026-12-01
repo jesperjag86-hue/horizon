@@ -42,7 +42,7 @@
 <body>
 <header>
   <div class="bar">
-    <a class="brand" href="/"><strong>{{ spec.name }}</strong><span>{{ spec.tagline }}</span></a>
+    <a class="brand" href="/"><strong>{{ spec.name }}</strong><span>{{ spec.tagline }}</span>{% if settings.demo_mode %}<span style="background:rgba(255,255,255,.2);padding:2px 6px;border-radius:4px;font-size:11px">DEMO</span>{% endif %}</a>
     {% if user %}
     <nav>
       {% if settings.horizon_url %}<a href="{{ settings.horizon_url }}">← Horizon</a>{% endif %}

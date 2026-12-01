@@ -42,6 +42,17 @@ The apps send the PDF(s) to Claude (`claude-opus-5-5` by default) and get the da
 
 The prompts and data schemas are in each app's `spec.py`, for example [`hiro/hiro/spec.py`](hiro/hiro/spec.py).
 
+## Demo mode
+
+With `DEMO_MODE=true` an app runs the normal flow with dummy data. Use it together with Horizon's demo mode (see the main README):
+- **Sample PDFs:** every `DEMO_NEW_TASK_SECONDS` (about 40 seconds on average), the app writes a sample PDF into its own inbox. It never adds a file that is already open, and holds at most 4 open tasks. These are invoices for HIRO, policies for HIPPO, and old/new policy pairs for HORSE.
+- **Dummy reading:** the app always uses the dummy reader, even when a Claude key is set, and takes 8–22 seconds per task, so cards spend a while in Running.
+- **One-click login:** the login page offers a button for each user in `APP_USERS`.
+- **Demo controls:** Horizon's controls reach the app through `/demo/pause`, `/demo/resume`, `/demo/new-task`, `/demo/reset` and `/demo/status`. These need the header `x-demo-token` to equal `DEMO_CONTROL_TOKEN`, and exist only in demo mode.
+- **Reset:** clears the app's data and starts its starting tasks (`demo_start` in each `spec.py`). HIRO starts with one ready and one running task, HIPPO with one ready and one completed by the second user in `APP_USERS`, and HORSE with one ready and one running.
+
+Never use demo mode in production: anyone can log in without a password.
+
 ## Run locally
 
 You need [uv](https://docs.astral.sh/uv/). It installs the right Python (3.12 or newer) for each app.
@@ -80,6 +91,9 @@ All settings are environment variables. Each app reads a `.env` file in its fold
 | `APP_USERS` | — | Who may log in: `email|Name|password;email|Name|password` |
 | `SESSION_SECRET` | random | Signs the login cookie. Set it, or everyone is logged out on restart. |
 | `POLL_SECONDS` | `5` | How often the inbox and the outbox are checked |
+| `DEMO_MODE` | `false` | Demo mode (see above) |
+| `DEMO_CONTROL_TOKEN` | — | Shared secret for Horizon's demo controls; the same value as in Horizon's `.env` |
+| `DEMO_NEW_TASK_SECONDS` | `40` | Demo mode: average seconds between new sample PDFs |
 
 ## Deploy
 

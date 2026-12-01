@@ -1,38 +1,25 @@
 /**
- * Server side of the real app's demo mode: demo accounts and the built-in
- * fake HIRO / HIPPO / HORSE. Only called when isDemoMode() is true.
+ * Server side of Horizon's demo mode (DEMO_MODE=true).
  *
- * Fake tasks have an externalId starting with "demo-". The simulator only
- * ever finishes those; tasks sent by real AI apps through the API are left alone.
+ * Demo mode uses the real flow: the AI applications (HIRO, HIPPO, HORSE in
+ * ai-applications/) run in their own demo mode, feed themselves sample PDFs,
+ * read them with the dummy reader, and report the tasks to Horizon through
+ * the normal API. Horizon adds the conveniences:
+ *   - one-click demo logins (demo accounts, below)
+ *   - demo controls, which it passes on to the AI apps (pause, new task, reset)
+ *   - fast-forward, which only shifts dates in Horizon's own database
+ *
+ * The AI apps are found through DEMO_AI_APPS, e.g.
+ *   DEMO_AI_APPS="HIRO=http://localhost:8001,HIPPO=http://localhost:8002,HORSE=http://localhost:8003"
+ * and authenticate Horizon's calls with the shared DEMO_CONTROL_TOKEN.
  */
-import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { db } from "./db";
-import { generateApiKey, hashApiKey } from "./apiKey";
-import { AI_APPS, type AiAppName } from "./constants";
-import {
-  DEMO_MAX_OPEN,
-  DEMO_NEW_TASK_PER_SECOND,
-  DEMO_PASSWORD,
-  DEMO_USERS,
-  demoRunMs,
-  initialDemoTasks,
-  demoResultFor,
-  randomDemoJob,
-  type DemoUser,
-} from "./demoData";
+import { DEMO_PASSWORD, DEMO_USERS, type DemoUser } from "./demoData";
 
-export const DEMO_PREFIX = "demo-";
 const DAY = 24 * 60 * 60 * 1000;
 
-// In-memory simulator state (one dev server process).
-const g = globalThis as unknown as { __horizonDemo?: { paused: boolean; lastTick: number } };
-const sim = (g.__horizonDemo ??= { paused: false, lastTick: 0 });
-
-export const isDemoPaused = () => sim.paused;
-export function setDemoPaused(paused: boolean) {
-  sim.paused = paused;
-}
+// ---------- Demo accounts ----------
 
 /** Creates the demo account if needed. Its password is "demo", like in the stand-alone demo. */
 export async function ensureDemoUser(u: DemoUser) {
@@ -43,78 +30,132 @@ export async function ensureDemoUser(u: DemoUser) {
   });
 }
 
-/** Ids of the three AI apps, creating them (with an unused random key) if they are missing. */
-async function appIds(): Promise<Record<AiAppName, string>> {
-  const ids = {} as Record<AiAppName, string>;
-  for (const name of AI_APPS) {
-    const app =
-      (await db.aiApp.findUnique({ where: { name } })) ??
-      (await db.aiApp.create({ data: { name, apiKeyHash: hashApiKey(generateApiKey(name)) } }));
-    ids[name] = app.id;
-  }
-  return ids;
+export async function ensureDemoUsers() {
+  for (const u of DEMO_USERS) await ensureDemoUser(u);
 }
 
-const newExternalId = () => DEMO_PREFIX + randomBytes(8).toString("hex");
+// ---------- The AI apps' demo controls ----------
 
-/** The fake AI app's result page for a demo task (stands in for the real app's URL). */
-export const demoAppUrl = (app: string, externalId: string) => `/demo/apps/${app.toLowerCase()}/${externalId}`;
+export type DemoApp = { name: string; url: string };
 
-/** A fake AI app starts a new task. Returns the toast message. */
-export async function createDemoTask(app?: AiAppName): Promise<string> {
-  const onBoard = await db.task.findMany({ select: { title: true, status: true } });
-  const busy = new Set(onBoard.filter((t) => t.status !== "DONE").map((t) => t.title));
-  const job = randomDemoJob(app, Math.random, busy, new Set(onBoard.map((t) => t.title)));
-  const ids = await appIds();
-  const externalId = newExternalId();
-  await db.task.create({
-    data: {
-      appId: ids[job.app],
-      externalId,
-      resultUrl: demoAppUrl(job.app, externalId),
-      title: job.title,
-      description: job.task,
-      status: "RUNNING", // no result yet: it is added when the fake job finishes
-    },
-  });
-  return `${job.app} started: ${job.title}`;
+/** Parses DEMO_AI_APPS ("HIRO=http://localhost:8001,HIPPO=..."). */
+export function demoApps(raw: string | undefined = process.env.DEMO_AI_APPS): DemoApp[] {
+  return (raw ?? "")
+    .split(/[,;]/)
+    .map((entry) => entry.trim())
+    .filter(Boolean)
+    .map((entry) => {
+      const [name, ...rest] = entry.split("=");
+      return { name: name.trim().toUpperCase(), url: rest.join("=").trim().replace(/\/+$/, "") };
+    })
+    .filter((a) => a.name && a.url);
+}
+
+export type DemoAppReply = {
+  app: string;
+  ok: boolean;
+  paused?: boolean;
+  started?: string | string[] | null;
+  error?: string;
+};
+
+type Action = "status" | "pause" | "resume" | "new-task" | "reset";
+
+/** Sends one demo control to one AI app. Never throws: a down app gives ok=false. */
+export async function callDemoApp(
+  app: DemoApp,
+  action: Action,
+  { timeoutMs = 4000, fetchFn = fetch }: { timeoutMs?: number; fetchFn?: typeof fetch } = {},
+): Promise<DemoAppReply> {
+  try {
+    const res = await fetchFn(`${app.url}/demo/${action}`, {
+      method: action === "status" ? "GET" : "POST",
+      headers: { "x-demo-token": process.env.DEMO_CONTROL_TOKEN ?? "" },
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      const reason =
+        res.status === 403 ? "wrong DEMO_CONTROL_TOKEN" : res.status === 404 ? "not in demo mode" : `HTTP ${res.status}`;
+      return { app: app.name, ok: false, error: reason };
+    }
+    const body = (await res.json()) as { paused?: boolean; started?: string | string[] | null };
+    return { app: app.name, ok: true, paused: body.paused, started: body.started };
+  } catch {
+    return { app: app.name, ok: false, error: "not reachable" };
+  }
+}
+
+export function callAllDemoApps(action: Action, options?: Parameters<typeof callDemoApp>[2]) {
+  return Promise.all(demoApps().map((app) => callDemoApp(app, action, options)));
+}
+
+/** "New task now": asks a random AI app for a sample; tries the others if it has no room. */
+export async function demoNewTask(
+  rand: () => number = Math.random,
+  options?: Parameters<typeof callDemoApp>[2],
+): Promise<DemoAppReply | null> {
+  const apps = [...demoApps()].sort(() => rand() - 0.5);
+  for (const app of apps) {
+    const reply = await callDemoApp(app, "new-task", options);
+    if (reply.ok && reply.started) return reply;
+  }
+  return null;
 }
 
 /**
- * One step of the fake AI apps: finish fake jobs whose time is up and
- * sometimes start a new one. Returns toast messages for what happened.
+ * "Reset demo": empties Horizon's board, then every AI app starts its sample
+ * tasks again. Once they have arrived, a few are backdated so the board tells
+ * the same story as the stand-alone demo: one task overdue (red), one ready for
+ * a day (red after two fast-forwards), and one completed two days ago.
  */
-export async function demoTick(now: number = Date.now()): Promise<string[]> {
-  const events: string[] = [];
-  // Scale the new-task chance by the time since the last tick, so several
-  // open browser tabs do not create more tasks.
-  const elapsedSec = sim.lastTick ? Math.min(5, (now - sim.lastTick) / 1000) : 1;
-  sim.lastTick = now;
-  if (sim.paused) return events;
-
-  const running = await db.task.findMany({
-    where: { status: "RUNNING", externalId: { startsWith: DEMO_PREFIX } },
-    include: { app: true },
-  });
-  for (const t of running) {
-    if (now - t.createdAt.getTime() < demoRunMs(t.id)) continue;
-    const { count } = await db.task.updateMany({
-      where: { id: t.id, status: "RUNNING" },
-      data: { status: "READY", readyAt: new Date(now), result: demoResultFor(t.app.name, t.title) },
-    });
-    if (count) events.push(`${t.app.name} finished: ${t.title}`);
+export async function resetDemo(
+  options?: Parameters<typeof callDemoApp>[2],
+  { waitMs = 8000 }: { waitMs?: number } = {},
+) {
+  await ensureDemoUsers(); // the AI apps report tasks as completed by Peter Holm
+  await db.task.deleteMany();
+  const replies = await callAllDemoApps("reset", { timeoutMs: 15000, ...options });
+  // Each app lists its starting tasks as "<file> (ready|completed|running)". The
+  // finished ones are sent to Horizon in the background: wait for them, then age them.
+  const finished = replies
+    .flatMap((r) => (Array.isArray(r.started) ? r.started : []))
+    .filter((s) => !s.endsWith("(running)")).length;
+  const until = Date.now() + waitMs;
+  while (Date.now() < until && (await db.task.count({ where: { status: { not: "RUNNING" } } })) < finished) {
+    await new Promise((r) => setTimeout(r, 250));
   }
-
-  const open = await db.task.count({ where: { status: { not: "DONE" } } });
-  if (open < DEMO_MAX_OPEN && Math.random() < DEMO_NEW_TASK_PER_SECOND * elapsedSec) {
-    events.push(await createDemoTask());
-  }
-  return events;
+  await backdateStartBoard();
+  return replies;
 }
+
+const AGE: Record<string, { status: string; days: number }> = {
+  HIRO: { status: "READY", days: 4 }, // overdue
+  HORSE: { status: "READY", days: 1 }, // overdue after two fast-forwards
+  HIPPO: { status: "DONE", days: 3 }, // ready three days ago, completed two days ago
+};
+
+async function backdateStartBoard() {
+  for (const [appName, { status, days }] of Object.entries(AGE)) {
+    const t = await db.task.findFirst({ where: { status, app: { name: appName } }, orderBy: { createdAt: "asc" } });
+    if (!t) continue;
+    const shift = days * DAY;
+    await db.task.update({
+      where: { id: t.id },
+      data: {
+        createdAt: new Date(t.createdAt.getTime() - shift - 3600_000),
+        readyAt: t.readyAt ? new Date(t.readyAt.getTime() - shift) : null,
+        completedAt: t.completedAt ? new Date(t.completedAt.getTime() - shift + DAY) : null,
+      },
+    });
+  }
+}
+
+// ---------- Fast-forward (Horizon only) ----------
 
 /**
  * "Fast-forward 1 day": makes every task one day older, which has the same
- * effect as moving the clock forward. Running tasks keep their progress.
+ * effect as moving the clock forward. Running tasks keep their start time.
  */
 export async function fastForwardDemo(ms: number = DAY) {
   const tasks = await db.task.findMany();
@@ -133,46 +174,25 @@ export async function fastForwardDemo(ms: number = DAY) {
   );
 }
 
-/** "Reset demo": deletes ALL tasks and restores the demo's starting board. */
-export async function resetDemo(now: number = Date.now()) {
-  const ids = await appIds();
-  for (const u of DEMO_USERS) await ensureDemoUser(u); // "Peter Holm" completed one starting task
-  const users = new Map<string, string>();
-  for (const u of await db.user.findMany()) users.set(u.name, u.id);
-
-  await db.task.deleteMany();
-  for (const t of initialDemoTasks(now)) {
-    const externalId = newExternalId();
-    await db.task.create({
-      data: {
-        appId: ids[t.app],
-        externalId,
-        resultUrl: demoAppUrl(t.app, externalId),
-        title: t.title,
-        description: t.description,
-        result: t.result,
-        status: t.status,
-        createdAt: new Date(t.createdAt),
-        readyAt: t.readyAt ? new Date(t.readyAt) : null,
-        completedAt: t.completedAt ? new Date(t.completedAt) : null,
-        completedById: t.completedBy ? (users.get(t.completedBy) ?? null) : null,
-      },
-    });
-  }
-  sim.paused = false;
-}
+// ---------- Pop-up messages ----------
 
 /**
- * The employee pressed "Store" in the fake AI app. A real AI app would call
- * PATCH /api/v1/tasks/<externalId> with {"status":"DONE"} instead.
- * Returns false if the task was not ready (e.g. already stored).
+ * What happened since `since`, for the pop-up messages on the board:
+ * tasks the AI apps started, finished, and results that were stored.
  */
-export async function storeDemoResult(appName: string, externalId: string, userId: string): Promise<boolean> {
-  const app = await db.aiApp.findUnique({ where: { name: appName } });
-  if (!app) return false;
-  const { count } = await db.task.updateMany({
-    where: { appId: app.id, externalId, status: "READY" },
-    data: { status: "DONE", completedAt: new Date(), completedById: userId, completedByName: null },
+export async function demoEvents(since: Date): Promise<string[]> {
+  const tasks = await db.task.findMany({
+    where: { OR: [{ createdAt: { gt: since } }, { readyAt: { gt: since } }, { completedAt: { gt: since } }] },
+    include: { app: true, completedBy: { select: { name: true } } },
   });
-  return count > 0;
+  const events: { at: number; text: string }[] = [];
+  for (const t of tasks) {
+    if (t.createdAt > since) events.push({ at: t.createdAt.getTime(), text: `${t.app.name} started: ${t.title}` });
+    if (t.readyAt && t.readyAt > since) events.push({ at: t.readyAt.getTime(), text: `${t.app.name} finished: ${t.title}` });
+    if (t.completedAt && t.completedAt > since) {
+      const who = t.completedBy?.name ?? t.completedByName;
+      events.push({ at: t.completedAt.getTime(), text: `Stored in ${t.app.name}${who ? ` by ${who}` : ""}: ${t.title}` });
+    }
+  }
+  return events.sort((a, b) => a.at - b.at).map((e) => e.text);
 }
