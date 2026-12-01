@@ -92,6 +92,7 @@
   .state .dot { width: 10px; height: 10px; }
   .card h3 { margin: 0; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
   .card p { margin: 4px 0 0; font-size: 14px; color: #475569; }
+  .card h3.file { overflow-wrap: anywhere; }
   .card p.result strong { color: var(--text); font-weight: 600; }
   .card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
   .age { font-size: 12px; color: var(--muted); }
@@ -218,22 +219,22 @@
     // HIRO reads incoming invoices.
     HIRO: [
       job(
-        "Invoice: Fjordtech ApS #A-2209",
+        "fjordtech_invoice_A-2209.pdf",
         "Read the invoice and match it to the purchase order.",
         "The amount does not match the purchase order. Needs a manual check."
       ),
       job(
-        "Invoice: Nordlys Office Supplies #4471",
+        "nordlys_office_invoice_4471.pdf",
         "Read supplier, amount and due date.",
         "Supplier, amount DKK 12,480 and due date 15 Dec read. Ready to approve."
       ),
       job(
-        "Invoice batch: 23 supplier invoices",
+        "supplier_invoices_batch_23.zip",
         "Read and register 23 incoming invoices.",
         "23 invoices read and registered. 2 are missing a PO number."
       ),
       job(
-        "Credit note: Bakken Transport #CN-118",
+        "bakken_transport_creditnote_CN-118.pdf",
         "Read the credit note and link it to the original invoice.",
         "Credit note of DKK 3,200 read and linked to invoice #88123."
       )
@@ -242,22 +243,22 @@
     // extracts the most important features and stores them in the administrative tool.
     HIPPO: [
       job(
-        "Policy: Hansen Byg A/S \u2013 commercial property",
+        "hansen_byg_property_policy_2026.pdf",
         "Extract the key features and store them in the administrative tool.",
         "Sum insured, deductible and 12 coverage lines extracted and stored in the administrative tool."
       ),
       job(
-        "Policy: Skov & Co \u2013 liability",
+        "skov_co_liability_policy.pdf",
         "Extract the key features and store them in the administrative tool.",
         "Limit DKK 10m, 3 coverage lines and 2 exclusions extracted. Stored in the administrative tool."
       ),
       job(
-        "Policy: Nordic Freight \u2013 cargo",
+        "nordic_freight_cargo_policy.pdf",
         "Extract the key features and store them in the administrative tool.",
         "2 exclusions could not be matched to a known clause. Needs an underwriter's check."
       ),
       job(
-        "Policy batch: 14 motor fleet policies",
+        "motor_fleet_policies_14.zip",
         "Extract the key features of 14 policies and store them in the administrative tool.",
         "14 policies read and stored. 1 is missing the vehicle list."
       )
@@ -265,22 +266,22 @@
     // HORSE compares an old and a new version of an insurance policy.
     HORSE: [
       job(
-        "Policy comparison: \xD8stergaard Holding \u2013 motor fleet",
+        "ostergaard_fleet_2025.pdf vs ostergaard_fleet_2026.pdf",
         "Compare the old and the new policy.",
         "2 vehicles removed, 1 added. Premium unchanged."
       ),
       job(
-        "Policy comparison: Hansen Byg A/S \u2013 2025 vs 2026",
+        "hansen_byg_property_2025.pdf vs hansen_byg_property_2026.pdf",
         "Compare the 2025 and the 2026 policy.",
         "3 changes found: higher deductible, new flood exclusion, premium +8%."
       ),
       job(
-        "Policy comparison: Nordic Freight \u2013 cargo",
+        "nordic_freight_cargo_2025.pdf vs nordic_freight_cargo_2026.pdf",
         "Compare the old and the new policy.",
         "The new policy has a clause with no match in the old one. Needs an underwriter's check."
       ),
       job(
-        "Policy comparison: Skov & Co \u2013 liability renewal",
+        "skov_co_liability_2025.pdf vs skov_co_liability_2026.pdf",
         "Compare the old and the new policy.",
         "Limit raised from DKK 5m to 10m. No other changes."
       )
@@ -376,6 +377,12 @@
   function visibleResult(task) {
     if (task.status === "RUNNING") return null;
     return task.result?.trim() ? task.result : null;
+  }
+  function cardSummary(task) {
+    if (task.status === "RUNNING") return null;
+    const result = visibleResult(task);
+    if (result) return { kind: "result", text: result };
+    return task.description ? { kind: "description", text: task.description } : null;
   }
   function taskAction(status) {
     if (status === "READY") return "complete";
@@ -562,17 +569,19 @@
     }
     const { el } = entry;
     const c = colorOf(t);
-    const result = visibleResult(t);
-    const sig = [c, t.status, t.app, t.title, t.description, result].join("|");
+    const summary = cardSummary(t);
+    const sig = [c, t.status, t.app, t.title, summary?.text].join("|");
     if (entry.sig !== sig) {
       entry.sig = sig;
       el.className = `card ${c}` + (el.classList.contains("enter") ? " enter" : "");
-      el.innerHTML = `
-      <div class="card-top"><span class="badge">${t.app}</span>${stateChip(c)}</div>
-      <h3><a href="#task/${t.id}">${esc(t.title)}</a></h3>
-      ${result ? `<p class="result"><strong>Result:</strong> ${esc(result)}</p>` : `<p>${esc(t.description)}</p>`}
-      ${t.status === "RUNNING" ? `<div class="progress"><div style="width:0%"></div></div>` : ""}
-      <div class="card-foot"><span class="age"></span>${actionButton(t)}</div>`;
+      el.innerHTML = t.status === "RUNNING" ? (
+        // While the AI app is processing: just the app and the file name.
+        `<div class="card-top"><span class="badge">${t.app}</span></div>
+           <h3 class="file"><a href="#task/${t.id}">${esc(t.title)}</a></h3>`
+      ) : `<div class="card-top"><span class="badge">${t.app}</span>${stateChip(c)}</div>
+           <h3 class="file"><a href="#task/${t.id}">${esc(t.title)}</a></h3>
+           ${summary?.kind === "result" ? `<p class="result"><strong>Result:</strong> ${esc(summary.text)}</p>` : summary ? `<p>${esc(summary.text)}</p>` : ""}
+           <div class="card-foot"><span class="age"></span>${actionButton(t)}</div>`;
     }
     setText(el.querySelector(".age"), ageText(t, now()));
     setWidth(el.querySelector(".progress div"), progressPct(t));

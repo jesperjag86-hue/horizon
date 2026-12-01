@@ -52,6 +52,22 @@ export function visibleResult(task: { status: string; result?: string | null }):
   return task.result?.trim() ? task.result : null;
 }
 
+/**
+ * The text under the title on a board card. While the AI app is processing,
+ * the card shows only the app and the file name, so there is no text.
+ * Once it is done: the result, or the description if the app sent no result.
+ */
+export function cardSummary(task: {
+  status: string;
+  result?: string | null;
+  description?: string | null;
+}): { kind: "result" | "description"; text: string } | null {
+  if (task.status === "RUNNING") return null;
+  const result = visibleResult(task);
+  if (result) return { kind: "result", text: result };
+  return task.description ? { kind: "description", text: task.description } : null;
+}
+
 /** Which button a task offers: complete a ready task, reopen a completed one. */
 export function taskAction(status: string): "complete" | "reopen" | null {
   if (status === "READY") return "complete";

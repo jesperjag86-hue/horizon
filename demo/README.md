@@ -57,18 +57,21 @@ The board has four columns. The most urgent column is on the left. In the first 
 |---|---|---|
 | **Overdue** | 🔴 Red | The task has been ready for **more than 3 days** and nobody has completed it |
 | **Ready** | 🟢 Green | The AI has finished; an employee should handle the task |
-| **Running** | 🟠 Orange | The AI app is still working. The progress bar shows how far it has got |
+| **Running** | 🟠 Orange | The AI app is still processing. The card shows just the app and the file name |
 | **Completed** | ⚪ Grey | An employee has handled the task. The card shows who and when |
 
 Each card shows:
 - the AI app that produced the task (**HIRO**, **HIPPO** or **HORSE**)
-- the title, and below it what the AI app is doing (while it runs) or its **Result** (once it is done)
+- the name of the file the AI app works on (HORSE compares two files, so it shows both)
+- once the task is done: its **Result**, and when it became ready or was completed
+
+While a task is running, the card shows only the AI app and the file name.
 - its age: "Started 20 s ago", "Ready 2 h ago" or "Ready 4 days ago"
 - a **Mark complete** button on ready and overdue tasks, and a **Reopen** button on completed tasks
 
 When you first open the demo, the board has these starting tasks:
-- 1 red: *Unclear invoice: Fjordtech ApS #A-2209* (HIRO, ready 4 days ago)
-- 2 green: *Policy read: Hansen Byg A/S – commercial property* (HIPPO) and *Policy comparison: Hansen Byg A/S – 2025 vs 2026* (HORSE)
+- 1 red: `fjordtech_invoice_A-2209.pdf` (HIRO, ready 4 days ago)
+- 2 green: `hansen_byg_property_policy_2026.pdf` (HIPPO) and `hansen_byg_property_2025.pdf vs hansen_byg_property_2026.pdf` (HORSE)
 - 2 orange: tasks that finish within about 20 seconds
 - 1 already completed by Peter Holm, in the **Completed** column
 
@@ -77,7 +80,7 @@ When you first open the demo, the board has these starting tasks:
 ## 4. Things to try
 
 **Watch the AI apps work**
-Just wait. About every 12 seconds, one of the apps starts a new task, and a message appears at the bottom of the screen (for example "HORSE started: Policy comparison: Østergaard Holding – motor fleet"). The card appears in **Running**, its progress bar fills up, and after 8 to 22 seconds it moves to **Ready**.
+Just wait. About every 12 seconds, one of the apps starts a new task, and a message appears at the bottom of the screen (for example "HIRO started: nordlys_office_invoice_4471.pdf"). The card appears in **Running** with just the app and the file name. After 8 to 22 seconds it moves to **Ready** and shows the result.
 
 **Open a task**
 Click anywhere on a card (or on its title) to open the task's own page. It shows:
@@ -99,7 +102,7 @@ Click **HIRO**, **HIPPO** or **HORSE** to see only that app's tasks. Click **All
 
 **See a task turn red**
 The 3-day rule would normally take 3 days to see. Click **Fast-forward 1 day** in the yellow *Demo controls* bar to move the demo clock forward:
-- *Policy comparison: Hansen Byg A/S – 2025 vs 2026* was ready 1 day ago. Click **Fast-forward 1 day** twice and it becomes red.
+- HORSE's `hansen_byg_property_2025.pdf vs hansen_byg_property_2026.pdf` was ready 1 day ago. Click **Fast-forward 1 day** twice and it becomes red.
 - The bar shows how far you have moved the clock: "Demo clock: +2 day(s)".
 
 ### Demo controls

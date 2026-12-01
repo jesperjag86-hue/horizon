@@ -28,7 +28,7 @@ For the full guide, including a short presentation script and troubleshooting, s
 
 Set `DEMO_MODE=true` in `.env` and start the app with `npm run dev`. The real application then works like `demo/horizon-demo.html`:
 - **Log in as demo user** buttons on the login page (Anna Jensen, Peter Holm, Admin). There is no password, or use `demo` in the normal form.
-- Built-in fake HIRO, HIPPO and HORSE create tasks by themselves. Running tasks show a live progress bar, and a message pops up at the bottom when a task starts or finishes.
+- Built-in fake HIRO, HIPPO and HORSE create tasks by themselves. A message pops up at the bottom when a task starts or finishes, and the task page shows a live progress bar.
 - **Demo controls** bar: Pause AI apps, New task now, Fast-forward 1 day, Reset demo.
 - The board updates every second without blinking.
 
@@ -124,7 +124,7 @@ Each app sends its own API key: `Authorization: Bearer <key>`. The key decides w
 ```bash
 curl -X POST http://localhost:3000/api/v1/tasks \
   -H "Authorization: Bearer $HIRO_KEY" -H "Content-Type: application/json" \
-  -d '{"externalId":"job-123","title":"Invoice read: Nordlys Office Supplies #4471","description":"Amount DKK 12,480, due 15 Dec"}'
+  -d '{"externalId":"job-123","title":"nordlys_office_invoice_4471.pdf","description":"Read supplier, amount and due date."}'
 ```
 
 **2. Job finishes: mark it ready (green)**
@@ -143,13 +143,13 @@ curl -X PATCH http://localhost:3000/api/v1/tasks/job-123 \
 
 Fields:
 - `externalId`: the app's own job id (required on create)
-- `title`: a neutral name for the task (required on create)
+- `title`: the name of the file the AI app processes (required on create). HORSE sends both files, for example `old.pdf vs new.pdf`.
 - `description`: what the AI app is asked to do. Shown while the task is running.
 - `result`: what the AI app found. Send it together with `"status":"READY"`.
 - `resultUrl`: a link to the full AI output
 - `status`: `RUNNING` or `READY`
 
-**The result is only shown when the task is done.** While a task is `RUNNING`, the board and the task page show the `description`; nobody knows the result yet. When the app sets `READY`, the card shows the `result` instead, and the task page shows it in the **Result** section. Keep the title neutral (for example *Invoice: Fjordtech ApS #A-2209*, not *Unclear invoice …*), because the title is visible from the start.
+**The result is only shown when the task is done.** While a task is `RUNNING`, its card shows just the AI app and the file name; nobody knows the result yet. When the app sets `READY`, the card shows the `result`, and the task page shows it in the **Result** section. The `description` is shown on the task page.
 Responses: `401` bad key, `400` invalid body, `404` unknown task, `409` task already completed by an employee.
 
 The 3-day clock starts when the task first becomes `READY`. Updating the task again does not reset it.

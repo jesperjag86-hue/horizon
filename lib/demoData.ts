@@ -31,8 +31,9 @@ export function findDemoUser(email: string): DemoUser | null {
  * result only exists once the AI app has finished.
  */
 export interface DemoJob {
+  /** The file the AI app works on (HORSE: the old and the new file). */
   title: string;
-  /** What the AI app is asked to do (shown while it runs). */
+  /** What the AI app is asked to do (shown on the task page). */
   task: string;
   /** What the AI app found (shown only when it is done). */
   result: string;
@@ -43,47 +44,47 @@ const job = (title: string, task: string, result: string): DemoJob => ({ title, 
 export const DEMO_JOBS: Record<AiAppName, readonly DemoJob[]> = {
   // HIRO reads incoming invoices.
   HIRO: [
-    job("Invoice: Fjordtech ApS #A-2209",
+    job("fjordtech_invoice_A-2209.pdf",
       "Read the invoice and match it to the purchase order.",
       "The amount does not match the purchase order. Needs a manual check."),
-    job("Invoice: Nordlys Office Supplies #4471",
+    job("nordlys_office_invoice_4471.pdf",
       "Read supplier, amount and due date.",
       "Supplier, amount DKK 12,480 and due date 15 Dec read. Ready to approve."),
-    job("Invoice batch: 23 supplier invoices",
+    job("supplier_invoices_batch_23.zip",
       "Read and register 23 incoming invoices.",
       "23 invoices read and registered. 2 are missing a PO number."),
-    job("Credit note: Bakken Transport #CN-118",
+    job("bakken_transport_creditnote_CN-118.pdf",
       "Read the credit note and link it to the original invoice.",
       "Credit note of DKK 3,200 read and linked to invoice #88123."),
   ],
   // HIPPO is an underwriting (UW) line reader: it reads insurance policies,
   // extracts the most important features and stores them in the administrative tool.
   HIPPO: [
-    job("Policy: Hansen Byg A/S – commercial property",
+    job("hansen_byg_property_policy_2026.pdf",
       "Extract the key features and store them in the administrative tool.",
       "Sum insured, deductible and 12 coverage lines extracted and stored in the administrative tool."),
-    job("Policy: Skov & Co – liability",
+    job("skov_co_liability_policy.pdf",
       "Extract the key features and store them in the administrative tool.",
       "Limit DKK 10m, 3 coverage lines and 2 exclusions extracted. Stored in the administrative tool."),
-    job("Policy: Nordic Freight – cargo",
+    job("nordic_freight_cargo_policy.pdf",
       "Extract the key features and store them in the administrative tool.",
       "2 exclusions could not be matched to a known clause. Needs an underwriter's check."),
-    job("Policy batch: 14 motor fleet policies",
+    job("motor_fleet_policies_14.zip",
       "Extract the key features of 14 policies and store them in the administrative tool.",
       "14 policies read and stored. 1 is missing the vehicle list."),
   ],
   // HORSE compares an old and a new version of an insurance policy.
   HORSE: [
-    job("Policy comparison: Østergaard Holding – motor fleet",
+    job("ostergaard_fleet_2025.pdf vs ostergaard_fleet_2026.pdf",
       "Compare the old and the new policy.",
       "2 vehicles removed, 1 added. Premium unchanged."),
-    job("Policy comparison: Hansen Byg A/S – 2025 vs 2026",
+    job("hansen_byg_property_2025.pdf vs hansen_byg_property_2026.pdf",
       "Compare the 2025 and the 2026 policy.",
       "3 changes found: higher deductible, new flood exclusion, premium +8%."),
-    job("Policy comparison: Nordic Freight – cargo",
+    job("nordic_freight_cargo_2025.pdf vs nordic_freight_cargo_2026.pdf",
       "Compare the old and the new policy.",
       "The new policy has a clause with no match in the old one. Needs an underwriter's check."),
-    job("Policy comparison: Skov & Co – liability renewal",
+    job("skov_co_liability_2025.pdf vs skov_co_liability_2026.pdf",
       "Compare the old and the new policy.",
       "Limit raised from DKK 5m to 10m. No other changes."),
   ],

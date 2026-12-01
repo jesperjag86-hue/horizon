@@ -4,6 +4,7 @@ import {
   DETAIL_TEXT,
   ageText,
   groupIntoColumns,
+  cardSummary,
   taskAction,
   taskFacts,
   timeAgo,
@@ -40,6 +41,17 @@ describe("ageText", () => {
   it("completed with name", () =>
     expect(ageText({ ...base, status: "DONE", readyAt: NOW - H, completedAt: NOW - 5 * MIN, completedBy: "Anna" }, NOW))
       .toBe("Completed 5 min ago by Anna"));
+});
+
+describe("cardSummary", () => {
+  it("shows nothing under the file name while the AI app is processing", () => {
+    expect(cardSummary({ status: "RUNNING", result: "x", description: "Read the invoice." })).toBeNull();
+  });
+  it("shows the result once done, or the description if there is no result", () => {
+    expect(cardSummary({ status: "READY", result: "All good", description: "d" })).toEqual({ kind: "result", text: "All good" });
+    expect(cardSummary({ status: "DONE", result: null, description: "d" })).toEqual({ kind: "description", text: "d" });
+    expect(cardSummary({ status: "READY" })).toBeNull();
+  });
 });
 
 describe("taskAction", () => {

@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { completeTask, reopenTask } from "@/app/actions";
-import { STATUS_LABEL, ageText, taskAction, type TaskColor } from "@/lib/board";
+import { STATUS_LABEL, ageText, cardSummary, taskAction, type TaskColor } from "@/lib/board";
 import type { BoardTask } from "@/lib/boardTasks";
-import { ProgressBar } from "./ProgressBar";
 
 /** Tailwind classes per color. Labels and texts come from lib/board.ts. */
 export const COLOR_STYLES: Record<TaskColor, { card: string; dot: string }> = {
@@ -51,6 +50,29 @@ export function TaskActionButton({ task, size = "sm" }: { task: BoardTask; size?
 }
 
 export function TaskCard({ task, now }: { task: BoardTask; now: Date }) {
+  const title = (
+    <h3 className="font-medium [overflow-wrap:anywhere]">
+      <Link href={`/tasks/${task.id}`} className="after:absolute after:inset-0 hover:underline">
+        {task.title}
+      </Link>
+    </h3>
+  );
+
+  // While the AI app is processing: just the app and the file name.
+  if (task.status === "RUNNING") {
+    return (
+      <article
+        className={`relative rounded-lg border p-4 shadow-sm transition-[background-color,border-color,box-shadow] duration-500 hover:shadow-md ${COLOR_STYLES[task.color].card}`}
+      >
+        <div className="mb-2">
+          <AppBadge name={task.appName} />
+        </div>
+        {title}
+      </article>
+    );
+  }
+
+  const summary = cardSummary(task);
   return (
     // The title link is stretched over the whole card, so clicking anywhere
     // opens the task page; the buttons sit above it (z-10).
@@ -61,21 +83,13 @@ export function TaskCard({ task, now }: { task: BoardTask; now: Date }) {
         <AppBadge name={task.appName} />
         <StatusChip color={task.color} />
       </div>
-      <h3 className="font-medium break-words">
-        <Link href={`/tasks/${task.id}`} className="after:absolute after:inset-0 hover:underline">
-          {task.title}
-        </Link>
-      </h3>
-      {task.result ? (
+      {title}
+      {summary && (
         <p className="mt-1 line-clamp-3 text-sm break-words text-slate-600">
-          <strong className="font-semibold text-slate-900">Result:</strong> {task.result}
+          {summary.kind === "result" && <strong className="font-semibold text-slate-900">Result: </strong>}
+          {summary.text}
         </p>
-      ) : (
-        task.description && (
-          <p className="mt-1 line-clamp-3 text-sm break-words text-slate-600">{task.description}</p>
-        )
       )}
-      {task.progress !== null && <ProgressBar value={task.progress} className="mt-2.5 h-1" />}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-slate-500">{ageText(task, now)}</span>
         <div className="relative z-10 flex gap-2">

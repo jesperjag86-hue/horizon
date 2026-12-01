@@ -26,6 +26,7 @@ import {
   taskAction,
   taskColor,
   taskFacts,
+  cardSummary,
   visibleResult,
   type TaskColor,
 } from "../../lib/board";
@@ -211,17 +212,21 @@ function cardFor(t: DemoTask): HTMLElement {
   }
   const { el } = entry;
   const c = colorOf(t);
-  const result = visibleResult(t);
-  const sig = [c, t.status, t.app, t.title, t.description, result].join("|");
+  const summary = cardSummary(t);
+  const sig = [c, t.status, t.app, t.title, summary?.text].join("|");
   if (entry.sig !== sig) {
     entry.sig = sig;
     el.className = `card ${c}` + (el.classList.contains("enter") ? " enter" : "");
-    el.innerHTML = `
-      <div class="card-top"><span class="badge">${t.app}</span>${stateChip(c)}</div>
-      <h3><a href="#task/${t.id}">${esc(t.title)}</a></h3>
-      ${result ? `<p class="result"><strong>Result:</strong> ${esc(result)}</p>` : `<p>${esc(t.description)}</p>`}
-      ${t.status === "RUNNING" ? `<div class="progress"><div style="width:0%"></div></div>` : ""}
-      <div class="card-foot"><span class="age"></span>${actionButton(t)}</div>`;
+    el.innerHTML =
+      t.status === "RUNNING"
+        ? // While the AI app is processing: just the app and the file name.
+          `<div class="card-top"><span class="badge">${t.app}</span></div>
+           <h3 class="file"><a href="#task/${t.id}">${esc(t.title)}</a></h3>`
+        : `<div class="card-top"><span class="badge">${t.app}</span>${stateChip(c)}</div>
+           <h3 class="file"><a href="#task/${t.id}">${esc(t.title)}</a></h3>
+           ${summary?.kind === "result" ? `<p class="result"><strong>Result:</strong> ${esc(summary.text)}</p>`
+             : summary ? `<p>${esc(summary.text)}</p>` : ""}
+           <div class="card-foot"><span class="age"></span>${actionButton(t)}</div>`;
   }
   // Cheap per-second updates; only touch the DOM when the value differs.
   setText(el.querySelector(".age"), ageText(t, now()));
