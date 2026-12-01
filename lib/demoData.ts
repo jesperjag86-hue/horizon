@@ -34,11 +34,13 @@ export const DEMO_JOBS: Record<AiAppName, readonly (readonly [title: string, des
     ["Invoice batch: 23 supplier invoices", "23 invoices read and registered. 2 are missing a PO number."],
     ["Credit note read: Bakken Transport #CN-118", "Credit note of DKK 3,200 read and linked to invoice #88123."],
   ],
+  // HIPPO is an underwriting (UW) line reader: it reads insurance policies,
+  // extracts the most important features and stores them in the administrative tool.
   HIPPO: [
-    ["Invoice batch reconciliation", "118 invoices matched, 4 need a manual check."],
-    ["Monthly expense report", "Expenses grouped by department."],
-    ["Supplier payment proposal", "Payment run proposal for Friday."],
-    ["VAT pre-check", "Flagged 6 lines with unusual VAT codes."],
+    ["Policy read: Hansen Byg A/S – commercial property", "Sum insured, deductible and 12 coverage lines extracted and stored in the administrative tool."],
+    ["Renewal read: Skov & Co – liability", "Changes from last year found: limit raised to DKK 10m. Stored in the administrative tool."],
+    ["Unclear policy: Nordic Freight – cargo", "2 exclusions could not be matched to a known clause. Needs an underwriter's check."],
+    ["Policy batch: 14 motor fleet policies", "14 policies read and stored. 1 is missing the vehicle list."],
   ],
   HORSE: [
     ["Weekly logistics forecast", "Expected shipments for next week."],
