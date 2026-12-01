@@ -8,7 +8,14 @@
 - **Horizon shows the status by color.** 🟠 The AI is still reading. 🟢 The result is ready for an employee. 🔴 It has waited more than 3 days. ⚪ It is completed.
 - **People only validate.** Clicking a task opens it in the AI app that made it. There an employee checks the result and stores it, for example in the finance system or the administrative tool. Horizon then moves the task to **Completed**, with who did it and when.
 - **Built to grow.** Each AI app runs and is deployed on its own, and talks to Horizon through a simple API with three calls: *started*, *ready*, *stored*. New AI apps join the same way.
-- **The gain.** A faster back-office with fewer staff hours per document, higher throughput, lower latency and fewer manual errors. See [Why Horizon](#why-horizon-the-business-case).
+- **The gain for the back-office.**
+  - **Faster:** documents are read the moment they arrive, not when someone gets to them.
+  - **Fewer staff hours:** sorting, forwarding, retyping and comparing are automated. Staff only validate, so the same volume needs fewer people.
+  - **Higher throughput:** the AI apps work in parallel, around the clock, with no slowdown at month-end or renewal peaks.
+  - **Lower latency:** from mail received to result stored, nothing waits for a person except the final check.
+  - **Fewer manual errors:** no retyping. The AI flags what it's unsure about, and a person checks every result before it is stored.
+
+  See [Why Horizon](#why-horizon-the-business-case) for how to measure it.
 - **Next step: the mail handler.** It reads the incoming mail and forwards each PDF to the right AI app automatically. From email to result, everything runs by itself; a person is needed only to validate (and to route the rare mail the handler is unsure about). See [To do](#to-do).
 
 ## Why Horizon: the business case
