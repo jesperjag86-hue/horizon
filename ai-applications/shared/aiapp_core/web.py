@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hmac
 import logging
+from datetime import datetime
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
@@ -23,6 +24,20 @@ from .worker import Worker
 
 log = logging.getLogger("aiapp.web")
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
+
+
+def _when(value: str | None) -> str:
+    """'2026-12-01T19:00:19+00:00' -> '1 Dec 2026, 19:00 UTC'."""
+    if not value:
+        return ""
+    try:
+        d = datetime.fromisoformat(value)
+    except ValueError:
+        return value
+    return f"{d.day} {d:%b %Y, %H:%M} UTC"
+
+
+TEMPLATES.env.filters["when"] = _when
 
 STATUS_LABEL = {"RUNNING": "Reading", "READY": "Ready to store", "STORED": "Stored"}
 

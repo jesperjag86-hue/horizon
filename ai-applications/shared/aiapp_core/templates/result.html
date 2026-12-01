@@ -31,7 +31,7 @@
 {% if job.status == "STORED" %}
 <div class="stored">
   <strong>✓ {% if job.error %}Handled{% else %}Stored{% endif %}</strong>
-  <p>{% if job.error %}Marked as handled manually.{% else %}{{ spec.stored_text }}{% endif %} {{ job.stored_at }} by {{ job.stored_by_name }}.</p>
+  <p>{% if job.error %}Marked as handled manually.{% else %}{{ spec.stored_text }}{% endif %} {{ job.stored_at | when }} by {{ job.stored_by_name }}.</p>
   <p class="muted" style="font-size:13px">The task has moved to Completed in Horizon.</p>
 </div>
 {% elif job.status == "READY" %}
