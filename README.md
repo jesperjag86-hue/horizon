@@ -10,6 +10,14 @@ Employees log in and see the tasks produced by the AI applications **HIRO**, **H
 
 When an employee clicks **Mark complete**, the task leaves the board. You can still find it under **Completed**, and it can be reopened from there. The board refreshes every 30 seconds.
 
+## Quick demo (no install)
+
+Open **`demo/horizon-demo.html`** in any browser by double-clicking it. It is a stand-alone dummy version: it needs no Node.js, database or server.
+- Log in with `anna@horizon.demo`, `peter@horizon.demo` or `admin@horizon.demo`. The password for all of them is `demo`.
+- Fake HIRO, HIPPO and HORSE create new tasks by themselves. Each task starts orange and turns green when the fake job finishes.
+- Click **Fast-forward 1 day** to see ready tasks turn red after 3 days.
+- Your changes are saved in your browser only. **Reset demo** starts over.
+
 ## How to run the application
 
 ### What you need

@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Horizon Demo</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --surface: #fff; --text: #1c2230; --muted: #64748b; --border: #e2e8f0;
+    --dark: #0f172a;
+    --red: #ef4444; --red-bg: #fef2f2; --red-bd: #fca5a5;
+    --orange: #f97316; --orange-bg: #fff7ed; --orange-bd: #fdba74;
+    --green: #22c55e; --green-bg: #f0fdf4; --green-bd: #86efac;
+    --grey: #94a3b8; --grey-bg: #f8fafc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  button { font: inherit; cursor: pointer; }
+  .hidden { display: none !important; }
+
+  /* Login */
+  .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .login { width: 100%; max-width: 360px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 32px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  .login h1 { margin: 0; font-size: 24px; }
+  .login p.sub { margin: 4px 0 20px; color: var(--muted); font-size: 14px; }
+  label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 12px; }
+  input { width: 100%; margin-top: 4px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; }
+  .primary { width: 100%; background: var(--dark); color: #fff; border: 0; border-radius: 6px; padding: 9px; font-weight: 500; }
+  .primary:hover { background: #334155; }
+  .error { color: #dc2626; font-size: 14px; min-height: 20px; margin: 0 0 8px; }
+  .hint { margin-top: 16px; padding: 10px 12px; background: #f1f5f9; border-radius: 6px; font-size: 13px; color: var(--muted); }
+
+  /* Header */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); }
+  .bar { max-width: 1280px; margin: 0 auto; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { font-weight: 600; font-size: 18px; }
+  .brand small { font-weight: 500; font-size: 11px; background: #fef3c7; color: #92400e; padding: 2px 6px; border-radius: 4px; margin-left: 6px; vertical-align: middle; }
+  .who { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--muted); }
+  .ghost { background: var(--surface); border: 1px solid #cbd5e1; border-radius: 6px; padding: 4px 12px; font-size: 13px; color: var(--text); }
+  .ghost:hover { background: #f8fafc; }
+
+  main { max-width: 1280px; margin: 0 auto; padding: 24px 16px; }
+
+  /* Demo controls */
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px; margin-bottom: 20px; background: #fffbeb; border: 1px solid #fde68a; border-radius: 10px; font-size: 13px; }
+  .controls strong { margin-right: 4px; }
+  .controls .clock { margin-left: auto; color: #92400e; }
+
+  /* Filters */
+  .filters { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin-bottom: 24px; }
+  .pills { display: flex; flex-wrap: wrap; gap: 8px; }
+  .pill { border: 1px solid #cbd5e1; background: var(--surface); border-radius: 999px; padding: 4px 12px; font-size: 14px; }
+  .pill.active { background: var(--dark); border-color: var(--dark); color: #fff; }
+
+  /* Board */
+  .columns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+  @media (max-width: 800px) { .columns { grid-template-columns: 1fr; } .who .name { display: none; } }
+  .col-head { display: flex; align-items: center; gap: 8px; }
+  .col-head h2 { margin: 0; font-size: 16px; }
+  .col-head .count { color: var(--grey); font-weight: 400; }
+  .col-hint { margin: 4px 0 12px; font-size: 12px; color: var(--muted); }
+  .dot { width: 12px; height: 12px; border-radius: 50%; display: inline-block; flex: none; }
+  .stack { display: flex; flex-direction: column; gap: 12px; }
+  .empty { border: 1px dashed #cbd5e1; border-radius: 8px; padding: 16px; text-align: center; color: var(--grey); font-size: 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+
+  .card { border: 1px solid; border-radius: 8px; padding: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.04); animation: pop .3s ease; }
+  @keyframes pop { from { transform: scale(.97); opacity: .4; } to { transform: none; opacity: 1; } }
+  .card.red { background: var(--red-bg); border-color: var(--red-bd); }
+  .card.orange { background: var(--orange-bg); border-color: var(--orange-bd); }
+  .card.green { background: var(--green-bg); border-color: var(--green-bd); }
+  .card.grey { background: var(--grey-bg); border-color: var(--border); }
+  .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .badge { background: var(--dark); color: #fff; font-size: 11px; font-weight: 600; letter-spacing: .04em; padding: 2px 8px; border-radius: 4px; }
+  .state { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: #334155; }
+  .state .dot { width: 10px; height: 10px; }
+  .orange .state .dot { animation: pulse 1.2s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .card h3 { margin: 0; font-size: 15px; font-weight: 500; overflow-wrap: anywhere; }
+  .card p { margin: 4px 0 0; font-size: 14px; color: #475569; }
+  .card-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 12px; }
+  .age { font-size: 12px; color: var(--muted); }
+  .small { font-size: 12px; padding: 4px 10px; border-radius: 6px; }
+  .small.dark { background: var(--dark); color: #fff; border: 0; }
+  .small.dark:hover { background: #334155; }
+  .progress { height: 4px; background: #fed7aa; border-radius: 2px; margin-top: 10px; overflow: hidden; }
+  .progress div { height: 100%; background: var(--orange); transition: width 1s linear; }
+
+  .toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); background: var(--dark); color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px; opacity: 0; transition: opacity .3s; pointer-events: none; max-width: calc(100% - 32px); }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+
+<!-- Login screen -->
+<div id="loginView" class="login-wrap">
+  <form id="loginForm" class="login">
+    <h1>Horizon</h1>
+    <p class="sub">Sign in to see your AI tasks</p>
+    <label>Email <input id="email" type="email" required autocomplete="off" value="anna@horizon.demo"></label>
+    <label>Password <input id="password" type="password" required value="demo"></label>
+    <p id="loginError" class="error"></p>
+    <button class="primary">Sign in</button>
+    <div class="hint">
+      <strong>Demo accounts</strong> (password <code>demo</code>):<br>
+      anna@horizon.demo · peter@horizon.demo · admin@horizon.demo
+    </div>
+  </form>
+</div>
+
+<!-- Board -->
+<div id="boardView" class="hidden">
+  <header>
+    <div class="bar">
+      <div class="brand">Horizon <small>DEMO</small></div>
+      <div class="who"><span id="userName" class="name"></span><button id="logoutBtn" class="ghost">Sign out</button></div>
+    </div>
+  </header>
+  <main>
+    <div class="controls">
+      <strong>Demo controls:</strong>
+      <button class="ghost" id="pauseBtn">Pause AI apps</button>
+      <button class="ghost" id="newTaskBtn">New task now</button>
+      <button class="ghost" id="ffBtn">Fast-forward 1 day</button>
+      <button class="ghost" id="resetBtn">Reset demo</button>
+      <span class="clock" id="clock"></span>
+    </div>
+
+    <div class="filters">
+      <div class="pills" id="appPills"></div>
+      <div class="pills">
+        <button class="pill active" data-view="open">Open tasks</button>
+        <button class="pill" data-view="completed">Completed</button>
+      </div>
+    </div>
+
+    <div id="board"></div>
+  </main>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+(() => {
+  const DAY = 24 * 60 * 60 * 1000;
+  const OVERDUE_MS = 3 * DAY;          // ready longer than this → red
+  const APPS = ["HIRO", "HIPPO", "HORSE"];
+  const USERS = {
+    "anna@horizon.demo": "Anna Jensen",
+    "peter@horizon.demo": "Peter Holm",
+    "admin@horizon.demo": "Admin",
+  };
+  const STORE_KEY = "horizon-demo-v1";
+
+  // Job templates per AI app: [title, description]
+  const JOBS = {
+    HIRO: [
+      ["Candidate screening: Backend Developer", "Ranked 42 CVs against the job profile."],
+      ["Interview summary: Sales Lead", "Summary and scorecard from 3 interviews."],
+      ["Reference check: Project Manager", "Collected and summarised 2 references."],
+      ["Job ad draft: Data Analyst", "First draft of the job posting."],
+    ],
+    HIPPO: [
+      ["Invoice batch reconciliation", "118 invoices matched, 4 need a manual check."],
+      ["Monthly expense report", "Expenses grouped by department."],
+      ["Supplier payment proposal", "Payment run proposal for Friday."],
+      ["VAT pre-check", "Flagged 6 lines with unusual VAT codes."],
+    ],
+    HORSE: [
+      ["Weekly logistics forecast", "Expected shipments for next week."],
+      ["Route optimisation report", "New routes save an estimated 7% distance."],
+      ["Stock level warning", "3 items are expected to run out within 10 days."],
+      ["Delivery delay analysis", "Root causes for last week's late deliveries."],
+    ],
+  };
+
+  // ---------- State ----------
+  // Simulated clock: real time plus any "fast-forward" offset.
+  let state = load() || freshState();
+  let paused = false;
+  let filterApp = null;
+  let view = "open";
+
+  function now() { return Date.now() + state.offset; }
+
+  function freshState() {
+    const t = Date.now();
+    const mk = (app, i, status, readyAgo, extra = {}) => ({
+      id: crypto.randomUUID(),
+      app, title: JOBS[app][i][0], description: JOBS[app][i][1],
+      status,
+      createdAt: t - (readyAgo ?? 0) - 3600_000,
+      readyAt: status === "RUNNING" ? null : t - readyAgo,
+      runMs: 20_000, completedAt: null, completedBy: null, ...extra,
+    });
+    return {
+      offset: 0,
+      user: null,
+      tasks: [
+        mk("HIRO", 0, "READY", 4 * DAY),               // red
+        mk("HIPPO", 0, "READY", 2 * 3600_000),         // green
+        mk("HORSE", 1, "READY", 1 * DAY),              // green
+        mk("HORSE", 0, "RUNNING", null, { createdAt: t - 5_000 }),
+        mk("HIRO", 1, "RUNNING", null, { createdAt: t - 12_000 }),
+        mk("HIPPO", 1, "DONE", 3 * DAY, { completedAt: t - 2 * DAY, completedBy: "Peter Holm" }),
+      ],
+    };
+  }
+
+  function load() {
+    try { const s = JSON.parse(localStorage.getItem(STORE_KEY)); return s && Array.isArray(s.tasks) ? s : null; }
+    catch { return null; }
+  }
+  function save() {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); } catch { /* storage unavailable: demo still works */ }
+  }
+
+  // ---------- Rules (same as lib/taskColor.ts in the real app) ----------
+  function colorOf(task) {
+    if (task.status === "DONE") return "grey";
+    if (task.status === "RUNNING") return "orange";
+    return now() - task.readyAt > OVERDUE_MS ? "red" : "green";
+  }
+
+  // ---------- Fake AI apps ----------
+  function createTask(app) {
+    app = app || APPS[Math.floor(Math.random() * APPS.length)];
+    const [title, description] = JOBS[app][Math.floor(Math.random() * JOBS[app].length)];
+    state.tasks.push({
+      id: crypto.randomUUID(), app, title, description, status: "RUNNING",
+      createdAt: now(), readyAt: null, runMs: 8_000 + Math.random() * 14_000,
+      completedAt: null, completedBy: null,
+    });
+    toast(`${app} started: ${title}`);
+  }
+
+  function tick() {
+    let changed = false;
+    if (!paused) {
+      for (const t of state.tasks) {
+        if (t.status === "RUNNING" && now() - t.createdAt >= t.runMs) {
+          t.status = "READY"; t.readyAt = now(); changed = true;
+          toast(`${t.app} finished: ${t.title}`);
+        }
+      }
+      // Roughly one new task every ~12 seconds, keeping the board readable.
+      const open = state.tasks.filter((t) => t.status !== "DONE").length;
+      if (open < 14 && Math.random() < 1 / 12) { createTask(); changed = true; }
+    }
+    if (changed) save();
+    render();
+  }
+
+  // ---------- Rendering ----------
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function ago(ms) {
+    const d = now() - ms, m = Math.floor(d / 60000);
+    if (d < 10_000) return "just now";
+    if (m < 1) return `${Math.floor(d / 1000)} s ago`;
+    if (m < 60) return `${m} min ago`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h} h ago`;
+    const days = Math.floor(h / 24);
+    return `${days} day${days === 1 ? "" : "s"} ago`;
+  }
+
+  const LABEL = { red: "Overdue", orange: "Running", green: "Ready", grey: "Completed" };
+  const DOT = { red: "var(--red)", orange: "var(--orange)", green: "var(--green)", grey: "var(--grey)" };
+
+  function card(t) {
+    const c = colorOf(t);
+    const age = t.status === "DONE" ? `Completed ${ago(t.completedAt)}${t.completedBy ? " by " + esc(t.completedBy) : ""}`
+      : t.status === "READY" ? `Ready ${ago(t.readyAt)}` : `Started ${ago(t.createdAt)}`;
+    const pct = t.status === "RUNNING" ? Math.min(100, ((now() - t.createdAt) / t.runMs) * 100) : 0;
+    const action = t.status === "READY" ? `<button class="small dark" data-complete="${t.id}">Mark complete</button>`
+      : t.status === "DONE" ? `<button class="small ghost" data-reopen="${t.id}">Reopen</button>` : "";
+    return `<article class="card ${c}">
+      <div class="card-top"><span class="badge">${t.app}</span>
+        <span class="state"><span class="dot" style="background:${DOT[c]}"></span>${LABEL[c]}</span></div>
+      <h3>${esc(t.title)}</h3><p>${esc(t.description)}</p>
+      ${t.status === "RUNNING" ? `<div class="progress"><div style="width:${pct}%"></div></div>` : ""}
+      <div class="card-foot"><span class="age">${age}</span>${action}</div>
+    </article>`;
+  }
+
+  function render() {
+    if (!state.user) return;
+    $("clock").textContent = state.offset ? `Demo clock: +${Math.round(state.offset / DAY)} day(s)` : "";
+    $("pauseBtn").textContent = paused ? "Resume AI apps" : "Pause AI apps";
+
+    $("appPills").innerHTML = [null, ...APPS].map((a) =>
+      `<button class="pill ${filterApp === a ? "active" : ""}" data-app="${a ?? ""}">${a ?? "All apps"}</button>`).join("");
+    document.querySelectorAll("[data-view]").forEach((b) => b.classList.toggle("active", b.dataset.view === view));
+
+    const tasks = state.tasks.filter((t) => !filterApp || t.app === filterApp);
+
+    if (view === "completed") {
+      const done = tasks.filter((t) => t.status === "DONE").sort((a, b) => b.completedAt - a.completedAt);
+      $("board").innerHTML = `<h2 style="font-size:16px;margin:0 0 12px">Completed (${done.length})</h2>` +
+        (done.length ? `<div class="grid">${done.map(card).join("")}</div>` : `<p class="empty">No completed tasks yet.</p>`);
+      return;
+    }
+
+    const cols = [
+      ["red", "Overdue", "Ready for more than 3 days"],
+      ["green", "Ready", "Waiting for an employee"],
+      ["orange", "Running", "AI is still working"],
+    ];
+    const key = (t) => t.readyAt ?? t.createdAt;
+    $("board").innerHTML = `<div class="columns">${cols.map(([c, title, hint]) => {
+      const list = tasks.filter((t) => colorOf(t) === c).sort((a, b) => key(a) - key(b));
+      return `<section>
+        <div class="col-head"><span class="dot" style="background:${DOT[c]}"></span>
+          <h2>${title} <span class="count">(${list.length})</span></h2></div>
+        <p class="col-hint">${hint}</p>
+        <div class="stack">${list.length ? list.map(card).join("") : `<p class="empty">Nothing here</p>`}</div>
+      </section>`;
+    }).join("")}</div>`;
+  }
+
+  let toastTimer;
+  function toast(msg) {
+    const el = $("toast");
+    el.textContent = msg; el.classList.add("show");
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.remove("show"), 2500);
+  }
+
+  function showBoard() {
+    const loggedIn = !!state.user;
+    $("loginView").classList.toggle("hidden", loggedIn);
+    $("boardView").classList.toggle("hidden", !loggedIn);
+    if (loggedIn) { $("userName").textContent = state.user; render(); }
+  }
+
+  // ---------- Events ----------
+  $("loginForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const email = $("email").value.trim().toLowerCase();
+    if (!USERS[email] || $("password").value !== "demo") {
+      $("loginError").textContent = "Wrong email or password.";
+      return;
+    }
+    $("loginError").textContent = "";
+    state.user = USERS[email]; save(); showBoard();
+  });
+
+  $("logoutBtn").onclick = () => { state.user = null; save(); showBoard(); };
+  $("pauseBtn").onclick = () => { paused = !paused; render(); };
+  $("newTaskBtn").onclick = () => { createTask(); save(); render(); };
+  $("ffBtn").onclick = () => {
+    // Running tasks keep their progress; only the "ready" age moves forward.
+    for (const t of state.tasks) if (t.status === "RUNNING") t.createdAt += DAY;
+    state.offset += DAY; save(); render(); toast("Moved the clock forward 1 day");
+  };
+  $("resetBtn").onclick = () => {
+    if (!confirm("Reset the demo to its starting tasks?")) return;
+    const user = state.user; state = freshState(); state.user = user; save(); render();
+  };
+
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.app !== undefined) { filterApp = b.dataset.app || null; render(); }
+    if (b.dataset.view) { view = b.dataset.view; render(); }
+    const find = (id) => state.tasks.find((t) => t.id === id);
+    if (b.dataset.complete) {
+      const t = find(b.dataset.complete);
+      if (t?.status === "READY") { t.status = "DONE"; t.completedAt = now(); t.completedBy = state.user; save(); render(); toast("Task completed"); }
+    }
+    if (b.dataset.reopen) {
+      const t = find(b.dataset.reopen);
+      if (t?.status === "DONE") { t.status = "READY"; t.completedAt = null; t.completedBy = null; save(); render(); }
+    }
+  });
+
+  showBoard();
+  setInterval(tick, 1000);
+})();
+</script>
+</body>
+</html>
