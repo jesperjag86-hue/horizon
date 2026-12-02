@@ -24,7 +24,7 @@ configMapGenerator:
 
 secretGenerator:
   - name: horizon-secrets
-    # Not in git. `make k8s-secrets` creates it from docker/.env (same keys).
+    # Not in git. `make k8s-secrets` creates it from deploy/docker/.env (same keys).
     envs: [secrets.env]
 
 # Images built locally (make k8s-images); the cluster must not try to pull them.

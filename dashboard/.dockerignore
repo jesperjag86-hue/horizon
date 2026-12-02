@@ -1,0 +1,10 @@
+# Keep the dashboard images small and free of local data and secrets.
+node_modules
+.next
+.next-*
+.env
+.env.*
+prisma/*.db
+prisma/*.db-journal
+*.tsbuildinfo
+.DS_Store

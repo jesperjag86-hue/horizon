@@ -97,7 +97,9 @@ GitHub Actions workflow that runs on every push and pull request:
 
 **Done when:** updates arrive as pull requests, and a release is one git tag.
 
-### Optional, later: folder layout
+### Folder layout ✅ done
+*Done: the root holds only README.md, the Makefile and four folders: `dashboard/`, `ai-applications/`, `deploy/` (docker, k8s) and `docs/`.*
+
 Move the dashboard into its own folder (`horizon/` or `apps/dashboard/`) and Docker + Kubernetes into `deploy/`, so the root holds only top-level files. Large move, little functional gain — only worth it if the repo keeps growing.
 
 ## Open decisions

@@ -51,9 +51,9 @@ Results are checked and stored in the AI app that made them, not in Horizon. Cli
 |---|---|---|
 | Horizon (the board) | this folder | ✅ built |
 | HIRO, HIPPO, HORSE (the AI apps) | [`ai-applications/`](ai-applications/README.md) | ✅ built (Claude reading, or dummy data) |
-| Integration plan for the AI app teams | [`plans/ai-app-integration-plan.md`](plans/ai-app-integration-plan.md) | ✅ written |
+| Integration plan for the AI app teams | [`docs/plans/ai-app-integration-plan.md`](docs/plans/ai-app-integration-plan.md) | ✅ written |
 | Mail handler: fake version for development (sample mails, routing rules, hand-over to the apps, mailbox page, "Needs routing" in Horizon) | [`ai-applications/mailhandler/`](ai-applications/README.md#fake-mail-handler-development) | ✅ built |
-| Mail handler: real mailboxes, AI classification, virus scan | [`plans/mail-handler-plan.md`](plans/mail-handler-plan.md) | 📝 to do |
+| Mail handler: real mailboxes, AI classification, virus scan | [`docs/plans/mail-handler-plan.md`](docs/plans/mail-handler-plan.md) | 📝 to do |
 
 ## To do
 
@@ -65,7 +65,7 @@ Results are checked and stored in the AI app that made them, not in Horizon. Cli
 
 When it's unsure, it never guesses: it creates a **"Needs routing"** task in Horizon, and a person picks the app with one click.
 
-The result: **humans are needed only in the validation step.** The full plan, with routing rules, safety, the step-by-step to-do list and open questions, is in [`plans/mail-handler-plan.md`](plans/mail-handler-plan.md).
+The result: **humans are needed only in the validation step.** The full plan, with routing rules, safety, the step-by-step to-do list and open questions, is in [`docs/plans/mail-handler-plan.md`](docs/plans/mail-handler-plan.md).
 
 ## How to run
 
@@ -98,7 +98,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 | `make reset` | Stop everything and **delete all data** (asks first) |
 | `make test` | All tests: Horizon (`make test-horizon`) and Python (`make test-python`) |
 | `make typecheck` | Type-check Horizon |
-| `make migration name=add_x` | Create a database migration after changing `prisma/schema.prisma` |
+| `make migration name=add_x` | Create a database migration after changing `dashboard/prisma/schema.prisma` |
 | `make studio` | Browse Horizon's database at http://localhost:5555 |
 | `make images` | Build the six production images |
 | `make k8s-deploy` … | Kubernetes, see below |
@@ -107,7 +107,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 
 **Admin:** log in as the admin to create and deactivate employee accounts on the **Admin** page.
 
-**Settings** are in `docker/.env`. The first `make up` or `make dev` creates it with fresh secrets, an admin password, the tokens and an API key per app; it is not in git. To change a setting, edit it and run `make up` (or `make dev`) again. For example:
+**Settings** are in `deploy/docker/.env`. The first `make up` or `make dev` creates it with fresh secrets, an admin password, the tokens and an API key per app; it is not in git. To change a setting, edit it and run `make up` (or `make dev`) again. For example:
 - **Demo mode** is on by default (`DEMO_MODE=true`). **Never use demo mode in production:** anyone could log in without a password.
 - **Reading with Claude:** set `ANTHROPIC_API_KEY=…` and `DEMO_MODE=false`.
 
@@ -123,7 +123,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 - **Hand-over over HTTP:** the mail handler sends each PDF, with its mail note, to the app's `POST /inbox`, protected by `INBOX_TOKEN`. No volumes are shared between containers, exactly as in Kubernetes.
 - **Non-root:** every production container runs as a normal user. `/health` (apps) and `/api/health` (Horizon) are the health checks.
 - **Addresses:** inside Docker the containers use service names (`http://horizon:3000`); the links you click use `localhost`.
-- **Files:** [`Dockerfile`](Dockerfile) builds Horizon's images (runtime, migrate, dev), `ai-applications/*/Dockerfile` the apps, `ai-applications/Dockerfile.dev` the apps' development image; [`docker/docker-compose.yml`](docker/docker-compose.yml) ties them together and [`docker/docker-compose.dev.yml`](docker/docker-compose.dev.yml) adds the development setup.
+- **Files:** [`dashboard/Dockerfile`](dashboard/Dockerfile) builds Horizon's images (runtime, migrate, dev), `ai-applications/*/Dockerfile` the apps, `ai-applications/Dockerfile.dev` the apps' development image; [`deploy/docker/docker-compose.yml`](deploy/docker/docker-compose.yml) ties them together and [`deploy/docker/docker-compose.dev.yml`](deploy/docker/docker-compose.dev.yml) adds the development setup.
 
 **Troubleshooting:**
 - **A port is in use:** `make up`/`make dev` names the program on 3000 or 8001–8004; stop it and try again.
@@ -132,15 +132,15 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 
 ## Run on Kubernetes
 
-The same six images deploy to Kubernetes with the Kustomize manifests in [`k8s/`](k8s/README.md): a Deployment, Service and volume per service, an init container for Horizon's database step, a ConfigMap, Secrets, an Ingress, and health checks.
+The same six images deploy to Kubernetes with the Kustomize manifests in [`deploy/k8s/`](deploy/k8s/README.md): a Deployment, Service and volume per service, an init container for Horizon's database step, a ConfigMap, Secrets, an Ingress, and health checks.
 
 ```bash
-make k8s-deploy   # local cluster: build the images, create the secrets, apply k8s/overlays/local
+make k8s-deploy   # local cluster: build the images, create the secrets, apply deploy/k8s/overlays/local
 make k8s-status   # pods, services, ingress
 make k8s-delete   # remove everything, including the data
 ```
 
-Then open http://horizon.localtest.me. For a real cluster, see [`k8s/README.md`](k8s/README.md).
+Then open http://horizon.localtest.me. For a real cluster, see [`deploy/k8s/README.md`](deploy/k8s/README.md).
 
 ## The AI applications
 
@@ -173,7 +173,7 @@ Horizon adds the demo conveniences:
 
 **Start it** with `make up` or `make dev`, log in with one click, and press **Reset demo**. The starting mails arrive in the mailbox: two invoices, a policy, a renewal and one unclear mail. Each shows as **Running** in the mailbox for about 5 seconds; then the PDFs go to HIRO, HIPPO and HORSE, and the cards appear on the board. The unclear mail becomes a **MAIL** "Route mail" card. To see tasks turn red, use **Fast-forward 1 day** a few times.
 
-Demo mode is switched on with `DEMO_MODE=true` in `docker/.env`, for Horizon and all the apps at once; they share `DEMO_CONTROL_TOKEN` for the demo controls.
+Demo mode is switched on with `DEMO_MODE=true` in `deploy/docker/.env`, for Horizon and all the apps at once; they share `DEMO_CONTROL_TOKEN` for the demo controls.
 
 Things to know:
 - **Reset demo** deletes **all** tasks in Horizon and all data in the AI apps and the mail handler, then the starting mails arrive.
@@ -183,7 +183,7 @@ Things to know:
 
 ## Connecting an AI app
 
-The full integration plan for HIRO, HIPPO and HORSE, with what each app sends, how to write a good result, error handling and the rollout checklist, is in **[plans/ai-app-integration-plan.md](plans/ai-app-integration-plan.md)**.
+The full integration plan for HIRO, HIPPO and HORSE, with what each app sends, how to write a good result, error handling and the rollout checklist, is in **[docs/plans/ai-app-integration-plan.md](docs/plans/ai-app-integration-plan.md)**.
 
 Each app sends its own API key: `Authorization: Bearer <key>`. The key decides which app (HIRO/HIPPO/HORSE) the task belongs to. `externalId` is the app's own job id.
 
@@ -228,33 +228,33 @@ The 3-day clock starts when the task first becomes `READY`. Updating the task ag
 ```bash
 make test
 ```
-Horizon's tests use a throwaway `prisma/test.db`. They cover the color rules (including the exact 3-day boundary), the API and demo mode. The Python tests cover the AI apps, the hand-over and the mail handler.
+Horizon's tests use a throwaway `dashboard/prisma/test.db`. They cover the color rules (including the exact 3-day boundary), the API and demo mode. The Python tests cover the AI apps, the hand-over and the mail handler.
 
 ## Production notes
 - `AUTH_SECRET` must be a long random value: `openssl rand -base64 32`.
 - Set `AUTH_TRUST_HOST=true`, or set `AUTH_URL` to the public URL.
-- SQLite is fine for a single server. To move to PostgreSQL, change `provider` in `prisma/schema.prisma` and `DATABASE_URL`.
+- SQLite is fine for a single server. To move to PostgreSQL, change `provider` in `dashboard/prisma/schema.prisma` and `DATABASE_URL`.
 
 ## Project layout
 ```
-app/page.tsx                     board (Overdue / Ready / Running / Completed columns)
-app/login/page.tsx               login form
-app/admin/                       users + API keys (admins only)
-app/actions.ts                   login, logout
-app/api/v1/tasks/                REST API for the AI apps
-lib/taskColor.ts                 the color rules
-lib/board.ts                     the board's rules: labels, columns, sorting, time texts
-lib/demoData.ts                  the demo accounts
-lib/demoMode.ts, demoServer.ts   demo mode switch; passes the demo controls on to the AI apps
-app/tasks/[id]/page.tsx          task page (task, process, result)
-lib/apiKey.ts                    API key generation / hashing / lookup
-auth.ts, auth.config.ts          Auth.js (email + password)
-middleware.ts                    every page needs login, except /login and the API
-prisma/schema.prisma            database; changes as migrations in prisma/migrations/
-scripts/bootstrap.ts             first-start data: admin, demo accounts, API keys
-scripts/docker.sh                used by make up / dev / down / ...
-Makefile                         every command (make help)
-Dockerfile, docker/              images and Docker Compose
-k8s/                             Kubernetes manifests
+README.md, Makefile              start here; every command is a make target (make help)
+dashboard/                       Horizon, the board (Next.js)
+  app/page.tsx                   board (Overdue / Ready / Running / Completed columns)
+  app/tasks/[id]/page.tsx        task page (task, process, result)
+  app/login/, app/admin/         login form; users + API keys (admins only)
+  app/api/v1/tasks/              REST API for the AI apps
+  app/api/health/                health check
+  lib/board.ts, taskColor.ts     the board's rules: colors, labels, columns, sorting, time texts
+  lib/demoMode.ts, demoServer.ts demo mode; passes the demo controls on to the AI apps
+  lib/apiKey.ts                  API key generation / hashing / lookup
+  auth.ts, middleware.ts         Auth.js (email + password); every page needs login, except /login and the API
+  prisma/                        schema.prisma; changes as migrations in prisma/migrations/
+  scripts/                       bootstrap.ts (admin, demo accounts, API keys), migrate.sh
+  tests/                         Vitest
+  Dockerfile                     images: runtime, migrate, dev
 ai-applications/                 HIRO, HIPPO, HORSE and the mail handler (Python)
+deploy/
+  docker/                        Docker Compose (make up / make dev), .env with the secrets, stack.sh
+  k8s/                           Kubernetes manifests (Kustomize)
+docs/plans/                      plans: AI app integration, mail handler, maintainability
 ```

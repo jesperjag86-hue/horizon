@@ -1,6 +1,6 @@
 /**
  * Prepares Horizon's database when the container starts (see Dockerfile and
- * docker/horizon-start.sh). Safe to run on every start:
+ * scripts/migrate.sh). Safe to run on every start:
  *   - creates the admin user (SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD) if missing
  *   - creates the demo accounts if DEMO_MODE=true
  *   - registers the API key of every app whose <APP>_API_KEY is set

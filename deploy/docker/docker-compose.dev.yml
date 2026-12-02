@@ -7,20 +7,20 @@
 
 x-python-dev: &python-dev
   build:
-    context: ../ai-applications
+    context: ../../ai-applications
     dockerfile: Dockerfile.dev
   image: horizon-python-dev
   pull_policy: build   # local image: build, never pull
   user: root
   volumes:
-    - ../ai-applications:/src
+    - ../../ai-applications:/src
     - uv-cache:/uv-cache
     - python-venvs:/venvs
 
 services:
   horizon:
     build:
-      context: ..
+      context: ../../dashboard
       dockerfile: Dockerfile
       target: dev
     image: horizon-dashboard-dev
@@ -29,7 +29,7 @@ services:
     environment:
       NODE_ENV: development
     volumes:
-      - ..:/app
+      - ../../dashboard:/app
       - /app/node_modules          # the image's own (Linux) node_modules, not the host's
       - horizon-next:/app/.next    # dev build cache, kept out of your working folder
       - horizon-data:/data
@@ -37,17 +37,17 @@ services:
   hiro:
     <<: *python-dev
     command: in-package hiro uvicorn hiro.main:app --host 0.0.0.0 --port 8001 --reload --reload-dir /src/hiro --reload-dir /src/shared
-    volumes: [../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, hiro-data:/data]
+    volumes: [../../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, hiro-data:/data]
 
   hippo:
     <<: *python-dev
     command: in-package hippo uvicorn hippo.main:app --host 0.0.0.0 --port 8002 --reload --reload-dir /src/hippo --reload-dir /src/shared
-    volumes: [../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, hippo-data:/data]
+    volumes: [../../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, hippo-data:/data]
 
   horse:
     <<: *python-dev
     command: in-package horse uvicorn horse.main:app --host 0.0.0.0 --port 8003 --reload --reload-dir /src/horse --reload-dir /src/shared
-    volumes: [../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, horse-data:/data]
+    volumes: [../../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, horse-data:/data]
 
   mailhandler:
     <<: *python-dev
@@ -56,7 +56,7 @@ services:
       ROUTING_FILE: /src/mailhandler/routing.toml
       MAILBOX_DIR: /data/mailbox
       DB_PATH: /data/mailhandler.db
-    volumes: [../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, mail-data:/data]
+    volumes: [../../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, mail-data:/data]
 
 volumes:
   horizon-next:

@@ -38,11 +38,11 @@ ENV NODE_ENV=production DATABASE_URL=file:/data/horizon.db
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/dist ./dist
-COPY docker/horizon-migrate.sh ./
+COPY scripts/migrate.sh ./
 RUN mkdir -p /data && chown node:node /data
 USER node
 VOLUME /data
-CMD ["sh", "horizon-migrate.sh"]
+CMD ["sh", "migrate.sh"]
 
 # ---- runtime: only the standalone server ----
 FROM base AS runtime

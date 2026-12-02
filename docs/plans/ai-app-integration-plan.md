@@ -282,7 +282,7 @@ These are **not built yet**. Decide them before or during the rollout:
 
 ## 7. Reference implementation
 
-The repository has a working implementation of this plan for all three apps in [`ai-applications/`](../ai-applications/README.md):
+The repository has a working implementation of this plan for all three apps in [`ai-applications/`](../../ai-applications/README.md):
 - **Integration:** the outbox with retries, the three calls, the result page with Store, and failure reporting.
 - **Reading:** Claude reads the PDFs.
 

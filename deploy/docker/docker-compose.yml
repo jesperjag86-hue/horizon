@@ -1,6 +1,6 @@
 # Horizon and its AI applications, each in its own container.
 #
-#   make up       # creates docker/.env (secrets, API keys) on first run, builds and starts everything
+#   make up       # creates deploy/docker/.env (secrets, API keys) on first run, builds and starts everything
 #   make logs     # follow the logs
 #   make down     # stop (data is kept in the volumes)
 #   make dev      # the same, for development (see docker-compose.dev.yml)
@@ -11,7 +11,7 @@ name: horizon
 
 x-ai-app: &ai-app-env
   DEMO_MODE: ${DEMO_MODE:-true}
-  DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN:?missing - run make up or make dev, it creates docker/.env}
+  DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN:?missing - run make up or make dev, it creates deploy/docker/.env}
   HORIZON_URL: http://horizon:3000
   HORIZON_PUBLIC_URL: http://localhost:3000
   APP_USERS: ${APP_USERS}
@@ -20,7 +20,7 @@ x-ai-app: &ai-app-env
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   POLL_SECONDS: "2"
   # The mail handler hands PDFs over by HTTP (POST /inbox), like in Kubernetes.
-  INBOX_TOKEN: ${INBOX_TOKEN:?missing - run make up or make dev, it creates docker/.env}
+  INBOX_TOKEN: ${INBOX_TOKEN:?missing - run make up or make dev, it creates deploy/docker/.env}
 
 x-python-health: &python-health
   interval: 10s
@@ -33,7 +33,7 @@ services:
   # demo accounts, the apps' API keys). In Kubernetes this is an init container.
   horizon-migrate:
     build:
-      context: ..
+      context: ../../dashboard
       dockerfile: Dockerfile
       target: migrate
     image: horizon-dashboard-migrate
@@ -50,7 +50,7 @@ services:
 
   horizon:
     build:
-      context: ..
+      context: ../../dashboard
       dockerfile: Dockerfile
       target: runtime
     image: horizon-dashboard
@@ -59,7 +59,7 @@ services:
         condition: service_completed_successfully
     ports: ["3000:3000"]
     environment:
-      AUTH_SECRET: ${AUTH_SECRET:?missing - run make up or make dev, it creates docker/.env}
+      AUTH_SECRET: ${AUTH_SECRET:?missing - run make up or make dev, it creates deploy/docker/.env}
       DEMO_MODE: ${DEMO_MODE:-true}
       DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
       DEMO_AI_APPS: HIRO=http://hiro:8001,HIPPO=http://hippo:8002,HORSE=http://horse:8003,MAIL=http://mailhandler:8004
@@ -75,7 +75,7 @@ services:
 
   hiro:
     build:
-      context: ../ai-applications
+      context: ../../ai-applications
       dockerfile: hiro/Dockerfile
     image: horizon-hiro
     ports: ["8001:8001"]
@@ -91,7 +91,7 @@ services:
 
   hippo:
     build:
-      context: ../ai-applications
+      context: ../../ai-applications
       dockerfile: hippo/Dockerfile
     image: horizon-hippo
     ports: ["8002:8002"]
@@ -107,7 +107,7 @@ services:
 
   horse:
     build:
-      context: ../ai-applications
+      context: ../../ai-applications
       dockerfile: horse/Dockerfile
     image: horizon-horse
     ports: ["8003:8003"]
@@ -123,7 +123,7 @@ services:
 
   mailhandler:
     build:
-      context: ../ai-applications
+      context: ../../ai-applications
       dockerfile: mailhandler/Dockerfile
     image: horizon-mailhandler
     ports: ["8004:8004"]

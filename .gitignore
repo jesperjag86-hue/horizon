@@ -1,18 +1,19 @@
-node_modules
-.next
-.env
-.env.local
-prisma/*.db
-prisma/*.db-journal
-next-env.d.ts
-*.tsbuildinfo
-prisma/test.db*
-.next-*/
 .DS_Store
 *.mp4
 
+# Dashboard (Next.js): dependencies, builds, local databases and settings
+dashboard/node_modules
+dashboard/.next
+dashboard/.next-*/
+dashboard/next-env.d.ts
+*.tsbuildinfo
+dashboard/.env
+dashboard/.env.local
+dashboard/prisma/*.db
+dashboard/prisma/*.db-journal
+
 # Docker: generated secrets
-docker/.env
+deploy/docker/.env
 
 # Kubernetes: generated secrets
-k8s/overlays/*/secrets.env
+deploy/k8s/overlays/*/secrets.env

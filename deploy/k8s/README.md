@@ -3,7 +3,7 @@
 Kustomize manifests for Horizon, HIRO, HIPPO, HORSE and the mail handler.
 
 ```
-k8s/
+deploy/k8s/
   base/                  one file per service: PVC + Deployment + Service; namespace, ingress
   overlays/local/        Docker Desktop Kubernetes, kind or minikube; demo mode; *.localtest.me
   overlays/production/   example for a real cluster: registry, https hosts, TLS, DEMO_MODE=false
@@ -27,11 +27,11 @@ k8s/
 Needs a local cluster and [ingress-nginx](https://kubernetes.github.io/ingress-nginx/deploy/).
 
 ```bash
-make k8s-deploy    # builds the images (tag :local), writes overlays/local/secrets.env from docker/.env, applies
+make k8s-deploy    # builds the images (tag :local), writes overlays/local/secrets.env from deploy/docker/.env, applies
 make k8s-status
 ```
 
-Open http://horizon.localtest.me (`*.localtest.me` always points to 127.0.0.1), log in with one click and press **Reset demo**. The admin password is `SEED_ADMIN_PASSWORD` in `docker/.env`.
+Open http://horizon.localtest.me (`*.localtest.me` always points to 127.0.0.1), log in with one click and press **Reset demo**. The admin password is `SEED_ADMIN_PASSWORD` in `deploy/docker/.env`.
 
 - **kind:** load the images into the cluster first; `make k8s-images` prints the command.
 - **minikube:** run `eval $(minikube docker-env)` before `make k8s-deploy`, so the images are built inside minikube.
@@ -44,10 +44,10 @@ Copy `overlays/production` and adjust:
 1. **Images:** push the six images to your registry with a version tag (`docker tag horizon-hiro registry.example.com/horizon/hiro:0.1.0`, then `docker push …`) and set them under `images:`.
 2. **Hosts:** your domains in the Ingress patch and the `*_PUBLIC_URL` values (https).
 3. **Secrets:** take them from your secret manager (External Secrets, Sealed Secrets, …) instead of `secrets.env`. The keys are listed in `secrets.env.example`. `ANTHROPIC_API_KEY` is needed for real reading (`AI_READER=claude`).
-4. **Apply:** `kubectl apply -k k8s/overlays/production` (or `make k8s-deploy OVERLAY=…` for a local build).
+4. **Apply:** `kubectl apply -k deploy/k8s/overlays/production` (or `make k8s-deploy OVERLAY=…` for a local build).
 
 ## Limits of this first version
 
 - **One replica each.** Every service keeps its data in SQLite on a ReadWriteOnce volume, so the Deployments use `replicas: 1` and the `Recreate` strategy. To scale Horizon or the apps, move them to a database server (e.g. PostgreSQL) first. Prisma makes that a configuration change for Horizon.
-- **Fake mail handler.** It's the development mail handler. The real one (real mailboxes) is described in [`plans/mail-handler-plan.md`](../plans/mail-handler-plan.md); it will hand over to `POST /inbox` the same way.
+- **Fake mail handler.** It's the development mail handler. The real one (real mailboxes) is described in [`docs/plans/mail-handler-plan.md`](../../docs/plans/mail-handler-plan.md); it will hand over to `POST /inbox` the same way.
 - **Backups:** back up the five volumes, or the databases after a move to a database server.

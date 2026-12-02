@@ -3,13 +3,13 @@
 #   make up     production-like images (what Kubernetes runs)
 #   make dev    development: your source mounted, code changes reload by themselves
 #   make down / logs / ps / reset
-# Creates docker/.env (secrets, API keys) the first time.
+# Creates deploy/docker/.env (secrets, API keys) the first time.
 set -u
-cd "$(dirname "$0")/.."
-BASE=(docker compose -f docker/docker-compose.yml --env-file docker/.env)
+cd "$(dirname "$0")/../.."
+BASE=(docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env)
 # Both files: describes every container and volume of either mode (for down, logs, reset).
-ALL=(docker compose -f docker/docker-compose.yml -f docker/docker-compose.dev.yml --env-file docker/.env)
-ENV_FILE=docker/.env
+ALL=(docker compose -f deploy/docker/docker-compose.yml -f deploy/docker/docker-compose.dev.yml --env-file deploy/docker/.env)
+ENV_FILE=deploy/docker/.env
 PORTS=(3000 8001 8002 8003 8004)
 
 need_docker() {
@@ -33,7 +33,7 @@ setup_env() {
     -e "s|^MAIL_API_KEY=.*|MAIL_API_KEY=hz_mail_$(random)|" \
     -e "s|^SESSION_SECRET=.*|SESSION_SECRET=$(random)|" \
     -e "s|^INBOX_TOKEN=.*|INBOX_TOKEN=$(random)|" \
-    docker/.env.example > "$ENV_FILE"
+    deploy/docker/.env.example > "$ENV_FILE"
 }
 
 # Our own containers may hold the ports (they are replaced); anything else is reported.
@@ -114,5 +114,5 @@ case "${1:-}" in
     read -r -p "This stops everything and DELETES all data (tasks, users, mails). Continue? [y/N] " a
     [ "$a" = "y" ] || [ "$a" = "Y" ] || { echo "Cancelled."; exit 0; }
     "${ALL[@]}" down -v ;;
-  *) echo "Usage: scripts/docker.sh setup|up|dev|down|logs|ps|reset (normally via make)"; exit 1 ;;
+  *) echo "Usage: deploy/docker/stack.sh setup|up|dev|down|logs|ps|reset (normally via make)"; exit 1 ;;
 esac

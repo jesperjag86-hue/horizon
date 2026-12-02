@@ -1,6 +1,6 @@
 # AI applications: HIRO, HIPPO and HORSE
 
-Three AI applications that read PDFs, report their tasks to the Horizon board, and let employees check and store the results. They follow the integration plan in [`../plans/ai-app-integration-plan.md`](../plans/ai-app-integration-plan.md).
+Three AI applications that read PDFs, report their tasks to the Horizon board, and let employees check and store the results. They follow the integration plan in [`../docs/plans/ai-app-integration-plan.md`](../docs/plans/ai-app-integration-plan.md).
 
 | App | Reads | Store means | Port |
 |---|---|---|---|
@@ -59,7 +59,7 @@ Never use demo mode in production: anyone can log in without a password.
 
 ## Fake mail handler (development)
 
-[`mailhandler/`](mailhandler/) stands in for the mail handler from [the plan](../plans/mail-handler-plan.md), so the whole chain can run on one machine: **mail in → routed → AI app reads → Horizon → a person validates**.
+[`mailhandler/`](mailhandler/) stands in for the mail handler from [the plan](../docs/plans/mail-handler-plan.md), so the whole chain can run on one machine: **mail in → routed → AI app reads → Horizon → a person validates**.
 
 - **Fake incoming mail:** about every `MAIL_EVERY_SECONDS` (30 s by default), it writes a realistic `.eml` mail with PDF attachments into its dev mailbox, `mailhandler/data/mailbox/new/`. The mix is:
 
@@ -99,7 +99,7 @@ In `make dev` the `ai-applications` folder is mounted into the containers, and e
 
 ## Settings
 
-All settings are environment variables. With `make up` / `make dev` they come from `docker/.env` via `docker/docker-compose.yml`. (Run on its own, an app also reads a `.env` file in its folder; real environment variables win.)
+All settings are environment variables. With `make up` / `make dev` they come from `deploy/docker/.env` via `deploy/docker/docker-compose.yml`. (Run on its own, an app also reads a `.env` file in its folder; real environment variables win.)
 
 | Variable | Default | What it is |
 |---|---|---|
@@ -121,7 +121,7 @@ All settings are environment variables. With `make up` / `make dev` they come fr
 
 ## Deploy
 
-**Everything at once:** `make up` in the project root builds and starts Horizon, the three AI apps and the mail handler with Docker Compose; `make k8s-deploy` deploys them to Kubernetes. See the [main README](../README.md#how-to-run) and [`k8s/README.md`](../k8s/README.md). The rest of this section is about running one app on its own.
+**Everything at once:** `make up` in the project root builds and starts Horizon, the three AI apps and the mail handler with Docker Compose; `make k8s-deploy` deploys them to Kubernetes. See the [main README](../README.md#how-to-run) and [`deploy/k8s/README.md`](../deploy/k8s/README.md). The rest of this section is about running one app on its own.
 
 **Hand-over by HTTP:** with `INBOX_TOKEN` set, each app accepts PDFs at `POST /inbox` (multipart: `files` = the PDF(s), `note` = the mail note as JSON, header `Authorization: Bearer <INBOX_TOKEN>`). The mail handler uses it when `HIRO_INBOX`, `HIPPO_INBOX` or `HORSE_INBOX` is an `http(s)://…/inbox` address, and writes to the folder otherwise. If an app can't be reached, the mail stays *Running* and is tried again.
 

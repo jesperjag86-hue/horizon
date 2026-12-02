@@ -102,7 +102,7 @@ So humans appear in exactly two places: **validation** (always) and **routing** 
 
 ## 8. Development version (built)
 
-A fake mail handler for development is in [`ai-applications/mailhandler/`](../ai-applications/README.md#fake-mail-handler-development). It covers sections 2–4 and part of 6:
+A fake mail handler for development is in [`ai-applications/mailhandler/`](../../ai-applications/README.md#fake-mail-handler-development). It covers sections 2–4 and part of 6:
 - **Fake mail:** it receives sample `.eml` mails in a mailbox folder.
 - **Routing:** it routes them with the rules in `routing.toml`.
 - **Hand-over:** it hands the PDFs to the apps' inbox folders, so HORSE gets its pair as one task.

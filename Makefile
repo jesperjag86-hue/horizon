@@ -6,14 +6,14 @@
 #   make test      run all tests
 #   make help      all commands
 
-COMPOSE     := docker compose -f docker/docker-compose.yml --env-file docker/.env
-DEV         := docker compose -f docker/docker-compose.yml -f docker/docker-compose.dev.yml --env-file docker/.env
+COMPOSE     := docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env
+DEV         := docker compose -f deploy/docker/docker-compose.yml -f deploy/docker/docker-compose.dev.yml --env-file deploy/docker/.env
 # A one-off container from the development images, with your source mounted
 RUN_HORIZON := $(DEV) run --rm --no-deps horizon
 RUN_PYTHON  := $(DEV) run --rm --no-deps hiro
 PY_PACKAGES := shared hiro hippo horse mailhandler
 
-OVERLAY   ?= k8s/overlays/local
+OVERLAY   ?= deploy/k8s/overlays/local
 NAMESPACE := horizon
 IMAGES    := horizon-dashboard horizon-dashboard-migrate horizon-hiro horizon-hippo horizon-horse horizon-mailhandler
 SECRET_KEYS := AUTH_SECRET SEED_ADMIN_PASSWORD DEMO_CONTROL_TOKEN INBOX_TOKEN SESSION_SECRET \
@@ -30,24 +30,24 @@ help: ## Show all commands
 
 ## Run
 up: ## Start everything with the production images (as in Kubernetes)
-	@bash scripts/docker.sh up
+	@bash deploy/docker/stack.sh up
 dev: ## Start everything for development: source mounted, code changes reload
-	@bash scripts/docker.sh dev
+	@bash deploy/docker/stack.sh dev
 down: ## Stop everything (data is kept)
-	@bash scripts/docker.sh down
+	@bash deploy/docker/stack.sh down
 logs: ## Follow the logs (one service: make logs s=hiro)
-	@bash scripts/docker.sh logs $(s)
+	@bash deploy/docker/stack.sh logs $(s)
 ps: ## Show the containers and their health
-	@bash scripts/docker.sh ps
+	@bash deploy/docker/stack.sh ps
 reset: ## Stop everything and DELETE all data (asks first)
-	@bash scripts/docker.sh reset
+	@bash deploy/docker/stack.sh reset
 shell: ## Open a shell in a running container: make shell s=horizon
 	@test -n "$(s)" || { echo "Which container? make shell s=horizon|hiro|hippo|horse|mailhandler"; exit 1; }
 	$(DEV) exec $(s) sh
 
 ## Develop (in Docker)
 env:
-	@bash scripts/docker.sh setup
+	@bash deploy/docker/stack.sh setup
 test: test-horizon test-python ## Run all tests
 test-horizon: env ## Run Horizon's tests
 	$(RUN_HORIZON) node_modules/.bin/vitest run
@@ -55,7 +55,7 @@ test-python: env ## Run the AI apps' and the mail handler's tests
 	$(RUN_PYTHON) sh -c 'for p in $(PY_PACKAGES); do echo "== $$p"; in-package $$p pytest -q || exit 1; done'
 typecheck: env ## Type-check Horizon
 	$(RUN_HORIZON) node_modules/.bin/tsc --noEmit
-migration: env ## Create a database migration after changing prisma/schema.prisma: make migration name=add_x
+migration: env ## Create a database migration after changing dashboard/prisma/schema.prisma: make migration name=add_x
 	@test -n "$(name)" || { echo "Give it a name: make migration name=add_priority"; exit 1; }
 	$(RUN_HORIZON) node_modules/.bin/prisma migrate dev --name $(name)
 	@echo "Created in prisma/migrations/. Run 'make dev' (or 'make up') to use it."
@@ -71,9 +71,9 @@ k8s-images: images ## Build the images and tag them :local for a local cluster
 	@for i in $(IMAGES); do docker tag $$i:latest $$i:local; done
 	@echo "Tagged: $(IMAGES:%=%:local)"
 	@echo "kind: load them with: for i in $(IMAGES); do kind load docker-image \$$i:local; done"
-k8s-secrets: env ## Write $(OVERLAY)/secrets.env from docker/.env (not in git)
+k8s-secrets: env ## Write $(OVERLAY)/secrets.env from deploy/docker/.env (not in git)
 	@: > $(OVERLAY)/secrets.env
-	@for k in $(SECRET_KEYS); do grep -E "^$$k=" docker/.env >> $(OVERLAY)/secrets.env || echo "$$k=" >> $(OVERLAY)/secrets.env; done
+	@for k in $(SECRET_KEYS); do grep -E "^$$k=" deploy/docker/.env >> $(OVERLAY)/secrets.env || echo "$$k=" >> $(OVERLAY)/secrets.env; done
 	@echo "Wrote $(OVERLAY)/secrets.env"
 k8s-deploy: k8s-images k8s-secrets ## Build, then deploy the overlay to the current kubectl context
 	kubectl apply -k $(OVERLAY)
