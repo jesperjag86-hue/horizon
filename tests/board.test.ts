@@ -74,6 +74,9 @@ describe("openTarget", () => {
     it("labels the button by status", () => {
     expect(openInAppLabel("HIRO", "READY")).toBe("Open in HIRO");
     expect(openInAppLabel("HIRO", "DONE")).toBe("View in HIRO");
+    // The mail handler's "Needs routing" tasks
+    expect(openInAppLabel("MAIL", "READY")).toBe("Route mail");
+    expect(openInAppLabel("MAIL", "DONE")).toBe("View mail");
   });
 });
 

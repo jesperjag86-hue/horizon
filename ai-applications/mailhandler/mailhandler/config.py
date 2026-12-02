@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import os
+import secrets
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from aiapp_core.config import User, _parse_users
 
 APPS = ("HIRO", "HIPPO", "HORSE")
 
@@ -36,12 +39,24 @@ class Settings:
     inboxes: dict[str, Path]
     routing_file: Path
     poll_seconds: float
+    # Web page and Horizon ("Needs routing" tasks)
+    port: int = 8004
+    public_url: str = "http://localhost:8004"
+    db_path: Path = Path("./data/mailhandler.db")
+    horizon_url: str | None = None
+    horizon_api_key: str | None = None
+    users: dict[str, User] = field(default_factory=dict)
+    session_secret: str = ""
+    # Demo mode: one-click login, and Horizon's demo controls (pause, new mail, reset)
+    demo_mode: bool = False
+    demo_control_token: str | None = None
 
     @property
     def new_dir(self) -> Path:
         return self.mailbox_dir / "new"
 
     def ensure_dirs(self) -> None:
+        self.db_path.parent.mkdir(parents=True, exist_ok=True)
         for name in ("new", "processed", "needs-routing", "rejected"):
             (self.mailbox_dir / name).mkdir(parents=True, exist_ok=True)
         for inbox in self.inboxes.values():
@@ -57,4 +72,13 @@ class Settings:
             inboxes={app: Path(e.get(f"{app}_INBOX", f"../{app.lower()}/data/inbox")).resolve() for app in APPS},
             routing_file=Path(e.get("ROUTING_FILE", "./routing.toml")).resolve(),
             poll_seconds=float(e.get("POLL_SECONDS", "2")),
+            port=int(e.get("PORT", "8004")),
+            public_url=e.get("PUBLIC_URL", f"http://localhost:{e.get('PORT', '8004')}").rstrip("/"),
+            db_path=Path(e.get("DB_PATH", str(Path(e.get("MAILBOX_DIR", "./data/mailbox")).parent / "mailhandler.db"))).resolve(),
+            horizon_url=(e.get("HORIZON_URL") or "").rstrip("/") or None,
+            horizon_api_key=e.get("HORIZON_API_KEY") or None,
+            users=_parse_users(e.get("APP_USERS", "")),
+            session_secret=e.get("SESSION_SECRET") or secrets.token_urlsafe(32),
+            demo_mode=e.get("DEMO_MODE", "false").lower() == "true",
+            demo_control_token=e.get("DEMO_CONTROL_TOKEN") or None,
         )

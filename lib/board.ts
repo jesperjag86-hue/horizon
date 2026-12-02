@@ -98,6 +98,7 @@ export function withDemoUser(url: string, email: string): string {
 
 /** Button text for going to the AI app: store a ready result, or view a stored one. */
 export function openInAppLabel(app: string, status: string): string {
+  if (app === "MAIL") return status === "DONE" ? "View mail" : "Route mail"; // the mail handler's "Needs routing"
   return status === "DONE" ? `View in ${app}` : `Open in ${app}`;
 }
 

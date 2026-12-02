@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
-import { AI_APPS } from "@/lib/constants";
+import { TASK_APPS } from "@/lib/constants";
 import { COLUMNS, groupIntoColumns, type TaskColor } from "@/lib/board";
 import { loadTasks, toBoardTask } from "@/lib/boardTasks";
 import { isDemoMode } from "@/lib/demoMode";
@@ -31,7 +31,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   if (!session?.user) redirect("/login");
 
   const params = await searchParams;
-  const appFilter = AI_APPS.find((a) => a === params.app);
+  const appFilter = TASK_APPS.find((a) => a === params.app);
   const showAllCompleted = params.view === "completed";
   const now = new Date();
   const demo = isDemoMode();
@@ -81,7 +81,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
             <Link href={href({ app: null })} className={pill(!appFilter)}>
               All apps
             </Link>
-            {AI_APPS.map((a) => (
+            {TASK_APPS.map((a) => (
               <Link key={a} href={href({ app: a })} className={pill(appFilter === a)}>
                 {a}
               </Link>

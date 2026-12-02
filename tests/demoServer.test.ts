@@ -56,7 +56,9 @@ describe("demo mode: Horizon passes the demo controls on to the AI apps", () => 
       "http://horse.test": "down",
     });
     const [hiro, hippo, horse] = demoApps();
-    expect(await callDemoApp(hiro, "pause", { fetchFn })).toEqual({ app: "HIRO", ok: true, paused: true, started: undefined });
+    expect(await callDemoApp(hiro, "pause", { fetchFn })).toEqual({
+      app: "HIRO", url: "http://hiro.test", ok: true, paused: true, started: undefined,
+    });
     expect(await callDemoApp(hippo, "status", { fetchFn })).toMatchObject({ ok: false, error: "wrong DEMO_CONTROL_TOKEN" });
     expect(await callDemoApp(horse, "status", { fetchFn })).toMatchObject({ ok: false, error: "not reachable" });
     expect(calls[0]).toEqual({ url: "http://hiro.test/demo/pause", method: "POST", token: "secret" });

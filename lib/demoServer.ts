@@ -53,6 +53,7 @@ export function demoApps(raw: string | undefined = process.env.DEMO_AI_APPS): De
 
 export type DemoAppReply = {
   app: string;
+  url?: string;
   ok: boolean;
   paused?: boolean;
   started?: string | string[] | null;
@@ -77,12 +78,12 @@ export async function callDemoApp(
     if (!res.ok) {
       const reason =
         res.status === 403 ? "wrong DEMO_CONTROL_TOKEN" : res.status === 404 ? "not in demo mode" : `HTTP ${res.status}`;
-      return { app: app.name, ok: false, error: reason };
+      return { app: app.name, url: app.url, ok: false, error: reason };
     }
     const body = (await res.json()) as { paused?: boolean; started?: string | string[] | null };
-    return { app: app.name, ok: true, paused: body.paused, started: body.started };
+    return { app: app.name, url: app.url, ok: true, paused: body.paused, started: body.started };
   } catch {
-    return { app: app.name, ok: false, error: "not reachable" };
+    return { app: app.name, url: app.url, ok: false, error: "not reachable" };
   }
 }
 

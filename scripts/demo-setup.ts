@@ -5,7 +5,7 @@
  *   npm run demo:setup -- --real   # real mode (the apps read PDFs you drop in)
  *   npm run demo:setup -- --force  # also overwrite existing ai-applications/<app>/.env
  *
- * For each AI app (HIRO, HIPPO, HORSE) it:
+ * For each AI app (HIRO, HIPPO, HORSE) and the mail handler (MAIL) it:
  *   - creates a new API key in Horizon's database (like Admin -> Regenerate API key),
  *   - writes ai-applications/<app>/.env from its .env.example, with that key,
  *     a session secret, and the demo settings.
@@ -22,7 +22,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
 import { generateApiKey, hashApiKey } from "../lib/apiKey";
-import { AI_APPS } from "../lib/constants";
+import { TASK_APPS } from "../lib/constants";
 
 const db = new PrismaClient();
 const args = process.argv.slice(2);
@@ -32,7 +32,9 @@ const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "..")
 const appsDir = process.env.AI_APPS_DIR ?? path.join(root, "ai-applications");
 const horizonEnv = process.env.HORIZON_ENV_FILE ?? path.join(root, ".env");
 
-const PORTS: Record<string, number> = { HIRO: 8001, HIPPO: 8002, HORSE: 8003 };
+const PORTS: Record<string, number> = { HIRO: 8001, HIPPO: 8002, HORSE: 8003, MAIL: 8004 };
+/** Folder in ai-applications/ for each sender of tasks. */
+const FOLDERS: Record<string, string> = { HIRO: "hiro", HIPPO: "hippo", HORSE: "horse", MAIL: "mailhandler" };
 
 /** Sets KEY=value in an env file's text: replaces the line if present, else appends it. */
 export function setEnv(text: string, key: string, value: string): string {
@@ -53,21 +55,21 @@ async function main() {
   horizon = setEnv(
     horizon,
     "DEMO_AI_APPS",
-    AI_APPS.map((a) => `${a}=http://localhost:${PORTS[a]}`).join(","),
+    TASK_APPS.map((a) => `${a}=http://localhost:${PORTS[a]}`).join(","),
   );
   horizon = setEnv(horizon, "DEMO_CONTROL_TOKEN", token);
   writeFileSync(horizonEnv, horizon);
   console.log(`Horizon .env: DEMO_MODE=${demo}, DEMO_AI_APPS and DEMO_CONTROL_TOKEN set`);
 
   // --- each AI app ---
-  for (const name of AI_APPS) {
-    const dir = path.join(appsDir, name.toLowerCase());
+  for (const name of TASK_APPS) {
+    const dir = path.join(appsDir, FOLDERS[name]);
     const envFile = path.join(dir, ".env");
     if (existsSync(envFile) && !force) {
       let text = readFileSync(envFile, "utf8");
       text = setEnv(text, "DEMO_MODE", demo ? "true" : "false");
       text = setEnv(text, "DEMO_CONTROL_TOKEN", token);
-      text = setEnv(text, "DEMO_NEW_TASK_SECONDS", "0");
+      if (name !== "MAIL") text = setEnv(text, "DEMO_NEW_TASK_SECONDS", "0");
       writeFileSync(envFile, text);
       console.log(`${name}: .env exists - kept its API key, set DEMO_MODE=${demo} and the demo token`);
       continue;
@@ -84,7 +86,7 @@ async function main() {
     text = setEnv(text, "DEMO_MODE", demo ? "true" : "false");
     text = setEnv(text, "DEMO_CONTROL_TOKEN", token);
     // The fake mail handler delivers the documents, so the app does not feed itself.
-    text = setEnv(text, "DEMO_NEW_TASK_SECONDS", "0");
+    if (name !== "MAIL") text = setEnv(text, "DEMO_NEW_TASK_SECONDS", "0");
     writeFileSync(envFile, text);
     console.log(`${name}: new API key created in Horizon, ${path.relative(root, envFile)} written`);
   }

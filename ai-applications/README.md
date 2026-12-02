@@ -71,13 +71,19 @@ Never use demo mode in production: anyone can log in without a password.
 - **Routing:** the rules in [`mailhandler/routing.toml`](mailhandler/routing.toml), in the plan's order: receiving address, known sender, two versions of a policy, keywords. There is no AI classification in the dev version: what the rules can't decide goes to `needs-routing/`.
 - **Delivery:** each PDF is written into the right app's inbox folder, `hiro/data/inbox` and so on. HORSE gets a folder with both PDFs. Files appear complete or not at all.
 - **Filing:** handled mails move to `processed/`, `needs-routing/` or `rejected/`. Every decision is logged in `routing-log.jsonl`, with time, sender, outcome, reason, app and files.
+- **The mailbox page (http://localhost:8004):**
+  - every mail with sender, subject, attachments, where it went and why
+  - counts, including the share routed automatically
+  - a **Needs routing** tab
+- **"Needs routing" in Horizon:** a mail the rules can't route becomes a green **MAIL** card on the Horizon board, with **Route mail ↗**. That opens the mail on the mail handler's page, with buttons for **HIRO**, **HIPPO** and **HORSE** (HORSE only for two PDFs), and **Not relevant**. The chosen app gets the PDFs, and the card moves to Completed with who routed it.
+- **Demo mode:** one-click login and the `demo_user` link from Horizon work as in the AI apps. Horizon's demo controls reach the mail handler too: **Pause** stops the fake mail, **New task now** may send a new mail, and **Reset demo** empties the mailbox.
 
 `npm run demo:start` starts the mail handler with Horizon and the apps. With the mail handler delivering the documents, the apps don't feed themselves (`DEMO_NEW_TASK_SECONDS=0`). **New task now** on the board still works. To run it on its own:
 
 ```bash
 cd ai-applications/mailhandler
-uv run mailhandler        # settings: .env.example (copy to .env to change)
-uv run pytest             # 16 tests: every kind of mail, each rule, the hand-over to the apps
+uv run mailhandler        # http://localhost:8004 - settings: .env (created by npm run demo:setup)
+uv run pytest             # 20 tests: every kind of mail, each rule, hand-over, needs routing, the page
 ```
 
 ## Run locally

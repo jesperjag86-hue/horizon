@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 if ! command -v uv >/dev/null 2>&1; then
   echo "uv is needed for the AI applications: https://docs.astral.sh/uv/ (brew install uv)"; exit 1
 fi
-for app in hiro hippo horse; do
+for app in hiro hippo horse mailhandler; do
   if [ ! -f "ai-applications/$app/.env" ]; then
     echo "ai-applications/$app/.env is missing. Run 'npm run demo:setup' first."; exit 1
   fi
@@ -39,13 +39,7 @@ start HORIZON 3000 npm run dev
 start HIRO  8001 bash -c "cd ai-applications/hiro  && exec uv run -q hiro"
 start HIPPO 8002 bash -c "cd ai-applications/hippo && exec uv run -q hippo"
 start HORSE 8003 bash -c "cd ai-applications/horse && exec uv run -q horse"
-# The fake mail handler has no port: start it unless it is already running.
-if pgrep -f "bin/mailhandler" >/dev/null 2>&1; then
-  echo "[MAIL] the mail handler is already running, not starting it"
-else
-  ( bash -c "cd ai-applications/mailhandler && exec uv run -q mailhandler" 2>&1 | sed -u "s/^/[MAIL] /" ) &
-  pids+=($!)
-fi
+start MAIL  8004 bash -c "cd ai-applications/mailhandler && exec uv run -q mailhandler"
 
 cat <<MSG
 
@@ -53,8 +47,7 @@ cat <<MSG
   HIRO     http://localhost:8001
   HIPPO    http://localhost:8002
   HORSE    http://localhost:8003
-  MAIL     fake mail handler: a new mail about every 30 s → the apps' inboxes
-           (mailbox: ai-applications/mailhandler/data/mailbox)
+  MAIL     http://localhost:8004  (fake mail handler: a new mail about every 30 s → the apps' inboxes)
   Press Ctrl+C to stop everything this script started.
 
 MSG

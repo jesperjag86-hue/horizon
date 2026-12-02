@@ -227,6 +227,7 @@
 (() => {
   // lib/constants.ts
   var AI_APPS = ["HIRO", "HIPPO", "HORSE"];
+  var TASK_APPS = [...AI_APPS, "MAIL"];
 
   // lib/demoData.ts
   var DAY = 24 * 60 * 60 * 1e3;
@@ -444,6 +445,7 @@
     return `${base}${sep}demo_user=${encodeURIComponent(email)}${hash ? `#${hash}` : ""}`;
   }
   function openInAppLabel(app, status) {
+    if (app === "MAIL") return status === "DONE" ? "View mail" : "Route mail";
     return status === "DONE" ? `View in ${app}` : `Open in ${app}`;
   }
   function timeAgo(date, now2 = Date.now()) {

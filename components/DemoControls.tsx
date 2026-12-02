@@ -117,7 +117,17 @@ export function DemoControls() {
                     {!a.ok && <span className="text-red-700">({a.error})</span>}
                   </span>
                 ))
-              ) : (
+              ) : null}
+              {pulse.configured && pulse.apps.some((a) => a.app === "MAIL" && a.url) ? (
+                <a
+                  href={pulse.apps.find((a) => a.app === "MAIL")!.url + "/"}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="ml-1 rounded-md border border-slate-300 bg-white px-2 py-0.5 text-slate-800 hover:bg-slate-50"
+                >
+                  Mailbox ↗
+                </a>
+              ) : pulse.configured ? null : (
                 <span className="text-red-700">none configured (set DEMO_AI_APPS)</span>
               )}
             </span>

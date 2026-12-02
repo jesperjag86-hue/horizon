@@ -110,9 +110,10 @@ A fake mail handler for development is in [`ai-applications/mailhandler/`](../ai
 - **Allowed senders:** mail from other senders is rejected.
 - **Log:** every decision is logged in `routing-log.jsonl`. That gives the measurements for to-do step 9.
 
+It also has the "Needs routing" part (step 4): a mailbox page, a `MAIL` task in Horizon for each mail it can't route, and a page where a person picks the app.
+
 Still to do for the real version:
 - real mailboxes (step 1)
-- the "Needs routing" task in Horizon with its page (step 4)
 - source tracing in the apps (step 5)
 - AI classification (step 6)
 - virus scan and retention (step 7)

@@ -52,8 +52,8 @@ Results are checked and stored in the AI app that made them, not in Horizon. Cli
 | Horizon (the board) | this folder | ✅ built |
 | HIRO, HIPPO, HORSE (the AI apps) | [`ai-applications/`](ai-applications/README.md) | ✅ built (Claude reading, or dummy data) |
 | Integration plan for the AI app teams | [`plans/ai-app-integration-plan.md`](plans/ai-app-integration-plan.md) | ✅ written |
-| Mail handler: fake version for development (sample mails, routing rules, hand-over to the apps) | [`ai-applications/mailhandler/`](ai-applications/README.md#fake-mail-handler-development) | ✅ built |
-| Mail handler: real mailboxes, "Needs routing" in Horizon, AI classification | [`plans/mail-handler-plan.md`](plans/mail-handler-plan.md) | 📝 to do |
+| Mail handler: fake version for development (sample mails, routing rules, hand-over to the apps, mailbox page, "Needs routing" in Horizon) | [`ai-applications/mailhandler/`](ai-applications/README.md#fake-mail-handler-development) | ✅ built |
+| Mail handler: real mailboxes, AI classification, virus scan | [`plans/mail-handler-plan.md`](plans/mail-handler-plan.md) | 📝 to do |
 
 ## To do
 

@@ -9,7 +9,7 @@ import "dotenv/config";
 import bcrypt from "bcryptjs";
 import { PrismaClient } from "@prisma/client";
 import { generateApiKey, hashApiKey } from "../lib/apiKey";
-import { AI_APPS } from "../lib/constants";
+import { TASK_APPS } from "../lib/constants";
 import { DEMO_PASSWORD, DEMO_USERS } from "../lib/demoData";
 import { ensureDemoUsers } from "../lib/demoServer";
 
@@ -28,7 +28,7 @@ async function main() {
   console.log(`Admin user: ${admin.email}`);
 
   const newKeys: Record<string, string> = {};
-  for (const name of AI_APPS) {
+  for (const name of TASK_APPS) {
     const existing = await db.aiApp.findUnique({ where: { name } });
     if (existing) continue;
     const key = generateApiKey(name);

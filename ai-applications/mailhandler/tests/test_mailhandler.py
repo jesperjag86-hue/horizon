@@ -12,19 +12,26 @@ from aiapp_core.pdfgen import settle
 from aiapp_core.reader import pdf_title
 from mailhandler.config import Rules, Settings
 from mailhandler.fakemail import MIX, deliver_fake_mail, make_mail
-from mailhandler.handler import handle_mailbox
+from mailhandler.service import MailHandler
+from aiapp_core.testing import FakeHorizon
 from mailhandler.router import Attachment, is_pair, route
 
 RULES = Rules.load(Path(__file__).parent.parent / "routing.toml")
 
 
-def settings(tmp_path: Path) -> Settings:
+def settings(tmp_path: Path, **extra: str) -> Settings:
     s = Settings.from_env({
         "MAILBOX_DIR": str(tmp_path / "mailbox"),
         "HIRO_INBOX": str(tmp_path / "hiro"), "HIPPO_INBOX": str(tmp_path / "hippo"), "HORSE_INBOX": str(tmp_path / "horse"),
+        "PUBLIC_URL": "http://mail.test", "HORIZON_URL": "http://horizon.test", "HORIZON_API_KEY": "hz_mail",
+        "APP_USERS": "anna@horizon.demo|Anna Jensen|demo", "SESSION_SECRET": "x", **extra,
     })
     s.ensure_dirs()
     return s
+
+
+def handle_mailbox(s: Settings, rules: Rules, fake: FakeHorizon | None = None):
+    return MailHandler(s, rules, fake or FakeHorizon()).handle_mailbox()
 
 
 def mail(sender: str, to: str, subject: str, files: list[str]) -> EmailMessage:
@@ -102,7 +109,7 @@ def test_mailbox_to_the_apps_inboxes(tmp_path: Path):
     for kind in MIX:
         deliver_fake_mail(s.new_dir, rand, kind=kind)
     handled = handle_mailbox(s, RULES)
-    assert sorted(h.decision.outcome for h in handled) == sorted(
+    assert sorted(h.status for h in handled) == sorted(
         ["routed", "routed", "routed", "needs-routing", "rejected"])
 
     # The mails are filed, and nothing is left in new/
@@ -140,4 +147,90 @@ def test_a_broken_mail_is_moved_aside(tmp_path: Path):
     # A mail without parseable headers or attachments cannot be routed automatically.
     assert not list(s.new_dir.glob("*.eml"))
     assert (s.mailbox_dir / "needs-routing" / "broken.eml").exists() or (s.mailbox_dir / "rejected" / "broken.eml").exists()
-    assert all(h.decision.outcome != "routed" for h in handled)
+    assert all(h.status != "routed" for h in handled)
+
+
+# ---------- "Needs routing": a task in Horizon, routed by a person on the mail handler's page ----------
+
+def test_unclear_mail_becomes_a_needs_routing_task_in_horizon(tmp_path: Path):
+    s = settings(tmp_path)
+    fake = FakeHorizon()
+    mh = MailHandler(s, RULES, fake)
+    deliver_fake_mail(s.new_dir, random.Random(2), kind="unclear")
+    deliver_fake_mail(s.new_dir, random.Random(2), kind="invoice")
+    mails = mh.handle_mailbox()
+
+    unclear = next(m for m in mails if m.status == "needs-routing")
+    # Only the unclear mail goes to Horizon; routed mails reach Horizon through the AI apps.
+    assert len(fake.calls) == 1
+    method, url, body = fake.calls[0]
+    assert (method, url) == ("POST", "http://horizon.test/api/v1/tasks")
+    assert body["externalId"] == f"mail-{unclear.id}" and body["status"] == "READY"
+    assert body["resultUrl"] == f"http://mail.test/mails/{unclear.id}"
+    assert body["title"] == "Scanned documents"
+
+
+def test_routing_by_hand_hands_over_the_pdf_and_completes_the_task(tmp_path: Path):
+    s = settings(tmp_path)
+    fake = FakeHorizon()
+    mh = MailHandler(s, RULES, fake)
+    deliver_fake_mail(s.new_dir, random.Random(4), kind="unclear")
+    mail = mh.handle_mailbox()[0]
+
+    with pytest.raises(ValueError, match="HORSE compares two PDFs"):
+        mh.route_by_hand(mail.id, "HORSE", "anna@horizon.demo")
+    done = mh.route_by_hand(mail.id, "HIPPO", "anna@horizon.demo")
+    mh.horizon.flush()
+
+    assert done.status == "routed-by-hand" and done.apps == ["HIPPO"] and done.handled_by == "anna@horizon.demo"
+    assert [p.name for p in (tmp_path / "hippo").glob("*.pdf")] == mail.attachments
+    assert fake.calls[-1][2] == {"status": "DONE", "completedBy": "anna@horizon.demo"}
+    assert (s.mailbox_dir / "processed" / f"{mail.id}.eml").exists()
+    with pytest.raises(ValueError):
+        mh.route_by_hand(mail.id, "HIRO", "anna@horizon.demo")  # already routed
+    assert mh.stats()["by_hand"] == 1
+
+
+def test_not_relevant_completes_the_task_without_handing_anything_over(tmp_path: Path):
+    s = settings(tmp_path)
+    fake = FakeHorizon()
+    mh = MailHandler(s, RULES, fake)
+    deliver_fake_mail(s.new_dir, random.Random(5), kind="unclear")
+    mail = mh.handle_mailbox()[0]
+    done = mh.route_by_hand(mail.id, None, "anna@horizon.demo")
+    mh.horizon.flush()
+    assert done.status == "dismissed" and not list((tmp_path / "hiro").glob("*.pdf"))
+    assert fake.calls[-1][2]["status"] == "DONE"
+
+
+# ---------- the web page ----------
+
+def test_mailbox_page_and_routing_through_the_page(tmp_path: Path):
+    from fastapi.testclient import TestClient
+    from mailhandler.web import create_app
+
+    s = settings(tmp_path, DEMO_MODE="true", DEMO_CONTROL_TOKEN="t")
+    fake = FakeHorizon()
+    app = create_app(s, RULES, sender=fake, start_loop=False)
+    deliver_fake_mail(s.new_dir, random.Random(6), kind="unclear")
+    deliver_fake_mail(s.new_dir, random.Random(6), kind="renewal")
+    app.state.mh.handle_mailbox()
+    unclear = next(m for m in app.state.mh.list() if m.status == "needs-routing")
+
+    with TestClient(app) as client:
+        assert client.get("/", follow_redirects=False).status_code == 303  # login needed
+        # The link from Horizon logs the demo user in and opens the mail at once.
+        r = client.get(f"/mails/{unclear.id}?demo_user=anna@horizon.demo", follow_redirects=False)
+        assert r.headers["location"] == f"/mails/{unclear.id}"
+        page = client.get(f"/mails/{unclear.id}").text
+        assert "Which AI app should handle this mail?" in page and "Not relevant" in page
+        box = client.get("/").text
+        assert "Needs routing" in box and "HORSE" in box and "Renewal:" in box
+        client.post(f"/mails/{unclear.id}/route", data={"app_name": "HIRO"})
+        assert "Routed to HIRO by anna@horizon.demo" in client.get(f"/mails/{unclear.id}").text
+        # Demo controls from Horizon
+        assert client.post("/demo/new-task", headers={"x-demo-token": "t"}).json()["started"]
+        assert client.post("/demo/pause", headers={"x-demo-token": "wrong"}).status_code == 403
+        client.post("/demo/reset", headers={"x-demo-token": "t"})
+        assert app.state.mh.list() == []
+        assert client.get("/health").json()["app"] == "MAIL"

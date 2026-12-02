@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block head %}<meta http-equiv="refresh" content="5">{% endblock %}
+{% block content %}
+<h1>Mailbox</h1>
+<div class="stats">
+  <div class="stat"><b>{{ stats.total }}</b><span class="muted">mails received</span></div>
+  <div class="stat"><b>{{ stats.routed }}</b><span class="muted">routed automatically</span></div>
+  <div class="stat"><b>{{ stats.needs_routing }}</b><span class="muted">need routing</span></div>
+  <div class="stat"><b>{{ stats.by_hand }}</b><span class="muted">handled by hand</span></div>
+  <div class="stat"><b>{{ stats.rejected }}</b><span class="muted">rejected</span></div>
+  <div class="stat"><b>{% if stats.auto_share is not none %}{{ stats.auto_share }}%{% else %}–{% endif %}</b><span class="muted">routed automatically (of accepted)</span></div>
+</div>
+<p class="tabs">
+  <a href="/" class="{% if show == 'all' %}on{% endif %}">All mail</a>
+  <a href="/?show=needs-routing" class="{% if show == 'needs-routing' %}on{% endif %}">Needs routing ({{ stats.needs_routing }})</a>
+  <span class="muted" style="font-size:13px">{% if settings.generate_mail %}{% if paused %}Fake incoming mail is paused.{% else %}A fake mail arrives about every {{ settings.mail_every_seconds|int }} s.{% endif %}{% endif %} The page refreshes every 5 s.</span>
+</p>
+{% if mails %}
+<table>
+  <tr><th>Received</th><th>From</th><th>Subject</th><th>Attachments</th><th>What happened</th></tr>
+  {% for m in mails %}
+  <tr>
+    <td class="muted" style="white-space:nowrap">{{ m.received_at | when }}</td>
+    <td>{{ m.sender }}</td>
+    <td><a href="/mails/{{ m.id }}">{{ m.subject or "(no subject)" }}</a></td>
+    <td class="muted">{{ m.attachments | join(", ") or "—" }}</td>
+    <td>
+      <span class="pill {{ status[m.status][1] }}">{{ status[m.status][0] }}</span>
+      {% for a in m.apps %}<span class="app">{{ a }}</span>{% endfor %}
+      <div class="muted" style="font-size:12px;margin-top:3px">{{ m.reason }}</div>
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+{% else %}
+<p class="box muted">No mail yet.{% if settings.generate_mail %} The first fake mail arrives in a few seconds.{% endif %}</p>
+{% endif %}
+{% endblock %}
