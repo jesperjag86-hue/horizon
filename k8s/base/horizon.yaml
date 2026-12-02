@@ -1,0 +1,98 @@
+# Horizon, the dashboard. One replica: its SQLite database lives on the PVC
+# (ReadWriteOnce). For more replicas, move to PostgreSQL first.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: horizon-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: horizon
+  labels: { app.kubernetes.io/name: horizon }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }   # never two pods on the same SQLite volume
+  selector:
+    matchLabels: { app.kubernetes.io/name: horizon }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: horizon }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000          # "node" in the image
+        runAsGroup: 1000
+        fsGroup: 1000            # makes the PVC writable for that user
+        seccompProfile: { type: RuntimeDefault }
+      # Before the server starts: migrations + first-start data (admin, demo
+      # accounts, the apps' API keys). Safe to run on every start.
+      initContainers:
+        - name: migrate
+          image: horizon-dashboard-migrate
+          env:
+            - { name: SEED_ADMIN_EMAIL, valueFrom: { configMapKeyRef: { name: horizon-config, key: SEED_ADMIN_EMAIL } } }
+            - { name: SEED_ADMIN_PASSWORD, valueFrom: { secretKeyRef: { name: horizon-secrets, key: SEED_ADMIN_PASSWORD } } }
+            - { name: DEMO_MODE, valueFrom: { configMapKeyRef: { name: horizon-config, key: DEMO_MODE } } }
+            - { name: HIRO_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: HIRO_API_KEY } } }
+            - { name: HIPPO_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: HIPPO_API_KEY } } }
+            - { name: HORSE_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: HORSE_API_KEY } } }
+            - { name: MAIL_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: MAIL_API_KEY } } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      containers:
+        - name: horizon
+          image: horizon-dashboard
+          ports: [{ name: http, containerPort: 3000 }]
+          env:
+            - { name: AUTH_SECRET, valueFrom: { secretKeyRef: { name: horizon-secrets, key: AUTH_SECRET } } }
+            - { name: DEMO_MODE, valueFrom: { configMapKeyRef: { name: horizon-config, key: DEMO_MODE } } }
+            - { name: DEMO_CONTROL_TOKEN, valueFrom: { secretKeyRef: { name: horizon-secrets, key: DEMO_CONTROL_TOKEN } } }
+            # Inside the cluster Horizon reaches the apps by service name...
+            - { name: DEMO_AI_APPS, value: "HIRO=http://hiro:8001,HIPPO=http://hippo:8002,HORSE=http://horse:8003,MAIL=http://mailhandler:8004" }
+            # ...and the browser reaches the mail handler through the ingress.
+            - { name: DEMO_MAILBOX_URL, valueFrom: { configMapKeyRef: { name: horizon-config, key: MAIL_PUBLIC_URL } } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+            - { name: next-cache, mountPath: /app/.next/cache }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          readinessProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/health, port: http }
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 768Mi }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: horizon-data }
+        - { name: tmp, emptyDir: {} }
+        - { name: next-cache, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: horizon
+spec:
+  selector: { app.kubernetes.io/name: horizon }
+  ports: [{ name: http, port: 3000, targetPort: http }]

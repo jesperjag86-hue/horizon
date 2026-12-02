@@ -1,0 +1,51 @@
+# A local cluster (Docker Desktop Kubernetes, kind, minikube) with ingress-nginx.
+#   make k8s-deploy        (builds the images, creates secrets.env, applies this overlay)
+# *.localtest.me always resolves to 127.0.0.1, so no /etc/hosts changes are needed.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: horizon
+resources:
+  - ../../base
+
+configMapGenerator:
+  - name: horizon-config
+    literals:
+      - DEMO_MODE=true
+      - SEED_ADMIN_EMAIL=admin@horizon.local
+      - AI_READER=auto
+      - MAIL_EVERY_SECONDS=30
+      - MAIL_PROCESSING_SECONDS=5
+      # How browsers reach each service (through the ingress)
+      - HORIZON_PUBLIC_URL=http://horizon.localtest.me
+      - HIRO_PUBLIC_URL=http://hiro.localtest.me
+      - HIPPO_PUBLIC_URL=http://hippo.localtest.me
+      - HORSE_PUBLIC_URL=http://horse.localtest.me
+      - MAIL_PUBLIC_URL=http://mail.localtest.me
+
+secretGenerator:
+  - name: horizon-secrets
+    # Not in git. `make k8s-secrets` creates it from docker/.env (same keys).
+    envs: [secrets.env]
+
+# Images built locally (make k8s-images); the cluster must not try to pull them.
+images:
+  - { name: horizon-dashboard, newTag: local }
+  - { name: horizon-dashboard-migrate, newTag: local }
+  - { name: horizon-hiro, newTag: local }
+  - { name: horizon-hippo, newTag: local }
+  - { name: horizon-horse, newTag: local }
+  - { name: horizon-mailhandler, newTag: local }
+
+patches:
+  - target: { kind: Deployment }
+    patch: |-
+      - op: add
+        path: /spec/template/metadata/annotations
+        value: { horizon/overlay: local }
+  - target: { kind: Ingress, name: horizon }
+    patch: |-
+      - { op: replace, path: /spec/rules/0/host, value: horizon.localtest.me }
+      - { op: replace, path: /spec/rules/1/host, value: hiro.localtest.me }
+      - { op: replace, path: /spec/rules/2/host, value: hippo.localtest.me }
+      - { op: replace, path: /spec/rules/3/host, value: horse.localtest.me }
+      - { op: replace, path: /spec/rules/4/host, value: mail.localtest.me }

@@ -31,12 +31,18 @@ class Rules:
         )
 
 
+def _target(value: str) -> Path | str:
+    """A folder, or an http(s) address of an app's POST /inbox."""
+    return value.rstrip("/") if value.startswith(("http://", "https://")) else Path(value).resolve()
+
+
 @dataclass(frozen=True)
 class Settings:
     generate_mail: bool
     mail_every_seconds: float
     mailbox_dir: Path
-    inboxes: dict[str, Path]
+    # Per app: its inbox folder, or the http address of its POST /inbox (Kubernetes).
+    inboxes: dict[str, Path | str]
     routing_file: Path
     poll_seconds: float
     # How long a new mail shows as "Processing" before it is routed and moved.
@@ -53,6 +59,7 @@ class Settings:
     # Demo mode: one-click login, and Horizon's demo controls (pause, new mail, reset)
     demo_mode: bool = False
     demo_control_token: str | None = None
+    inbox_token: str | None = None  # for the apps' POST /inbox
 
     @property
     def new_dir(self) -> Path:
@@ -63,7 +70,8 @@ class Settings:
         for name in ("new", "processed", "needs-routing", "rejected"):
             (self.mailbox_dir / name).mkdir(parents=True, exist_ok=True)
         for inbox in self.inboxes.values():
-            inbox.mkdir(parents=True, exist_ok=True)
+            if isinstance(inbox, Path):
+                inbox.mkdir(parents=True, exist_ok=True)
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> "Settings":
@@ -72,7 +80,7 @@ class Settings:
             generate_mail=e.get("GENERATE_MAIL", "true").lower() == "true",
             mail_every_seconds=float(e.get("MAIL_EVERY_SECONDS", "30")),
             mailbox_dir=Path(e.get("MAILBOX_DIR", "./data/mailbox")).resolve(),
-            inboxes={app: Path(e.get(f"{app}_INBOX", f"../{app.lower()}/data/inbox")).resolve() for app in APPS},
+            inboxes={app: _target(e.get(f"{app}_INBOX", f"../{app.lower()}/data/inbox")) for app in APPS},
             routing_file=Path(e.get("ROUTING_FILE", "./routing.toml")).resolve(),
             poll_seconds=float(e.get("POLL_SECONDS", "2")),
             processing_seconds=float(e.get("MAIL_PROCESSING_SECONDS", "5")),
@@ -86,4 +94,5 @@ class Settings:
             session_secret=e.get("SESSION_SECRET") or secrets.token_urlsafe(32),
             demo_mode=e.get("DEMO_MODE", "false").lower() == "true",
             demo_control_token=e.get("DEMO_CONTROL_TOKEN") or None,
+            inbox_token=e.get("INBOX_TOKEN") or None,
         )

@@ -302,3 +302,40 @@ def test_the_note_is_not_mistaken_for_a_file_to_read(tmp_path: Path):
     items, rejected = scan(inbox, 1)
     assert [i.files[0].name for i in items] == ["a.pdf"] and items[0].note is not None
     assert rejected == []
+
+
+# ---------- hand-over over HTTP (POST /inbox, for Kubernetes) ----------
+
+def test_post_inbox_accepts_a_pdf_with_its_mail_note(tmp_path: Path):
+    import json as _json
+    from fastapi.testclient import TestClient
+    from aiapp_core.testing import mail_source
+
+    fake = FakeHorizon()
+    settings = _settings(tmp_path, inbox_token="secret")
+    app = create_app(spec(), settings, sender=fake, start_worker=False)
+    pdf = make_pdf(tmp_path / "x.pdf", title="Invoice 1").read_bytes()
+    note = _json.dumps(mail_source(subject="By HTTP"))
+    auth = {"Authorization": "Bearer secret"}
+    with TestClient(app) as client:
+        send = lambda files, note=note, headers=auth: client.post("/inbox", files=files, data={"note": note}, headers=headers)  # noqa: E731
+        assert send([("files", ("a.pdf", pdf, "application/pdf"))], headers={}).status_code == 401
+        assert send([("files", ("a.pdf", pdf, "application/pdf"))] * 2).status_code == 400  # wrong count
+        assert send([("files", ("a.pdf", b"hello", "application/pdf"))]).status_code == 400  # not a PDF
+        assert send([("files", ("a.pdf", pdf, "application/pdf"))], note="{}").status_code == 400  # no mail_id
+        r = send([("files", ("../../etc/a b.pdf", pdf, "application/pdf"))])
+        assert r.status_code == 200 and r.json()["placed"] == ["a_b.pdf"]  # the name is cleaned
+    for p in settings.inbox_dir.iterdir():
+        settle(p)
+    app.state.worker.run_once(wait=True)
+    job = app.state.db.list_jobs()[0]
+    assert job.title == "a_b.pdf" and job.source["subject"] == "By HTTP"
+
+
+def test_post_inbox_is_off_without_a_token(tmp_path: Path):
+    from fastapi.testclient import TestClient
+
+    app = create_app(spec(), _settings(tmp_path), sender=FakeHorizon(), start_worker=False)
+    with TestClient(app) as client:
+        r = client.post("/inbox", files=[("files", ("a.pdf", b"%PDF", "application/pdf"))], data={"note": "{}"})
+        assert r.status_code == 404

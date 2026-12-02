@@ -258,3 +258,63 @@ def test_a_new_mail_shows_as_processing_before_it_is_routed(tmp_path: Path):
     assert routed[0].received_at == mail.received_at  # keeps the time it arrived
     assert list((tmp_path / "hiro").glob("*.pdf"))
     assert mh.stats()["processing"] == 0
+
+
+# ---------- hand-over over HTTP (Kubernetes) ----------
+
+def test_handing_over_by_http_to_a_real_ai_app(tmp_path: Path, monkeypatch):
+    """The mail handler POSTs the PDF + note to HIRO's /inbox; HIRO reads it with its source."""
+    from fastapi.testclient import TestClient
+    import mailhandler.handler as handler
+    import mailhandler.service as service
+    from aiapp_core import create_app
+    from aiapp_core.pdfgen import settle as _settle
+    from aiapp_core.testing import make_settings as app_settings
+    from aiapp_core.spec import AppSpec, DisplayRow
+    from pydantic import BaseModel
+
+    class D(BaseModel):
+        title: str
+
+    hiro_spec = AppSpec(name="HIRO", tagline="", color="#000", files_per_job=1, file_roles=(),
+                        task_description=lambda f: "Read", output_model=D, system_prompt="", user_prompt="",
+                        dummy_read=lambda t: D(title=t[0]), summarize=lambda d: d.title,
+                        display=lambda d: [DisplayRow("t", d.title)], store_target="x", store_label="Store",
+                        stored_text="ok")
+    hiro_settings = app_settings(tmp_path / "hiro-app", inbox_token="tok")
+    hiro = create_app(hiro_spec, hiro_settings, sender=FakeHorizon(), start_worker=False)
+    client = TestClient(hiro)
+
+    def post(url, token, files, note):  # instead of urllib: the same request through the test client
+        assert url == "http://hiro.test/inbox"
+        r = client.post("/inbox", files=[("files", (n, d, "application/pdf")) for n, d in files],
+                        data={"note": json.dumps(note)}, headers={"Authorization": f"Bearer {token}"})
+        if r.status_code != 200:
+            raise handler.DeliveryError(r.text)
+        return r.json()["placed"]
+
+    monkeypatch.setattr(handler, "post_to_inbox", post)
+    monkeypatch.setattr(service, "reachable", lambda target: True)
+
+    s = settings(tmp_path, HIRO_INBOX="http://hiro.test/inbox", INBOX_TOKEN="tok")
+    mh = MailHandler(s, RULES, FakeHorizon())
+    deliver_fake_mail(s.new_dir, random.Random(1), kind="invoice")
+    mail = mh.handle_mailbox()[0]
+    assert mail.status == "routed"
+
+    for p in hiro_settings.inbox_dir.rglob("*"):
+        _settle(p)
+    hiro.state.worker.run_once(wait=True)
+    job = hiro.state.db.list_jobs()[0]
+    assert job.source["mail_id"] == mail.id and job.source["subject"] == mail.subject
+
+
+def test_an_unreachable_app_keeps_the_mail_running(tmp_path: Path, monkeypatch):
+    import mailhandler.service as service
+
+    monkeypatch.setattr(service, "reachable", lambda target: False)
+    s = settings(tmp_path, HIRO_INBOX="http://hiro.test/inbox", INBOX_TOKEN="tok")
+    mh = MailHandler(s, RULES, FakeHorizon())
+    fake = deliver_fake_mail(s.new_dir, random.Random(1), kind="invoice")
+    assert mh.handle_mailbox() == []
+    assert fake.path.exists() and mh.get(fake.path.stem).status == "processing"  # tried again next round

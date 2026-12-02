@@ -1,0 +1,78 @@
+# HIPPO, an AI application. One replica: its SQLite database and PDFs live on
+# the PVC (ReadWriteOnce). PDFs arrive from the mail handler via POST /inbox.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hippo-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hippo
+  labels: { app.kubernetes.io/name: hippo }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: hippo }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: hippo }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: hippo
+          image: horizon-hippo
+          ports: [{ name: http, containerPort: 8002 }]
+          env:
+            - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: horizon-config, key: HIPPO_PUBLIC_URL } } }
+            - { name: HORIZON_URL, value: "http://horizon:3000" }
+            - { name: HORIZON_PUBLIC_URL, valueFrom: { configMapKeyRef: { name: horizon-config, key: HORIZON_PUBLIC_URL } } }
+            - { name: HORIZON_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: HIPPO_API_KEY } } }
+            - { name: INBOX_TOKEN, valueFrom: { secretKeyRef: { name: horizon-secrets, key: INBOX_TOKEN } } }
+            - { name: APP_USERS, valueFrom: { secretKeyRef: { name: horizon-secrets, key: APP_USERS } } }
+            - { name: SESSION_SECRET, valueFrom: { secretKeyRef: { name: horizon-secrets, key: SESSION_SECRET } } }
+            - { name: DEMO_MODE, valueFrom: { configMapKeyRef: { name: horizon-config, key: DEMO_MODE } } }
+            - { name: DEMO_CONTROL_TOKEN, valueFrom: { secretKeyRef: { name: horizon-secrets, key: DEMO_CONTROL_TOKEN } } }
+            - { name: AI_READER, valueFrom: { configMapKeyRef: { name: horizon-config, key: AI_READER } } }
+            - { name: ANTHROPIC_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: ANTHROPIC_API_KEY, optional: true } } }
+            - { name: POLL_SECONDS, value: "2" }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: hippo-data }
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hippo
+spec:
+  selector: { app.kubernetes.io/name: hippo }
+  ports: [{ name: http, port: 8002, targetPort: http }]

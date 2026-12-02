@@ -55,7 +55,7 @@ The rules (addresses, sender lists, keywords) live in a settings file, so the bu
 The AI apps already pick up PDFs from their inbox folder (HORSE: a folder with two PDFs). The mail handler uses exactly that, with nothing new needed in the apps:
 
 - **First version:** the mail handler writes the PDF(s) into the app's inbox folder, on a shared volume. It writes under a temporary name and renames the file when done, so the app never reads half a file.
-- **Later, if the services run on different machines:** add a small upload endpoint to the AI apps (`POST /inbox`, protected with a key), and the mail handler sends the PDF over HTTP instead.
+- **When the services run on different machines (Kubernetes):** the AI apps have an upload endpoint (`POST /inbox`, protected with a token), and the mail handler sends the PDF over HTTP instead. *(Built; used by Docker Compose and Kubernetes.)*
 
 **Tracing back to the mail.** The mail handler records which mail and attachment each task came from. Then an employee can find the original mail from the result page, and a task can be traced to its mail. This needs a small addition to the AI apps: a "source" note that comes with the file, shown on the result page and sent to Horizon in the task `description`.
 

@@ -58,3 +58,54 @@ def describe(source: dict[str, Any] | None) -> str:
     sender = source.get("from") or "an unknown sender"
     subject = source.get("subject")
     return f'Received by mail from {sender}' + (f': "{subject}"' if subject else "") + "."
+
+
+def safe_name(name: str) -> str:
+    """A file name without folders or odd characters (names come from mail attachments)."""
+    import re
+
+    base = Path(name).name
+    cleaned = re.sub(r"[^\w.\-]+", "_", base).strip("._") or "attachment"
+    return cleaned if cleaned.lower().endswith(".pdf") else cleaned + ".pdf"
+
+
+def _unique(path: Path) -> Path:
+    if not path.exists():
+        return path
+    for i in range(2, 1000):
+        candidate = path.with_name(f"{path.stem}-{i}{path.suffix}")
+        if not candidate.exists():
+            return candidate
+    raise RuntimeError(f"no free name for {path}")
+
+
+def place_in_inbox(inbox: Path, files: list[tuple[str, bytes]], source: dict[str, Any] | None) -> list[Path]:
+    """Puts PDF(s) in an app's inbox, the way every delivery must look:
+    one PDF + its note, or (two PDFs, HORSE) one folder with both PDFs and the note.
+    Everything appears complete or not at all: the note first, then the PDF under a
+    temporary name that is renamed; a folder is filled under a hidden name and renamed.
+    Used by the mail handler (folder hand-over) and by the apps' POST /inbox (HTTP hand-over)."""
+    import secrets
+
+    inbox.mkdir(parents=True, exist_ok=True)
+    if len(files) > 1:
+        tmp = inbox / f".incoming-{secrets.token_hex(4)}"
+        tmp.mkdir()
+        for name, data in files:
+            (tmp / safe_name(name)).write_bytes(data)
+        if source is not None:
+            write_note(tmp / FOLDER_NOTE, source)
+        stem = safe_name(files[0][0]).lower().removesuffix(".pdf")
+        final = _unique(inbox / f"mail-{stem}")
+        tmp.rename(final)
+        return [final]
+    written = []
+    for name, data in files:
+        final = _unique(inbox / safe_name(name))
+        if source is not None:
+            write_note(note_for_file(final), source)
+        tmp = inbox / f".{final.name}.tmp"
+        tmp.write_bytes(data)
+        tmp.rename(final)
+        written.append(final)
+    return written

@@ -4,8 +4,11 @@
 FROM python:3.13-slim
 COPY shared /src/shared
 COPY hiro /src/hiro
-RUN pip install --no-cache-dir /src/shared /src/hiro && rm -rf /src
+RUN pip install --no-cache-dir /src/shared /src/hiro && rm -rf /src \
+ && useradd --uid 10001 --create-home app && mkdir -p /data && chown app:app /data
 ENV DATA_DIR=/data PORT=8001
+# Runs as a non-root user (Kubernetes: runAsNonRoot); /data is the only writable place it needs.
+USER 10001
 VOLUME /data
 EXPOSE 8001
 CMD ["hiro"]

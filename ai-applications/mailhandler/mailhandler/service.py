@@ -19,7 +19,7 @@ from aiapp_core.db import Database
 from aiapp_core.horizon import Horizon, Sender, urllib_sender
 
 from .config import Rules, Settings
-from .handler import _unique, store
+from .handler import DeliveryError, _unique, is_url, reachable, store
 from .router import Decision, Delivery, old_first, pdf_attachments, route
 
 log = logging.getLogger("mailhandler")
@@ -102,6 +102,9 @@ class MailHandler:
                     continue  # still "processing" on the mailbox page
             try:
                 handled.append(self.handle_one(path))
+            except DeliveryError as e:
+                # An AI app is not reachable: the mail stays "Running" and is tried again.
+                log.warning("Could not hand %s over yet (%s); will try again", path.name, e)
             except Exception:
                 log.exception("Could not handle %s; moving it to needs-routing", path.name)
                 dest = _unique(self.settings.mailbox_dir / "needs-routing" / path.name)
@@ -143,9 +146,10 @@ class MailHandler:
         msg = BytesParser(policy=policy.default).parse(path.open("rb"))
         decision = route(msg, self.rules)
         source = self._source(path.stem, msg)
+        self._check_reachable(decision.deliveries)
         stored: list[str] = []
         for d in decision.deliveries:
-            stored += [p.name for p in store(d, self.settings.inboxes[d.app], source)]
+            stored += [p.name for p in store(d, self.settings.inboxes[d.app], source, self.settings.inbox_token)]
         folder = {"routed": "processed", "needs-routing": "needs-routing", "rejected": "rejected"}[decision.outcome]
         dest = _unique(self.settings.mailbox_dir / folder / path.name)
         shutil.move(str(path), dest)
@@ -160,6 +164,14 @@ class MailHandler:
         if decision.outcome == "needs-routing":
             self._report_needs_routing(mail)
         return mail
+
+    def _check_reachable(self, deliveries: list[Delivery]) -> None:
+        """Before handing anything over by HTTP: every app this mail goes to must be up,
+        so a mail is never half delivered."""
+        for app in {d.app for d in deliveries}:
+            target = self.settings.inboxes[app]
+            if is_url(target) and not reachable(str(target)):
+                raise DeliveryError(f"{app} ({target}) is not reachable")
 
     def _record(self, mail_id: str, msg: EmailMessage | None, decision: Decision, file: Path) -> Mail:
         pdfs = [a.name for a in pdf_attachments(msg)] if msg is not None else []
@@ -216,9 +228,13 @@ class MailHandler:
             status = "routed-by-hand"
             dest = _unique(self.settings.mailbox_dir / "processed" / Path(mail.file).name)
         source = self._source(mail_id, msg)
+        try:
+            self._check_reachable(deliveries)
+        except DeliveryError as e:
+            raise ValueError(str(e)) from e
         stored: list[str] = []
         for d in deliveries:
-            stored += [p.name for p in store(d, self.settings.inboxes[d.app], source)]
+            stored += [p.name for p in store(d, self.settings.inboxes[d.app], source, self.settings.inbox_token)]
         shutil.move(mail.file, dest)
         with self.db.conn() as c:
             c.execute("UPDATE mails SET status=?, apps=?, file=?, handled_by=?, handled_at=?, reason=? WHERE id=?",

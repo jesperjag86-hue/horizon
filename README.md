@@ -69,34 +69,53 @@ The result: **humans are needed only in the validation step.** The full plan, wi
 
 ## Run everything in Docker
 
-Horizon, HIRO, HIPPO, HORSE and the mail handler each run in their own container. You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and nothing else.
+Horizon, HIRO, HIPPO, HORSE and the mail handler each run in their own container. You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and `make`. No Node, npm, Python or uv is needed.
 
 ```bash
-npm run docker:up      # builds and starts all five containers
-npm run docker:logs    # follow the logs
-npm run docker:ps      # show the containers and their health
-npm run docker:down    # stop everything (data is kept in Docker volumes)
-npm run docker:reset   # stop everything and delete all data (asks first)
+make up       # builds and starts all containers
+make logs     # follow the logs
+make ps       # show the containers and their health
+make down     # stop everything (data is kept in Docker volumes)
+make reset    # stop everything and delete all data (asks first)
+make help     # all commands, including Kubernetes
 ```
 
-What `npm run docker:up` does:
-1. **First run only:** it creates `docker/.env` with fresh secrets, an admin password, the shared demo token and an API key per app. That file is not in git.
+(`npm run docker:up` and the other `docker:*` scripts do the same, if you prefer npm.)
+
+What `make up` does:
+1. **First run only:** it creates `docker/.env` with fresh secrets, an admin password, the demo token, the hand-over token and an API key per app. That file is not in git.
 2. **Frees the ports:** it stops the local demo (`npm run demo:start`) if it's running, because the containers use the same ports, 3000 and 8001–8004. Other programs on those ports are reported, not stopped.
-3. **Starts everything:** it builds the images and starts the containers. On its first start, Horizon creates its database, the admin and demo accounts, and registers the apps' API keys, so nothing has to be set up by hand.
+3. **Starts everything:** it builds the images, runs Horizon's database step (`horizon-migrate`: migrations, admin and demo accounts, the apps' API keys), then starts the servers.
 4. **Waits and reports:** it waits until every container is healthy, then prints the addresses and the admin login.
 
 Then open http://localhost:3000, log in with one click, and press **Reset demo**. The containers run in demo mode by default (`DEMO_MODE=true` in `docker/.env`).
 
-| Container | Address | Data volume |
-|---|---|---|
-| `horizon` | http://localhost:3000 | `horizon-data` (database) |
-| `hiro`, `hippo`, `horse` | http://localhost:8001 – 8003 | `hiro-data`, `hippo-data`, `horse-data` (inbox, PDFs, results) |
-| `mailhandler` | http://localhost:8004 | `mail-data` (mailbox); it also mounts the three apps' volumes to deliver PDFs into their inboxes |
+| Container | Address | Runs | Data volume |
+|---|---|---|---|
+| `horizon-migrate` | — | once, before Horizon: `prisma migrate deploy` + first-start data | `horizon-data` |
+| `horizon` | http://localhost:3000 | `node server.js` (Next.js standalone) | `horizon-data` (database) |
+| `hiro`, `hippo`, `horse` | http://localhost:8001 – 8003 | the Python app | `hiro-data`, `hippo-data`, `horse-data` |
+| `mailhandler` | http://localhost:8004 | the Python app | `mail-data` (mailbox) |
 
 How the containers fit together:
-- **Talking to each other:** inside Docker the containers use service names (`http://horizon:3000`). The links you click use `localhost`.
-- **Files:** [`Dockerfile`](Dockerfile) builds Horizon, `ai-applications/*/Dockerfile` build the AI apps and the mail handler, and [`docker/docker-compose.yml`](docker/docker-compose.yml) ties them together.
-- **Reading with Claude:** put `ANTHROPIC_API_KEY=…` and `DEMO_MODE=false` in `docker/.env`, then run `npm run docker:up` again.
+- **No npm at runtime:** Horizon's image holds only the self-contained Next.js server. Database changes are Prisma migrations in `prisma/migrations/`, applied by the separate migrate image.
+- **Hand-over over HTTP:** the mail handler sends each PDF, with its mail note, to the app's `POST /inbox`, protected by `INBOX_TOKEN`. No volumes are shared between containers, exactly as in Kubernetes.
+- **Non-root:** every container runs as a normal user. `/health` (apps) and `/api/health` (Horizon) are the health checks.
+- **Addresses:** inside Docker the containers use service names (`http://horizon:3000`); the links you click use `localhost`.
+- **Files:** [`Dockerfile`](Dockerfile) builds Horizon's two images, `ai-applications/*/Dockerfile` build the apps, and [`docker/docker-compose.yml`](docker/docker-compose.yml) ties them together.
+- **Reading with Claude:** put `ANTHROPIC_API_KEY=…` and `DEMO_MODE=false` in `docker/.env`, then run `make up` again.
+
+## Run on Kubernetes
+
+The same six images deploy to Kubernetes with the Kustomize manifests in [`k8s/`](k8s/README.md): a Deployment, Service and volume per service, an init container for Horizon's database step, a ConfigMap, Secrets, an Ingress, and health checks.
+
+```bash
+make k8s-deploy   # local cluster: build the images, create the secrets, apply k8s/overlays/local
+make k8s-status   # pods, services, ingress
+make k8s-delete   # remove everything, including the data
+```
+
+Then open http://horizon.localtest.me. For a real cluster, see [`k8s/README.md`](k8s/README.md).
 
 ## Quick demo (no install)
 

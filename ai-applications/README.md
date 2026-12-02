@@ -135,7 +135,9 @@ All settings are environment variables. Each app reads a `.env` file in its fold
 
 ## Deploy
 
-**Everything at once:** `npm run docker:up` in the project root builds and starts Horizon, the three AI apps and the mail handler with Docker Compose. See *Run everything in Docker* in the [main README](../README.md#run-everything-in-docker). The rest of this section is about running one app on its own.
+**Everything at once:** `make up` in the project root builds and starts Horizon, the three AI apps and the mail handler with Docker Compose; `make k8s-deploy` deploys them to Kubernetes. See the [main README](../README.md#run-everything-in-docker) and [`k8s/README.md`](../k8s/README.md). The rest of this section is about running one app on its own.
+
+**Hand-over by HTTP:** with `INBOX_TOKEN` set, each app accepts PDFs at `POST /inbox` (multipart: `files` = the PDF(s), `note` = the mail note as JSON, header `Authorization: Bearer <INBOX_TOKEN>`). The mail handler uses it when `HIRO_INBOX`, `HIPPO_INBOX` or `HORSE_INBOX` is an `http(s)://…/inbox` address, and writes to the folder otherwise. If an app can't be reached, the mail stays *Running* and is tried again.
 
 
 Each app has its own Docker image. Build from the `ai-applications` folder, because the image includes the shared code:

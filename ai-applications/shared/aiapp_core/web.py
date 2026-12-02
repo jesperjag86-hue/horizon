@@ -10,7 +10,9 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import quote
 
-from fastapi import FastAPI, Form, HTTPException, Request
+import json
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.middleware.sessions import SessionMiddleware
@@ -18,6 +20,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from .config import Settings, User
 from .db import Database, Job
 from .horizon import Horizon, Sender, urllib_sender
+from .mailsource import place_in_inbox
+from .reader import MAX_PDF_BYTES
 from .reader import Reader, make_reader
 from .spec import AppSpec, DisplayRow
 from .worker import Worker
@@ -227,6 +231,37 @@ def create_app(
         require_demo(request)
         worker.demo_reset()
         return {**demo_status(), "started": []}
+
+    # ---- the mail handler's hand-over over HTTP (Kubernetes) ----
+    @app.post("/inbox")
+    async def receive(request: Request, files: list[UploadFile] = File(...), note: str = Form(...)):
+        """The mail handler delivers PDF(s) with their mail note. Same result as the
+        mail handler writing into the inbox folder: the worker picks it up."""
+        if not settings.inbox_token:
+            raise HTTPException(404, "HTTP hand-over is off (INBOX_TOKEN not set)")
+        auth = request.headers.get("authorization", "")
+        if not hmac.compare_digest(auth, f"Bearer {settings.inbox_token}"):
+            raise HTTPException(401, "Wrong inbox token")
+        if len(files) != spec.files_per_job:
+            raise HTTPException(400, f"{spec.name} takes {spec.files_per_job} PDF(s) per task, got {len(files)}")
+        try:
+            source = json.loads(note)
+        except ValueError:
+            raise HTTPException(400, "The note is not valid JSON")
+        if not isinstance(source, dict) or not source.get("mail_id"):
+            raise HTTPException(400, "The note must say which mail the PDF came from (mail_id)")
+        received = []
+        for f in files:
+            data = await f.read(MAX_PDF_BYTES + 1)
+            if len(data) > MAX_PDF_BYTES:
+                raise HTTPException(413, f"{f.filename} is larger than {MAX_PDF_BYTES // (1024 * 1024)} MB")
+            if not data.startswith(b"%PDF"):
+                raise HTTPException(400, f"{f.filename} is not a PDF")
+            received.append((f.filename or "attachment.pdf", data))
+        placed = place_in_inbox(settings.inbox_dir, received, source)
+        worker.wake()
+        log.info("Received by HTTP from the mail handler: %s", ", ".join(p.name for p in placed))
+        return {"ok": True, "placed": [p.name for p in placed]}
 
     @app.get("/health")
     def health():

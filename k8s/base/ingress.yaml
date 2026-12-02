@@ -1,0 +1,21 @@
+# One host per service, so every app keeps its own login cookie. The overlays
+# set the real host names (they must match the *_PUBLIC_URL values).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: horizon
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 64m   # PDFs (the apps accept up to 30 MB)
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: horizon.example.com
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: horizon, port: { number: 3000 } } } }] }
+    - host: hiro.example.com
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: hiro, port: { number: 8001 } } } }] }
+    - host: hippo.example.com
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: hippo, port: { number: 8002 } } } }] }
+    - host: horse.example.com
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: horse, port: { number: 8003 } } } }] }
+    - host: mail.example.com
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: mailhandler, port: { number: 8004 } } } }] }

@@ -13,3 +13,6 @@ prisma/test.db*
 
 # Docker: generated secrets
 docker/.env
+
+# Kubernetes: generated secrets
+k8s/overlays/*/secrets.env

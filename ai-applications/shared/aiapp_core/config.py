@@ -45,6 +45,9 @@ class Settings:
     # horizon_url in Docker, where the app calls http://horizon:3000 but the browser
     # uses http://localhost:3000.
     horizon_public_url: str | None = None
+    # POST /inbox: the mail handler hands PDFs over by HTTP with this token
+    # (Kubernetes: no shared folders between pods). Empty = endpoint off.
+    inbox_token: str | None = None
     # Every PDF must come through the mailbox: PDFs without the mail handler's
     # note are rejected (see mailsource.py).
     mail_only: bool = True
@@ -114,6 +117,7 @@ class Settings:
             demo_control_token=e.get("DEMO_CONTROL_TOKEN") or None,
             mail_only=e.get("MAIL_ONLY", "true").lower() != "false",
             horizon_public_url=(e.get("HORIZON_PUBLIC_URL") or e.get("HORIZON_URL") or "").rstrip("/") or None,
+            inbox_token=e.get("INBOX_TOKEN") or None,
         )
 
 

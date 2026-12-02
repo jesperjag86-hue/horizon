@@ -1,0 +1,80 @@
+# The (fake) mail handler: routes incoming mail and POSTs each PDF, with its
+# mail note, to the right AI app's /inbox. One replica (SQLite on the PVC).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: mailhandler-data
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mailhandler
+  labels: { app.kubernetes.io/name: mailhandler }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: { app.kubernetes.io/name: mailhandler }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: mailhandler }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: mailhandler
+          image: horizon-mailhandler
+          ports: [{ name: http, containerPort: 8004 }]
+          env:
+            - { name: PUBLIC_URL, valueFrom: { configMapKeyRef: { name: horizon-config, key: MAIL_PUBLIC_URL } } }
+            - { name: HORIZON_URL, value: "http://horizon:3000" }
+            - { name: HORIZON_PUBLIC_URL, valueFrom: { configMapKeyRef: { name: horizon-config, key: HORIZON_PUBLIC_URL } } }
+            - { name: HORIZON_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: MAIL_API_KEY } } }
+            - { name: HIRO_INBOX, value: "http://hiro:8001/inbox" }
+            - { name: HIPPO_INBOX, value: "http://hippo:8002/inbox" }
+            - { name: HORSE_INBOX, value: "http://horse:8003/inbox" }
+            - { name: INBOX_TOKEN, valueFrom: { secretKeyRef: { name: horizon-secrets, key: INBOX_TOKEN } } }
+            - { name: APP_USERS, valueFrom: { secretKeyRef: { name: horizon-secrets, key: APP_USERS } } }
+            - { name: SESSION_SECRET, valueFrom: { secretKeyRef: { name: horizon-secrets, key: SESSION_SECRET } } }
+            - { name: DEMO_MODE, valueFrom: { configMapKeyRef: { name: horizon-config, key: DEMO_MODE } } }
+            - { name: DEMO_CONTROL_TOKEN, valueFrom: { secretKeyRef: { name: horizon-secrets, key: DEMO_CONTROL_TOKEN } } }
+            - { name: MAIL_EVERY_SECONDS, valueFrom: { configMapKeyRef: { name: horizon-config, key: MAIL_EVERY_SECONDS } } }
+            - { name: MAIL_PROCESSING_SECONDS, valueFrom: { configMapKeyRef: { name: horizon-config, key: MAIL_PROCESSING_SECONDS } } }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+            - { name: tmp, mountPath: /tmp }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 512Mi }
+      volumes:
+        - name: data
+          persistentVolumeClaim: { claimName: mailhandler-data }
+        - { name: tmp, emptyDir: {} }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mailhandler
+spec:
+  selector: { app.kubernetes.io/name: mailhandler }
+  ports: [{ name: http, port: 8004, targetPort: http }]
