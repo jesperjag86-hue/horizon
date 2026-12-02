@@ -28,6 +28,10 @@
   .pill { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
   .pill.ok { background: #dcfce7; color: #14532d; } .pill.warn { background: #fef3c7; color: #92400e; }
   .pill.bad { background: #fee2e2; color: #991b1b; } .pill.muted { background: #f1f5f9; color: #475569; }
+  .pill.busy { background: #dbeafe; color: #1e40af; }
+  .pill.busy::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%;
+    border: 2px solid #93c5fd; border-top-color: #1d4ed8; animation: spin .8s linear infinite; vertical-align: -1px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .app { display: inline-block; background: #0f172a; color: #fff; font-size: 11px; font-weight: 600; padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
   .tabs a { margin-right: 12px; font-size: 14px; } .tabs a.on { font-weight: 600; }
   .box { border: 1px solid var(--border); border-radius: 8px; padding: 18px 20px; margin-bottom: 18px; }

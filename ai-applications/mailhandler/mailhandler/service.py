@@ -32,7 +32,7 @@ CREATE TABLE IF NOT EXISTS mails (
   recipient   TEXT,
   subject     TEXT,
   attachments TEXT NOT NULL,               -- JSON list of PDF names
-  status      TEXT NOT NULL,               -- routed | needs-routing | rejected | routed-by-hand | dismissed
+  status      TEXT NOT NULL,               -- processing | routed | needs-routing | rejected | routed-by-hand | dismissed
   reason      TEXT,
   apps        TEXT NOT NULL DEFAULT '[]',  -- JSON list of apps it went to
   file        TEXT NOT NULL,               -- where the .eml is now
@@ -85,12 +85,21 @@ class MailHandler:
         self.horizon = Horizon(self.db, settings.horizon_url, settings.horizon_api_key, sender)
 
     # ---- reading the mailbox ----
-    def handle_mailbox(self) -> list[Mail]:
-        """Handles every complete .eml in new/, oldest first."""
+    def handle_mailbox(self, now: datetime | None = None) -> list[Mail]:
+        """New mails first show as "Processing"; after settings.processing_seconds
+        they are routed and moved, oldest first. Returns the mails handled now."""
+        now = now or datetime.now(UTC)
         handled = []
         new = sorted((p for p in self.settings.new_dir.glob("*.eml") if not p.name.startswith(".")),
                      key=lambda p: p.stat().st_mtime)
         for path in new:
+            mail = self.get(path.stem)
+            if mail is None:
+                mail = self._start_processing(path, now)
+            if mail.status == "processing":
+                started = datetime.fromisoformat(mail.received_at)
+                if (now - started).total_seconds() < self.settings.processing_seconds:
+                    continue  # still "processing" on the mailbox page
             try:
                 handled.append(self.handle_one(path))
             except Exception:
@@ -100,6 +109,24 @@ class MailHandler:
                 handled.append(self._record(path.stem, None, Decision("needs-routing", "could not read the mail"), dest))
         self.horizon.flush()
         return handled
+
+    def _start_processing(self, path: Path, now: datetime) -> Mail:
+        """Records a new mail as "Processing", so it shows on the mailbox page right away."""
+        try:
+            msg: EmailMessage | None = BytesParser(policy=policy.default).parse(path.open("rb"))
+        except Exception:
+            msg = None
+        pdfs = [a.name for a in pdf_attachments(msg)] if msg is not None else []
+        with self.db.conn() as c:
+            c.execute(
+                "INSERT OR REPLACE INTO mails (id, received_at, sender, recipient, subject, attachments, status, reason, file) "
+                "VALUES (?,?,?,?,?,?, 'processing', 'reading the mail and choosing the AI app', ?)",
+                (path.stem, now.isoformat(timespec="seconds"), (msg or {}).get("From", "") if msg is not None else "",
+                 (msg or {}).get("To", "") if msg is not None else "",
+                 msg.get("Subject", "") if msg is not None else "(unreadable mail)", json.dumps(pdfs), str(path)),
+            )
+        log.info("Processing: %s", msg.get("Subject", "") if msg is not None else path.name)
+        return self.get(path.stem)  # type: ignore[return-value]
 
     def handle_one(self, path: Path) -> Mail:
         msg = BytesParser(policy=policy.default).parse(path.open("rb"))
@@ -127,8 +154,8 @@ class MailHandler:
         with self.db.conn() as c:
             c.execute(
                 "INSERT OR REPLACE INTO mails (id, received_at, sender, recipient, subject, attachments, status, reason, apps, file) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?)",
-                (mail_id, now_iso(), (msg or {}).get("From", ""), (msg or {}).get("To", ""),
+                "VALUES (?, COALESCE((SELECT received_at FROM mails WHERE id = ?), ?), ?,?,?,?,?,?,?,?)",
+                (mail_id, mail_id, now_iso(), (msg or {}).get("From", ""), (msg or {}).get("To", ""),
                  (msg or {}).get("Subject", "") if msg is not None else "(unreadable mail)", json.dumps(pdfs),
                  decision.outcome, decision.reason, json.dumps([d.app for d in decision.deliveries]), str(file)),
             )
@@ -205,10 +232,11 @@ class MailHandler:
         with self.db.conn() as c:
             rows = c.execute("SELECT status, COUNT(*) n FROM mails GROUP BY status").fetchall()
         counts = {r["status"]: r["n"] for r in rows}
-        accepted = sum(v for k, v in counts.items() if k != "rejected")
+        accepted = sum(v for k, v in counts.items() if k not in ("rejected", "processing"))
         auto = counts.get("routed", 0)
         return {
             "total": sum(counts.values()),
+            "processing": counts.get("processing", 0),
             "routed": auto,
             "needs_routing": counts.get("needs-routing", 0),
             "by_hand": counts.get("routed-by-hand", 0) + counts.get("dismissed", 0),

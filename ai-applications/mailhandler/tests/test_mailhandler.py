@@ -24,7 +24,8 @@ def settings(tmp_path: Path, **extra: str) -> Settings:
         "MAILBOX_DIR": str(tmp_path / "mailbox"),
         "HIRO_INBOX": str(tmp_path / "hiro"), "HIPPO_INBOX": str(tmp_path / "hippo"), "HORSE_INBOX": str(tmp_path / "horse"),
         "PUBLIC_URL": "http://mail.test", "HORIZON_URL": "http://horizon.test", "HORIZON_API_KEY": "hz_mail",
-        "APP_USERS": "anna@horizon.demo|Anna Jensen|demo", "SESSION_SECRET": "x", **extra,
+        "APP_USERS": "anna@horizon.demo|Anna Jensen|demo", "SESSION_SECRET": "x",
+        "MAIL_PROCESSING_SECONDS": "0", **extra,
     })
     s.ensure_dirs()
     return s
@@ -234,3 +235,25 @@ def test_mailbox_page_and_routing_through_the_page(tmp_path: Path):
         client.post("/demo/reset", headers={"x-demo-token": "t"})
         assert app.state.mh.list() == []
         assert client.get("/health").json()["app"] == "MAIL"
+
+
+def test_a_new_mail_shows_as_processing_before_it_is_routed(tmp_path: Path):
+    from datetime import UTC, datetime, timedelta
+
+    s = settings(tmp_path, MAIL_PROCESSING_SECONDS="5")
+    mh = MailHandler(s, RULES, FakeHorizon())
+    fake = deliver_fake_mail(s.new_dir, random.Random(1), kind="invoice")
+    t0 = datetime.now(UTC)
+
+    assert mh.handle_mailbox(now=t0) == []  # nothing routed yet
+    mail = mh.get(fake.path.stem)
+    assert mail.status == "processing" and mail.subject == fake.subject
+    assert fake.path.exists() and not list((tmp_path / "hiro").glob("*.pdf"))  # not moved yet
+    assert mh.stats()["processing"] == 1
+
+    assert mh.handle_mailbox(now=t0 + timedelta(seconds=3)) == []  # still processing
+    routed = mh.handle_mailbox(now=t0 + timedelta(seconds=5))
+    assert [m.status for m in routed] == ["routed"]
+    assert routed[0].received_at == mail.received_at  # keeps the time it arrived
+    assert list((tmp_path / "hiro").glob("*.pdf"))
+    assert mh.stats()["processing"] == 0

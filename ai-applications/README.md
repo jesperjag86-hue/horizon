@@ -68,6 +68,7 @@ Never use demo mode in production: anyone can log in without a password.
   | Mails from unknown senders | 5% | rejected |
 
   Supplier, invoice and policy numbers are random, so the files are never the same twice. You can also drop your own `.eml` files into `new/`.
+- **Processing:** a new mail first shows as **Processing…** on the mailbox page for about 5 seconds (`MAIL_PROCESSING_SECONDS`, 0 = at once), then it is routed and moved.
 - **Routing:** the rules in [`mailhandler/routing.toml`](mailhandler/routing.toml), in the plan's order: receiving address, known sender, two versions of a policy, keywords. There is no AI classification in the dev version: what the rules can't decide goes to `needs-routing/`.
 - **Delivery:** each PDF is written into the right app's inbox folder, `hiro/data/inbox` and so on. HORSE gets a folder with both PDFs. Files appear complete or not at all.
 - **Filing:** handled mails move to `processed/`, `needs-routing/` or `rejected/`. Every decision is logged in `routing-log.jsonl`, with time, sender, outcome, reason, app and files.
