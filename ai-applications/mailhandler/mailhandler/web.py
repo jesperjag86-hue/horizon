@@ -29,7 +29,7 @@ log = logging.getLogger("mailhandler")
 TEMPLATES = Jinja2Templates(directory=str(Path(__file__).parent / "templates"))
 
 STATUS = {
-    "processing": ("Processing…", "busy"),
+    "processing": ("Running…", "busy"),
     "routed": ("Routed", "ok"),
     "routed-by-hand": ("Routed by hand", "ok"),
     "needs-routing": ("Needs routing", "warn"),
