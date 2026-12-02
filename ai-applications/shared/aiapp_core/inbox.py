@@ -15,6 +15,8 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from .mailsource import is_note, note_for_file, note_for_folder
+
 SETTLE_SECONDS = 3.0
 
 
@@ -22,6 +24,7 @@ SETTLE_SECONDS = 3.0
 class InboxItem:
     source: Path  # the file, or the folder (HORSE)
     files: list[Path]  # in order: old first for HORSE
+    note: Path | None = None  # the mail handler's note, if there is one (see mailsource.py)
 
 
 def _settled(paths: list[Path], now: float) -> bool:
@@ -61,7 +64,13 @@ def scan(inbox: Path, files_per_job: int, now: float | None = None) -> tuple[lis
             continue
         if files_per_job == 1:
             if _is_pdf(entry) and _settled([entry], now):
-                items.append(InboxItem(entry, [entry]))
+                note = note_for_file(entry)
+                items.append(InboxItem(entry, [entry], note if note.exists() else None))
+            elif is_note(entry):
+                # A note travels with its PDF; one without a PDF is left over.
+                pdf = entry.with_name(entry.name.removesuffix(".mail.json"))
+                if not pdf.exists() and _settled([entry], now):
+                    rejected.append((entry, "a mail note without its PDF"))
             elif entry.is_file() and not _is_pdf(entry) and _settled([entry], now):
                 rejected.append((entry, "not a PDF"))
             continue
@@ -71,7 +80,8 @@ def scan(inbox: Path, files_per_job: int, now: float | None = None) -> tuple[lis
             if len(pdfs) > files_per_job and _settled(pdfs, now):
                 rejected.append((entry, f"expected {files_per_job} PDFs, found {len(pdfs)}"))
             elif len(pdfs) == files_per_job and _settled(pdfs, now):
-                items.append(InboxItem(entry, order_pair(pdfs)))
+                note = note_for_folder(entry)
+                items.append(InboxItem(entry, order_pair(pdfs), note if note.exists() else None))
         elif entry.is_file() and _settled([entry], now):
             rejected.append((entry, f"put the {files_per_job} PDFs to compare in a folder"))
     return items, rejected

@@ -128,12 +128,24 @@ class MailHandler:
         log.info("Processing: %s", msg.get("Subject", "") if msg is not None else path.name)
         return self.get(path.stem)  # type: ignore[return-value]
 
+    def _source(self, mail_id: str, msg: EmailMessage) -> dict[str, Any]:
+        """The note that goes with every PDF handed to an AI app (aiapp_core.mailsource)."""
+        mail = self.get(mail_id)
+        return {
+            "mail_id": mail_id,
+            "from": msg.get("From", ""),
+            "subject": msg.get("Subject", ""),
+            "received_at": mail.received_at if mail else now_iso(),
+            "url": f"{self.settings.public_url}/mails/{mail_id}",
+        }
+
     def handle_one(self, path: Path) -> Mail:
         msg = BytesParser(policy=policy.default).parse(path.open("rb"))
         decision = route(msg, self.rules)
+        source = self._source(path.stem, msg)
         stored: list[str] = []
         for d in decision.deliveries:
-            stored += [p.name for p in store(d, self.settings.inboxes[d.app])]
+            stored += [p.name for p in store(d, self.settings.inboxes[d.app], source)]
         folder = {"routed": "processed", "needs-routing": "needs-routing", "rejected": "rejected"}[decision.outcome]
         dest = _unique(self.settings.mailbox_dir / folder / path.name)
         shutil.move(str(path), dest)
@@ -203,9 +215,10 @@ class MailHandler:
                 deliveries = [Delivery(app, [p]) for p in pdfs]
             status = "routed-by-hand"
             dest = _unique(self.settings.mailbox_dir / "processed" / Path(mail.file).name)
+        source = self._source(mail_id, msg)
         stored: list[str] = []
         for d in deliveries:
-            stored += [p.name for p in store(d, self.settings.inboxes[d.app])]
+            stored += [p.name for p in store(d, self.settings.inboxes[d.app], source)]
         shutil.move(mail.file, dest)
         with self.db.conn() as c:
             c.execute("UPDATE mails SET status=?, apps=?, file=?, handled_by=?, handled_at=?, reason=? WHERE id=?",

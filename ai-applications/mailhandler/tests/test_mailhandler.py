@@ -232,8 +232,9 @@ def test_mailbox_page_and_routing_through_the_page(tmp_path: Path):
         # Demo controls from Horizon
         assert client.post("/demo/new-task", headers={"x-demo-token": "t"}).json()["started"]
         assert client.post("/demo/pause", headers={"x-demo-token": "wrong"}).status_code == 403
-        client.post("/demo/reset", headers={"x-demo-token": "t"})
-        assert app.state.mh.list() == []
+        started = client.post("/demo/reset", headers={"x-demo-token": "t"}).json()["started"]
+        assert app.state.mh.list() == []  # the old mail is gone...
+        assert len(started) == 5 and len(list(s.new_dir.glob("*.eml"))) == 5  # ...and the starting mails arrive
         assert client.get("/health").json()["app"] == "MAIL"
 
 

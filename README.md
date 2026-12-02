@@ -87,17 +87,21 @@ HIRO, HIPPO and HORSE are in **[ai-applications/](ai-applications/README.md)**. 
 
 ## Demo mode
 
-Demo mode uses **the same flow as production, with dummy data**. The tasks come from the real AI applications (HIRO, HIPPO, HORSE in `ai-applications/`), also running in demo mode. Each app:
-- drops sample PDFs into its own inbox now and then
-- reads them with the dummy reader, which reads only the PDF title and makes up a result, taking 8–22 seconds like a real read
-- reports them to Horizon through the normal API
+Demo mode uses **the same flow as production, with dummy data**. **Every PDF comes through the mailbox:**
+1. The fake mail handler (MAIL) receives a sample mail now and then and routes its PDFs to the right AI app.
+2. The AI app (HIRO, HIPPO or HORSE in `ai-applications/`, also in demo mode) reads them with the dummy reader. That reader reads only the PDF title and makes up a result, taking 8–22 seconds like a real read.
+3. The app reports the task to Horizon through the normal API, including the mail it came from.
+
+The AI apps accept no PDF that didn't come through the mailbox.
 
 Clicking a ready task opens the real AI app, and **Store** there moves the task to Completed in Horizon.
 
 Horizon adds the demo conveniences:
 - **Log in as demo user** buttons on the login page (Anna Jensen, Peter Holm, Admin). The AI apps have one-click login too.
 - **Demo controls** bar:
-  - **Pause AI apps**, **New task now** and **Reset demo** are passed on to the AI apps.
+  - **Pause AI apps** pauses the AI apps and the fake incoming mail.
+  - **New task now** makes a new mail arrive in the mail handler.
+  - **Reset demo** empties Horizon, the AI apps and the mailbox, and then the starting mails arrive.
   - **Fast-forward 1 day** only changes dates in Horizon.
   - The bar shows whether each AI app is reachable: green when running, amber when paused, red when it can't be reached.
 - The board refreshes every 2 seconds, and a message pops up when an app starts, finishes or stores a task.
@@ -123,15 +127,12 @@ DEMO_MODE=true
 DEMO_CONTROL_TOKEN=<the same secret>
 HORIZON_API_KEY=<that app's key from Horizon's Admin page>
 ```
-Start Horizon and the three apps, log in with one click, and press **Reset demo**. The board then starts like the stand-alone demo:
-- **HIRO:** one overdue invoice and one being read.
-- **HORSE:** one comparison ready for 1 day (red after two fast-forwards) and one running.
-- **HIPPO:** one ready policy, and one completed 2 days ago by Peter Holm.
+Start Horizon, the three apps and the mail handler, log in with one click, and press **Reset demo**. The starting mails arrive in the mailbox: two invoices, a policy, a renewal and one unclear mail. Each shows as **Running** in the mailbox for about 5 seconds; then the PDFs go to HIRO, HIPPO and HORSE, and the cards appear on the board. The unclear mail becomes a **MAIL** "Route mail" card. To see tasks turn red, use **Fast-forward 1 day** a few times.
 
 Things to know:
-- **Reset demo** deletes **all** tasks in Horizon and all data in the AI apps, then starts the samples again.
+- **Reset demo** deletes **all** tasks in Horizon and all data in the AI apps and the mail handler, then the starting mails arrive.
 - **Fast-forward 1 day** really changes the tasks' dates in Horizon's database.
-- **Turning demo mode off:** without `DEMO_MODE=true` the AI apps read PDFs for real (with Claude, or the dummy reader if no API key is set) and do not add samples. Nothing else changes in the flow.
+- **Turning demo mode off:** without `DEMO_MODE=true` the AI apps read PDFs for real (with Claude, or the dummy reader if no API key is set). They still only accept PDFs that came through the mailbox.
 - **Never use demo mode in production.** Anyone could log in without a password. It is `false` in the `.env.example` files.
 - For a demo with nothing to install, use the stand-alone `demo/horizon-demo.html`.
 

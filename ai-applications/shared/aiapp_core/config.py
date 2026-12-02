@@ -41,14 +41,14 @@ class Settings:
     users: dict[str, User] = field(default_factory=dict)
     session_secret: str = ""
     session_secret_is_random: bool = False
-    # Demo mode: the app feeds itself sample PDFs, reads them with the dummy
-    # reader (taking a few seconds, like a real read), and lets Horizon's demo
-    # controls pause, add and reset tasks.
+    # Every PDF must come through the mailbox: PDFs without the mail handler's
+    # note are rejected (see mailsource.py).
+    mail_only: bool = True
+    # Demo mode: the dummy reader takes a few seconds (like a real read),
+    # one-click login, and Horizon's demo controls can pause and reset the app.
     demo_mode: bool = False
     demo_control_token: str | None = None
-    demo_new_task_seconds: float = 40.0
     demo_read_seconds: tuple[float, float] = (8.0, 22.0)
-    demo_max_open: int = 4
 
     @property
     def inbox_dir(self) -> Path:
@@ -108,7 +108,7 @@ class Settings:
             session_secret_is_random=not secret,
             demo_mode=e.get("DEMO_MODE", "false").lower() == "true",
             demo_control_token=e.get("DEMO_CONTROL_TOKEN") or None,
-            demo_new_task_seconds=float(e.get("DEMO_NEW_TASK_SECONDS", "40")),
+            mail_only=e.get("MAIL_ONLY", "true").lower() != "false",
         )
 
 

@@ -72,7 +72,7 @@ def create_app(
         if not settings.users:
             log.warning("APP_USERS is empty: nobody can log in")
         if settings.demo_mode:
-            log.info("%s is in DEMO MODE: sample PDFs, dummy reader, one-click login", spec.name)
+            log.info("%s is in DEMO MODE: dummy reader, one-click login", spec.name)
             if not settings.demo_control_token:
                 log.warning("DEMO_CONTROL_TOKEN is not set: Horizon's demo controls cannot reach %s", spec.name)
         if start_worker:
@@ -222,18 +222,11 @@ def create_app(
         worker.wake()
         return demo_status()
 
-    @app.post("/demo/new-task")
-    def demo_new_task(request: Request):
-        require_demo(request)
-        assert worker.demo is not None
-        title = worker.demo.feed()
-        return {**demo_status(), "started": title}
-
     @app.post("/demo/reset")
     def demo_reset(request: Request):
         require_demo(request)
-        started = worker.demo_reset()
-        return {**demo_status(), "started": started}
+        worker.demo_reset()
+        return {**demo_status(), "started": []}
 
     @app.get("/health")
     def health():

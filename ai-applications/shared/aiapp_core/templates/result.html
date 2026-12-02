@@ -12,6 +12,12 @@
     · <span class="pill {{ job.status }}">{{ status_label[job.status] }}</span>
     {% if job.reader == "dummy" %} · dummy result: only the PDF title was read (no AI){% endif %}
   </p>
+  {% if job.source %}
+  <p class="muted" style="margin:8px 0 0;font-size:14px">
+    ✉ Received by mail from {{ job.source.get("from") }}{% if job.source.get("subject") %}: “{{ job.source.get("subject") }}”{% endif %}
+    {% if job.source.get("url") %} · <a href="{{ job.source.get("url") }}" target="_blank">open the mail</a>{% endif %}
+  </p>
+  {% endif %}
 </section>
 
 <section class="box">

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from aiapp_core import AppSpec, DemoSample, DisplayRow
+from aiapp_core import AppSpec, DisplayRow
 from aiapp_core.fmt import first_number, money, needs_check, seed, text, words_from_name
 
 
@@ -87,11 +87,4 @@ SPEC = AppSpec(
     store_target="finance_system",
     store_label="Store in the finance system",
     stored_text="The invoice data is stored in the finance system.",
-    demo_samples=(
-        DemoSample((("fjordtech_invoice_A-2209.pdf", "Invoice A-2209 from Fjordtech ApS"),)),
-        DemoSample((("nordlys_office_invoice_4471.pdf", "Invoice 4471 from Nordlys Office Supplies"),)),
-        DemoSample((("mortensen_el_invoice_10234.pdf", "Invoice 10234 from Mortensen El"),)),
-        DemoSample((("bakken_transport_creditnote_CN-118.pdf", "Credit note CN-118 from Bakken Transport"),)),
-    ),
-    demo_start=("ready", "running"),
 )

@@ -27,7 +27,8 @@ CREATE TABLE IF NOT EXISTS jobs (
   ready_at        TEXT,
   stored_at       TEXT,
   stored_by_email TEXT,
-  stored_by_name  TEXT
+  stored_by_name  TEXT,
+  source          TEXT                       -- JSON: the mail it came from (mailsource.py)
 );
 
 -- Stand-in for the system the result is stored in (finance system,
@@ -78,6 +79,7 @@ class Job:
     stored_at: str | None
     stored_by_email: str | None
     stored_by_name: str | None
+    source: dict[str, Any] | None = None
 
     @classmethod
     def from_row(cls, r: sqlite3.Row) -> "Job":
@@ -97,6 +99,7 @@ class Job:
             stored_at=r["stored_at"],
             stored_by_email=r["stored_by_email"],
             stored_by_name=r["stored_by_name"],
+            source=json.loads(r["source"]) if r["source"] else None,
         )
 
 
@@ -106,6 +109,10 @@ class Database:
         self._lock = threading.Lock()
         with self.conn() as c:
             c.executescript(SCHEMA)
+            try:  # databases created before jobs had a source
+                c.execute("ALTER TABLE jobs ADD COLUMN source TEXT")
+            except sqlite3.OperationalError:
+                pass
 
     @contextmanager
     def conn(self) -> Iterator[sqlite3.Connection]:
@@ -121,11 +128,13 @@ class Database:
                 c.close()
 
     # ---- jobs ----
-    def create_job(self, external_id: str, title: str, files: list[str], task: str) -> Job:
+    def create_job(
+        self, external_id: str, title: str, files: list[str], task: str, source: dict[str, Any] | None = None
+    ) -> Job:
         with self.conn() as c:
             c.execute(
-                "INSERT INTO jobs (external_id, title, files, task, status, created_at) VALUES (?,?,?,?, 'RUNNING', ?)",
-                (external_id, title, json.dumps(files), task, now_iso()),
+                "INSERT INTO jobs (external_id, title, files, task, status, created_at, source) VALUES (?,?,?,?, 'RUNNING', ?, ?)",
+                (external_id, title, json.dumps(files), task, now_iso(), json.dumps(source) if source else None),
             )
         return self.get_job(external_id)  # type: ignore[return-value]
 

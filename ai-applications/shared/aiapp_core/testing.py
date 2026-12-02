@@ -7,6 +7,7 @@ from typing import Any
 
 from .config import Settings, User
 from .horizon import HttpResponse
+from .mailsource import FOLDER_NOTE, note_for_file, write_note
 from .pdfgen import settle, write_pdf
 
 
@@ -52,3 +53,23 @@ def make_settings(tmp_path: Path, **overrides: Any) -> Settings:
     )
     values.update(overrides)
     return Settings(**values)
+
+
+def mail_source(subject: str = "Invoice from Nordlys Office Supplies", mail_id: str = "m1") -> dict[str, Any]:
+    return {"mail_id": mail_id, "from": "Nordlys Office Supplies <billing@nordlys.test>", "subject": subject,
+            "received_at": "2026-12-02T09:00:00+00:00", "url": f"http://mail.test/mails/{mail_id}"}
+
+
+def deliver_by_mail(inbox: Path, names_and_texts: list[tuple[str, str]], source: dict[str, Any] | None = None) -> Path:
+    """Puts PDF(s) in an inbox the way the mail handler does: with its note.
+    One PDF goes straight into the inbox; two go into a folder (HORSE)."""
+    source = source or mail_source()
+    if len(names_and_texts) == 1:
+        name, text = names_and_texts[0]
+        write_note(note_for_file(inbox / name), source)
+        return make_pdf(inbox / name, text=text)
+    folder = inbox / "mail-1"
+    for name, text in names_and_texts:
+        make_pdf(folder / name, text=text)
+    write_note(folder / FOLDER_NOTE, source)
+    return folder

@@ -65,19 +65,21 @@ describe("demo mode: Horizon passes the demo controls on to the AI apps", () => 
     expect(calls[1].method).toBe("GET");
   });
 
-  it("new task: tries the next app when one is down or has no room", async () => {
+  it("new task: always a new mail in the mail handler, never a PDF straight to an AI app", async () => {
+    process.env.DEMO_AI_APPS += ",MAIL=http://mail.test";
     const { calls, fetchFn } = fakeApps({
-      "http://hiro.test": "down",
-      "http://hippo.test": { status: 200, body: { started: null } },
-      "http://horse.test": { status: 200, body: { started: "a_2025.pdf vs a_2026.pdf" } },
+      "http://mail.test": { status: 200, body: { started: "Invoice from Fjordtech ApS" } },
+      "http://hiro.test": { status: 200, body: {} },
     });
-    const reply = await demoNewTask(() => 0.5, { fetchFn }); // keeps the configured order
-    expect(reply).toMatchObject({ app: "HORSE", started: "a_2025.pdf vs a_2026.pdf" });
-    expect(calls.map((c) => c.url)).toEqual([
-      "http://hiro.test/demo/new-task",
-      "http://hippo.test/demo/new-task",
-      "http://horse.test/demo/new-task",
-    ]);
+    const reply = await demoNewTask({ fetchFn });
+    expect(reply).toMatchObject({ app: "MAIL", started: "Invoice from Fjordtech ApS" });
+    expect(calls.map((c) => c.url)).toEqual(["http://mail.test/demo/new-task"]);
+  });
+
+  it("new task: nothing happens without a mail handler", async () => {
+    const { calls, fetchFn } = fakeApps({ "http://hiro.test": { status: 200, body: {} } });
+    expect(await demoNewTask({ fetchFn })).toBeNull();
+    expect(calls).toEqual([]);
   });
 
   it("reset empties Horizon's board, creates the demo accounts and resets every app", async () => {
@@ -88,7 +90,7 @@ describe("demo mode: Horizon passes the demo controls on to the AI apps", () => 
       "http://hippo.test": { status: 200, body: { started: [] } },
       "http://horse.test": { status: 200, body: { started: [] } },
     });
-    const replies = await resetDemo({ fetchFn }, { waitMs: 0 });
+    const replies = await resetDemo({ fetchFn });
     expect(replies.every((r) => r.ok)).toBe(true);
     expect(calls.map((c) => c.url)).toEqual([
       "http://hiro.test/demo/reset",
@@ -97,36 +99,6 @@ describe("demo mode: Horizon passes the demo controls on to the AI apps", () => 
     ]);
     expect(await db.task.count()).toBe(0);
     expect(await db.user.count({ where: { email: { endsWith: "@horizon.demo" } } })).toBe(3);
-  });
-});
-
-describe("demo mode: the starting board after a reset", () => {
-  it("backdates the apps' starting tasks so the demo story works", async () => {
-    // Fake apps that, like the real ones, send their starting tasks to Horizon when reset.
-    const created: Record<string, { status: string; done?: boolean }> = {
-      HIRO: { status: "READY" }, HORSE: { status: "READY" }, HIPPO: { status: "DONE" },
-    };
-    const fetchFn = (async (url: string) => {
-      const name = ["HIRO", "HIPPO", "HORSE"].find((n) => url.includes(n.toLowerCase()))!;
-      const app = await db.aiApp.findUniqueOrThrow({ where: { name } });
-      const now = new Date();
-      const st = created[name].status;
-      await db.task.create({
-        data: {
-          appId: app.id, externalId: `${name}-start`, title: `${name}.pdf`, status: st,
-          readyAt: now, completedAt: st === "DONE" ? now : null,
-        },
-      });
-      return new Response(JSON.stringify({ started: [`${name}.pdf (${st === "DONE" ? "completed" : "ready"})`] }));
-    }) as unknown as typeof fetch;
-
-    await resetDemo({ fetchFn }, { waitMs: 2000 });
-    const tasks = Object.fromEntries((await db.task.findMany({ include: { app: true } })).map((t) => [t.app.name, t]));
-    const daysAgo = (d: Date | null) => Math.round((Date.now() - d!.getTime()) / DAY);
-    expect(daysAgo(tasks.HIRO.readyAt)).toBe(4); // overdue (red)
-    expect(daysAgo(tasks.HORSE.readyAt)).toBe(1); // red after two fast-forwards
-    expect(daysAgo(tasks.HIPPO.readyAt)).toBe(3);
-    expect(daysAgo(tasks.HIPPO.completedAt)).toBe(2);
   });
 });
 

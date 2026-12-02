@@ -91,65 +91,26 @@ export function callAllDemoApps(action: Action, options?: Parameters<typeof call
   return Promise.all(demoApps().map((app) => callDemoApp(app, action, options)));
 }
 
-/** "New task now": asks a random AI app for a sample; tries the others if it has no room. */
-export async function demoNewTask(
-  rand: () => number = Math.random,
-  options?: Parameters<typeof callDemoApp>[2],
-): Promise<DemoAppReply | null> {
-  const apps = [...demoApps()].sort(() => rand() - 0.5);
-  for (const app of apps) {
-    const reply = await callDemoApp(app, "new-task", options);
-    if (reply.ok && reply.started) return reply;
-  }
-  return null;
+/**
+ * "New task now": every PDF the AI apps work on comes through the mailbox, so a
+ * new task starts as a new mail in the mail handler (MAIL in DEMO_AI_APPS).
+ */
+export async function demoNewTask(options?: Parameters<typeof callDemoApp>[2]): Promise<DemoAppReply | null> {
+  const mail = demoApps().find((a) => a.name === "MAIL");
+  if (!mail) return null;
+  const reply = await callDemoApp(mail, "new-task", options);
+  return reply.ok && reply.started ? reply : null;
 }
 
 /**
- * "Reset demo": empties Horizon's board, then every AI app starts its sample
- * tasks again. Once they have arrived, a few are backdated so the board tells
- * the same story as the stand-alone demo: one task overdue (red), one ready for
- * a day (red after two fast-forwards), and one completed two days ago.
+ * "Reset demo": empties Horizon's board and resets every app. The AI apps
+ * forget their work; the mail handler empties its mailbox and sends the
+ * starting mails, which reach the AI apps (and the board) through the mailbox.
  */
-export async function resetDemo(
-  options?: Parameters<typeof callDemoApp>[2],
-  { waitMs = 8000 }: { waitMs?: number } = {},
-) {
-  await ensureDemoUsers(); // the AI apps report tasks as completed by Peter Holm
+export async function resetDemo(options?: Parameters<typeof callDemoApp>[2]) {
+  await ensureDemoUsers();
   await db.task.deleteMany();
-  const replies = await callAllDemoApps("reset", { timeoutMs: 15000, ...options });
-  // Each app lists its starting tasks as "<file> (ready|completed|running)". The
-  // finished ones are sent to Horizon in the background: wait for them, then age them.
-  const finished = replies
-    .flatMap((r) => (Array.isArray(r.started) ? r.started : []))
-    .filter((s) => !s.endsWith("(running)")).length;
-  const until = Date.now() + waitMs;
-  while (Date.now() < until && (await db.task.count({ where: { status: { not: "RUNNING" } } })) < finished) {
-    await new Promise((r) => setTimeout(r, 250));
-  }
-  await backdateStartBoard();
-  return replies;
-}
-
-const AGE: Record<string, { status: string; days: number }> = {
-  HIRO: { status: "READY", days: 4 }, // overdue
-  HORSE: { status: "READY", days: 1 }, // overdue after two fast-forwards
-  HIPPO: { status: "DONE", days: 3 }, // ready three days ago, completed two days ago
-};
-
-async function backdateStartBoard() {
-  for (const [appName, { status, days }] of Object.entries(AGE)) {
-    const t = await db.task.findFirst({ where: { status, app: { name: appName } }, orderBy: { createdAt: "asc" } });
-    if (!t) continue;
-    const shift = days * DAY;
-    await db.task.update({
-      where: { id: t.id },
-      data: {
-        createdAt: new Date(t.createdAt.getTime() - shift - 3600_000),
-        readyAt: t.readyAt ? new Date(t.readyAt.getTime() - shift) : null,
-        completedAt: t.completedAt ? new Date(t.completedAt.getTime() - shift + DAY) : null,
-      },
-    });
-  }
+  return callAllDemoApps("reset", { timeoutMs: 15000, ...options });
 }
 
 // ---------- Fast-forward (Horizon only) ----------

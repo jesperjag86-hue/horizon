@@ -24,7 +24,11 @@ Each app is a **separate service**. It has its own Python project, settings, dat
                                                      (PATCH, status DONE, completedBy)
 ```
 
-- **Getting PDFs in:** drop a PDF into the app's `inbox/` folder (HIRO, HIPPO). For HORSE, drop a **folder** with the two PDFs to compare. If the names contain `old` and `new`, those decide the order; otherwise the file that sorts first is the old one, for example `*_2025.pdf` before `*_2026.pdf`. A file is picked up once it has not changed for 3 seconds, so half-copied files are never read.
+- **Getting PDFs in: only through the mailbox.** The mail handler puts each PDF in the app's `inbox/` folder, with a small note saying which mail it came from (`<file>.pdf.mail.json`; for HORSE, a folder with the two PDFs and `mail.json`).
+  - **The rule:** an app **rejects any PDF without that note**: it goes to `data/rejected/`, and nothing is sent to Horizon. `MAIL_ONLY=false` turns this off, for testing by hand only.
+  - **Where it shows:** the note travels with the task, so the result page shows "✉ Received by mail from …" with a link to the mail, and Horizon's task description says the same.
+  - **HORSE's order:** if the names contain `old` and `new`, those decide which file is old; otherwise the file that sorts first is the old one, for example `*_2025.pdf` before `*_2026.pdf`.
+  - **Half-copied files:** a file is picked up once it hasn't changed for 3 seconds, so they're never read.
 - **What happens to the files:** processed PDFs are kept in `data/done/<id>/` and can be opened from the result page. Anything that isn't a valid input (not a PDF, or a HORSE folder with too many PDFs) goes to `data/rejected/`.
 - **If reading fails** (a damaged or password-protected PDF, or an AI error): the task is still reported as ready, with "Could not read the PDF: … Needs a manual check.". The result page then has a **Mark as handled** button instead of Store.
 - **If Horizon is down:** every call to Horizon goes through an outbox (a queue in the app's database) and is retried with back-off, in order. The app keeps reading and storing; Horizon catches up when it's back. The app's start page shows how many updates are waiting.
@@ -45,11 +49,11 @@ The prompts and data schemas are in each app's `spec.py`, for example [`hiro/hir
 ## Demo mode
 
 With `DEMO_MODE=true` an app runs the normal flow with dummy data. Use it together with Horizon's demo mode (see the main README):
-- **Sample PDFs:** every `DEMO_NEW_TASK_SECONDS` (about 40 seconds on average), the app writes a sample PDF into its own inbox. It never adds a file that is already open, and holds at most 4 open tasks. These are invoices for HIRO, policies for HIPPO, and old/new policy pairs for HORSE.
+- **No samples of its own:** the app never creates PDFs itself. In demo mode too, all its work arrives through the mailbox.
 - **Dummy reading:** the app always uses the dummy reader, even when a Claude key is set, and takes 8–22 seconds per task, so cards spend a while in Running.
 - **One-click login:** the login page offers a button for each user in `APP_USERS`.
-- **Demo controls:** Horizon's controls reach the app through `/demo/pause`, `/demo/resume`, `/demo/new-task`, `/demo/reset` and `/demo/status`. These need the header `x-demo-token` to equal `DEMO_CONTROL_TOKEN`, and exist only in demo mode.
-- **Reset:** clears the app's data and starts its starting tasks (`demo_start` in each `spec.py`). HIRO starts with one ready and one running task, HIPPO with one ready and one completed by the second user in `APP_USERS`, and HORSE with one ready and one running.
+- **Demo controls:** Horizon's controls reach the app through `/demo/pause`, `/demo/resume`, `/demo/reset` and `/demo/status`. These need the header `x-demo-token` to equal `DEMO_CONTROL_TOKEN`, and exist only in demo mode.
+- **Reset:** clears the app's data. New work arrives through the mailbox; the mail handler's reset sends the starting mails.
 
 Never use demo mode in production: anyone can log in without a password.
 
@@ -79,7 +83,7 @@ Never use demo mode in production: anyone can log in without a password.
 - **"Needs routing" in Horizon:** a mail the rules can't route becomes a green **MAIL** card on the Horizon board, with **Route mail ↗**. That opens the mail on the mail handler's page, with buttons for **HIRO**, **HIPPO** and **HORSE** (HORSE only for two PDFs), and **Not relevant**. The chosen app gets the PDFs, and the card moves to Completed with who routed it.
 - **Demo mode:** one-click login and the `demo_user` link from Horizon work as in the AI apps. Horizon's demo controls reach the mail handler too: **Pause** stops the fake mail, **New task now** may send a new mail, and **Reset demo** empties the mailbox.
 
-`npm run demo:start` starts the mail handler with Horizon and the apps. With the mail handler delivering the documents, the apps don't feed themselves (`DEMO_NEW_TASK_SECONDS=0`). **New task now** on the board still works. To run it on its own:
+`npm run demo:start` starts the mail handler with Horizon and the apps. It is the only way PDFs reach the apps: **New task now** on the board makes a new mail arrive, and **Reset demo** makes the starting mails arrive. To run it on its own:
 
 ```bash
 cd ai-applications/mailhandler
@@ -100,7 +104,7 @@ You need [uv](https://docs.astral.sh/uv/). It installs the right Python (3.12 or
    uv sync
    uv run hiro                 # http://localhost:8001
    ```
-3. **Drop a PDF** into `ai-applications/hiro/data/inbox/`. Within a few seconds it appears in Horizon.
+3. **Send it a mail:** run the mail handler too (`cd ai-applications/mailhandler && uv run mailhandler`). It receives a fake mail about every 30 seconds; you can also drop your own `.eml` mail with PDF attachments into `ai-applications/mailhandler/data/mailbox/new/`. Within a few seconds the task appears in Horizon. (A PDF dropped straight into the app's inbox is rejected: every PDF must come through the mailbox.)
 4. **Click the card in Horizon** to open the result in HIRO, then press **Store**. The card moves to Completed.
 
 Log in to the apps with the users in `APP_USERS`. The example file uses Horizon's demo accounts (`anna@horizon.demo` / `demo`), so Horizon shows who stored each result.
@@ -127,7 +131,7 @@ All settings are environment variables. Each app reads a `.env` file in its fold
 | `POLL_SECONDS` | `5` | How often the inbox and the outbox are checked |
 | `DEMO_MODE` | `false` | Demo mode (see above) |
 | `DEMO_CONTROL_TOKEN` | — | Shared secret for Horizon's demo controls; the same value as in Horizon's `.env` |
-| `DEMO_NEW_TASK_SECONDS` | `40` | Demo mode: average seconds between new sample PDFs |
+| `MAIL_ONLY` | `true` | Accept only PDFs that came through the mailbox (with the mail handler's note) |
 
 ## Deploy
 

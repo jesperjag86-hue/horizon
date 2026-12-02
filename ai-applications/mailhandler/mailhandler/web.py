@@ -64,11 +64,17 @@ class Loop:
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
 
-    def new_mail(self) -> str:
-        mail = deliver_fake_mail(self.mh.settings.new_dir, self.rand)
+    def new_mail(self, kind: str | None = None) -> str:
+        mail = deliver_fake_mail(self.mh.settings.new_dir, self.rand, kind=kind)
         log.info("New mail (%s): %s", mail.kind, mail.subject)
         self._wake.set()
         return mail.subject
+
+    # What a "Reset demo" starts with: work for every AI app, and one mail for a person to route.
+    STARTING_MAILS = ("invoice", "policy", "renewal", "invoice", "unclear")
+
+    def send_starting_mails(self) -> list[str]:
+        return [self.new_mail(kind) for kind in self.STARTING_MAILS]
 
     def run_once(self) -> None:
         s = self.mh.settings
@@ -244,7 +250,8 @@ def create_app(settings: Settings, rules: Rules, *, sender: Sender = urllib_send
         require_demo(request)
         mh.reset()
         loop.paused = False
-        loop.next_mail = time.time() + 3
-        return {**demo_status(), "started": []}
+        started = loop.send_starting_mails()
+        loop.next_mail = time.time() + settings.mail_every_seconds
+        return {**demo_status(), "started": started}
 
     return app

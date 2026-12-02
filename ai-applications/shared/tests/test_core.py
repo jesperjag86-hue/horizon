@@ -13,7 +13,7 @@ from aiapp_core import AppSpec, DisplayRow, create_app
 from aiapp_core.horizon import Horizon, HttpResponse
 from aiapp_core.inbox import order_pair, scan
 from aiapp_core.reader import ClaudeReader, DummyReader, ReadError, pdf_title
-from aiapp_core.testing import FakeHorizon, make_pdf, make_settings as _settings, settle
+from aiapp_core.testing import FakeHorizon, deliver_by_mail, make_pdf, make_settings as _settings, settle
 
 
 class Data(BaseModel):
@@ -239,7 +239,7 @@ def test_failed_read_is_reported_and_can_be_marked_handled(tmp_path: Path):
     fake = FakeHorizon()
     settings = _settings(tmp_path)
     app = create_app(spec(), settings, reader=Broken(), sender=fake, start_worker=False)
-    make_pdf(settings.inbox_dir / "locked.pdf")
+    deliver_by_mail(settings.inbox_dir, [("locked.pdf", "x")])
     app.state.worker.run_once(wait=True)
 
     ready = fake.calls[-1][2]
@@ -271,3 +271,34 @@ def test_pages_need_login_and_login_rejects_bad_passwords(tmp_path: Path):
         )
         assert r.headers["location"] == "/"
         assert client.get("/health").json()["app"] == "TEST"
+
+
+
+# ---------- every PDF must come through the mailbox ----------
+
+def test_a_pdf_without_the_mail_handlers_note_is_rejected(tmp_path: Path):
+    fake = FakeHorizon()
+    settings = _settings(tmp_path)
+    app = create_app(spec(), settings, sender=fake, start_worker=False)
+    make_pdf(settings.inbox_dir / "dropped_by_hand.pdf")
+    app.state.worker.run_once(wait=True)
+    assert app.state.db.list_jobs() == []
+    assert fake.calls == []  # nothing reaches Horizon
+    assert any(p.name.endswith("dropped_by_hand.pdf") for p in settings.rejected_dir.iterdir())
+
+
+def test_mail_only_can_be_turned_off(tmp_path: Path):
+    settings = _settings(tmp_path, mail_only=False)
+    app = create_app(spec(), settings, sender=FakeHorizon(), start_worker=False)
+    make_pdf(settings.inbox_dir / "dropped_by_hand.pdf")
+    app.state.worker.run_once(wait=True)
+    assert [j.source for j in app.state.db.list_jobs()] == [None]
+
+
+def test_the_note_is_not_mistaken_for_a_file_to_read(tmp_path: Path):
+    inbox = tmp_path / "inbox"
+    inbox.mkdir()
+    deliver_by_mail(inbox, [("a.pdf", "x")])
+    items, rejected = scan(inbox, 1)
+    assert [i.files[0].name for i in items] == ["a.pdf"] and items[0].note is not None
+    assert rejected == []

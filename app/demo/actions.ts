@@ -63,12 +63,12 @@ export async function demoLogin(email: string): Promise<string | undefined> {
   }
 }
 
-/** Asks one of the AI apps to start a sample task. Returns a message for the pop-up. */
+/** A new mail arrives in the mail handler; it routes the PDFs to the right AI app. */
 export async function newDemoTask(): Promise<string> {
   await requireDemo();
   const reply = await demoNewTask();
-  if (!reply) return "No AI app could start a task (not running, or already busy).";
-  return `${reply.app} picked up ${reply.started}`;
+  if (!reply) return "The mail handler (MAIL) is not running, so no new mail could arrive.";
+  return `New mail: ${reply.started}`;
 }
 
 /** Pauses or resumes the AI apps. Returns the new paused state. */
@@ -90,5 +90,5 @@ export async function resetDemoBoard(): Promise<string> {
   const replies = await resetDemo();
   refreshPages();
   const down = replies.filter((r) => !r.ok).map((r) => `${r.app} (${r.error})`);
-  return down.length ? `Board reset. Not reset: ${down.join(", ")}` : "Board reset: the AI apps start their sample tasks";
+  return down.length ? `Board reset. Not reset: ${down.join(", ")}` : "Board reset: the starting mails are arriving in the mailbox";
 }
