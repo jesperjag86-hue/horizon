@@ -132,6 +132,7 @@ services:
       PUBLIC_URL: http://localhost:8004
       HORIZON_API_KEY: ${MAIL_API_KEY}
       MAIL_EVERY_SECONDS: ${MAIL_EVERY_SECONDS:-30}
+      MAIL_PICKUP_SECONDS: ${MAIL_PICKUP_SECONDS:-3}
       MAIL_PROCESSING_SECONDS: ${MAIL_PROCESSING_SECONDS:-5}
       # Each PDF (with its mail note) goes to the app's POST /inbox.
       HIRO_INBOX: http://hiro:8001/inbox

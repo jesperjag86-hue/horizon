@@ -31,12 +31,13 @@ export async function POST(req: Request) {
         data: {
           ...fields,
           status,
+          ...(status !== existing.status ? { statusAt: new Date() } : {}),
           // Keep the original readyAt so the 3-day clock is not reset.
           readyAt: status === "READY" ? (existing.readyAt ?? readyAt) : null,
         },
       })
     : await db.task.create({
-        data: { ...fields, externalId, status, readyAt, appId: app.id },
+        data: { ...fields, externalId, status, statusAt: new Date(), readyAt, appId: app.id },
       });
 
   return Response.json(serializeTask(task), { status: existing ? 200 : 201 });

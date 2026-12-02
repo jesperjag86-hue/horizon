@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import random
+from datetime import UTC, datetime, timedelta
 from email.message import EmailMessage
 from pathlib import Path
 
@@ -153,7 +154,8 @@ def test_a_broken_mail_is_moved_aside(tmp_path: Path):
 
 # ---------- "Needs routing": a task in Horizon, routed by a person on the mail handler's page ----------
 
-def test_unclear_mail_becomes_a_needs_routing_task_in_horizon(tmp_path: Path):
+def test_every_mail_is_a_task_in_horizon_from_its_arrival(tmp_path: Path):
+    """Mailbox -> Processing -> routed (DONE: the AI apps' tasks take over) or FAILED (needs routing)."""
     s = settings(tmp_path)
     fake = FakeHorizon()
     mh = MailHandler(s, RULES, fake)
@@ -162,13 +164,47 @@ def test_unclear_mail_becomes_a_needs_routing_task_in_horizon(tmp_path: Path):
     mails = mh.handle_mailbox()
 
     unclear = next(m for m in mails if m.status == "needs-routing")
-    # Only the unclear mail goes to Horizon; routed mails reach Horizon through the AI apps.
-    assert len(fake.calls) == 1
-    method, url, body = fake.calls[0]
-    assert (method, url) == ("POST", "http://horizon.test/api/v1/tasks")
-    assert body["externalId"] == f"mail-{unclear.id}" and body["status"] == "READY"
-    assert body["resultUrl"] == f"http://mail.test/mails/{unclear.id}"
-    assert body["title"] == "Scanned documents"
+    routed = next(m for m in mails if m.status == "routed")
+    calls = {}
+    for method, url, body in fake.calls:
+        ext = body.get("externalId") or url.rsplit("/", 1)[-1]
+        calls.setdefault(ext, []).append((method, body["status"]))
+    assert calls[f"mail-{unclear.id}"] == [("POST", "RECEIVED"), ("PATCH", "PROCESSING"), ("PATCH", "FAILED")]
+    assert calls[f"mail-{routed.id}"] == [("POST", "RECEIVED"), ("PATCH", "PROCESSING"), ("PATCH", "DONE")]
+
+    post = next(b for m, u, b in fake.calls if m == "POST" and b["externalId"] == f"mail-{unclear.id}")
+    assert post["resultUrl"] == f"http://mail.test/mails/{unclear.id}" and post["title"] == "Scanned documents"
+    done = next(b for m, u, b in fake.calls if u.endswith(f"mail-{routed.id}") and b["status"] == "DONE")
+    assert done["result"].startswith("Routed to HIRO") and "completedBy" not in done
+
+
+def test_a_new_mail_waits_in_the_mailbox_then_is_processed(tmp_path: Path):
+    s = settings(tmp_path, MAIL_PICKUP_SECONDS="3", MAIL_PROCESSING_SECONDS="5")
+    mh = MailHandler(s, RULES, FakeHorizon())
+    deliver_fake_mail(s.new_dir, random.Random(1), kind="invoice")
+    t0 = datetime.now(UTC)
+    assert mh.handle_mailbox(now=t0) == []
+    mail = mh.list()[0]
+    assert mail.status == "received"
+    mh.handle_mailbox(now=t0 + timedelta(seconds=4))
+    assert mh.get(mail.id).status == "processing"
+    assert mh.handle_mailbox(now=t0 + timedelta(seconds=9))[0].status == "routed"
+
+
+def test_a_rejected_mail_can_be_dismissed(tmp_path: Path):
+    s = settings(tmp_path)
+    fake = FakeHorizon()
+    mh = MailHandler(s, RULES, fake)
+    deliver_fake_mail(s.new_dir, random.Random(1), kind="unknown_sender")
+    mail = mh.handle_mailbox()[0]
+    assert mail.status == "rejected"
+    failed = fake.calls[-1][2]
+    assert failed["status"] == "FAILED" and failed["result"].startswith("Rejected:")
+    with pytest.raises(ValueError):
+        mh.route_by_hand(mail.id, "HIRO", "anna@horizon.demo")
+    assert mh.route_by_hand(mail.id, None, "anna@horizon.demo").status == "dismissed"
+    mh.horizon.flush()
+    assert fake.calls[-1][2] == {"status": "DONE", "completedBy": "anna@horizon.demo"}
 
 
 def test_routing_by_hand_hands_over_the_pdf_and_completes_the_task(tmp_path: Path):

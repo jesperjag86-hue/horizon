@@ -1,5 +1,7 @@
 """The mail handler: mailbox → routing → the AI apps' inboxes, with a record of
-every mail, and "Needs routing" tasks in Horizon for mails it can't route."""
+every mail. Each mail is a task in Horizon from the moment it arrives:
+  RECEIVED (Mailbox) → PROCESSING → DONE when routed (the AI apps' tasks take over),
+  or FAILED (needs routing, or rejected) until a person routes or dismisses it."""
 
 from __future__ import annotations
 
@@ -32,7 +34,7 @@ CREATE TABLE IF NOT EXISTS mails (
   recipient   TEXT,
   subject     TEXT,
   attachments TEXT NOT NULL,               -- JSON list of PDF names
-  status      TEXT NOT NULL,               -- processing | routed | needs-routing | rejected | routed-by-hand | dismissed
+  status      TEXT NOT NULL,               -- received | processing | routed | needs-routing | rejected | routed-by-hand | dismissed
   reason      TEXT,
   apps        TEXT NOT NULL DEFAULT '[]',  -- JSON list of apps it went to
   file        TEXT NOT NULL,               -- where the .eml is now
@@ -42,6 +44,7 @@ CREATE TABLE IF NOT EXISTS mails (
 """
 
 NEEDS_ROUTING_RESULT = "The mail handler could not tell which AI app this mail is for. Open it and pick HIRO, HIPPO or HORSE."
+REJECTED_RESULT = "Rejected: {reason}. Open the mail to check it and dismiss it."
 
 
 def now_iso() -> str:
@@ -86,8 +89,9 @@ class MailHandler:
 
     # ---- reading the mailbox ----
     def handle_mailbox(self, now: datetime | None = None) -> list[Mail]:
-        """New mails first show as "Processing"; after settings.processing_seconds
-        they are routed and moved, oldest first. Returns the mails handled now."""
+        """A new mail is "received" (in the mailbox) for settings.pickup_seconds, then
+        "processing" for settings.processing_seconds, then routed and moved, oldest
+        first. Returns the mails handled now."""
         now = now or datetime.now(UTC)
         handled = []
         new = sorted((p for p in self.settings.new_dir.glob("*.eml") if not p.name.startswith(".")),
@@ -95,11 +99,14 @@ class MailHandler:
         for path in new:
             mail = self.get(path.stem)
             if mail is None:
-                mail = self._start_processing(path, now)
-            if mail.status == "processing":
-                started = datetime.fromisoformat(mail.received_at)
-                if (now - started).total_seconds() < self.settings.processing_seconds:
-                    continue  # still "processing" on the mailbox page
+                mail = self._receive(path, now)
+            age = (now - datetime.fromisoformat(mail.received_at)).total_seconds()
+            if mail.status == "received":
+                if age < self.settings.pickup_seconds:
+                    continue  # still in the mailbox
+                mail = self._start_processing(mail)
+            if mail.status == "processing" and age < self.settings.pickup_seconds + self.settings.processing_seconds:
+                continue  # still "processing"
             try:
                 handled.append(self.handle_one(path))
             except DeliveryError as e:
@@ -109,12 +116,14 @@ class MailHandler:
                 log.exception("Could not handle %s; moving it to needs-routing", path.name)
                 dest = _unique(self.settings.mailbox_dir / "needs-routing" / path.name)
                 shutil.move(str(path), dest)
-                handled.append(self._record(path.stem, None, Decision("needs-routing", "could not read the mail"), dest))
+                mail = self._record(path.stem, None, Decision("needs-routing", "could not read the mail"), dest)
+                self._report_outcome(mail, [])
+                handled.append(mail)
         self.horizon.flush()
         return handled
 
-    def _start_processing(self, path: Path, now: datetime) -> Mail:
-        """Records a new mail as "Processing", so it shows on the mailbox page right away."""
+    def _receive(self, path: Path, now: datetime) -> Mail:
+        """Records a new mail as "received" and reports it to Horizon (the Mailbox column)."""
         try:
             msg: EmailMessage | None = BytesParser(policy=policy.default).parse(path.open("rb"))
         except Exception:
@@ -123,13 +132,30 @@ class MailHandler:
         with self.db.conn() as c:
             c.execute(
                 "INSERT OR REPLACE INTO mails (id, received_at, sender, recipient, subject, attachments, status, reason, file) "
-                "VALUES (?,?,?,?,?,?, 'processing', 'reading the mail and choosing the AI app', ?)",
+                "VALUES (?,?,?,?,?,?, 'received', 'waiting in the mailbox', ?)",
                 (path.stem, now.isoformat(timespec="seconds"), (msg or {}).get("From", "") if msg is not None else "",
                  (msg or {}).get("To", "") if msg is not None else "",
                  msg.get("Subject", "") if msg is not None else "(unreadable mail)", json.dumps(pdfs), str(path)),
             )
-        log.info("Processing: %s", msg.get("Subject", "") if msg is not None else path.name)
-        return self.get(path.stem)  # type: ignore[return-value]
+        log.info("Received: %s", msg.get("Subject", "") if msg is not None else path.name)
+        mail: Mail = self.get(path.stem)  # type: ignore[assignment]
+        files = ", ".join(mail.attachments) or "no PDF attachments"
+        self.db.enqueue("POST", "/api/v1/tasks", {
+            "externalId": mail.external_id,
+            "title": mail.subject or "(no subject)",
+            "description": f"Mail from {mail.sender}. Attachments: {files}.",
+            "status": "RECEIVED",
+            "resultUrl": f"{self.settings.public_url}/mails/{mail.id}",
+        })
+        return mail
+
+    def _start_processing(self, mail: Mail) -> Mail:
+        """The mail handler picks the mail up: reading it and choosing the AI app."""
+        with self.db.conn() as c:
+            c.execute("UPDATE mails SET status='processing', reason='reading the mail and choosing the AI app' WHERE id=?",
+                      (mail.id,))
+        self.db.enqueue("PATCH", f"/api/v1/tasks/{mail.external_id}", {"status": "PROCESSING"})
+        return self.get(mail.id)  # type: ignore[return-value]
 
     def _source(self, mail_id: str, msg: EmailMessage) -> dict[str, Any]:
         """The note that goes with every PDF handed to an AI app (aiapp_core.mailsource)."""
@@ -161,8 +187,7 @@ class MailHandler:
             log.info("%s → %s  [%s]", mail.subject, apps, decision.reason)
         else:
             log.warning("%s → %s: %s", mail.subject, decision.outcome.upper(), decision.reason)
-        if decision.outcome == "needs-routing":
-            self._report_needs_routing(mail)
+        self._report_outcome(mail, decision.deliveries)
         return mail
 
     def _check_reachable(self, deliveries: list[Delivery]) -> None:
@@ -194,23 +219,29 @@ class MailHandler:
                 "by": mail.handled_by,
             }, ensure_ascii=False) + "\n")
 
-    # ---- "Needs routing": a task in Horizon, handled on this app's page ----
-    def _report_needs_routing(self, mail: Mail) -> None:
-        files = ", ".join(mail.attachments) or "no PDF attachments"
-        self.db.enqueue("POST", "/api/v1/tasks", {
-            "externalId": mail.external_id,
-            "title": mail.subject or "(no subject)",
-            "description": f"Mail from {mail.sender}. Attachments: {files}. Reason: {mail.reason}.",
-            "status": "READY",
-            "result": NEEDS_ROUTING_RESULT,
-            "resultUrl": f"{self.settings.public_url}/mails/{mail.id}",
-        })
+    # ---- the outcome in Horizon ----
+    def _report_outcome(self, mail: Mail, deliveries: list[Delivery]) -> None:
+        """Routed: the mail's task is done (the AI apps' tasks take over in Staging).
+        Needs routing or rejected: the task goes to Failure until a person handles it here."""
+        path = f"/api/v1/tasks/{mail.external_id}"
+        if mail.status == "routed":
+            where = ", ".join(f"{d.app} ({' + '.join(f.name for f in d.files)})" for d in deliveries)
+            self.db.enqueue("PATCH", path, {"status": "DONE", "result": f"Routed to {where}."})
+        elif mail.status == "needs-routing":
+            self.db.enqueue("PATCH", path, {"status": "FAILED", "result": NEEDS_ROUTING_RESULT})
+        elif mail.status == "rejected":
+            self.db.enqueue("PATCH", path, {"status": "FAILED", "result": REJECTED_RESULT.format(reason=mail.reason)})
+
+    # ---- handled by a person on this app's page ----
 
     def route_by_hand(self, mail_id: str, app: str | None, email: str) -> Mail:
-        """A person picked the app (or app=None: not relevant). Hands the PDFs over and completes the Horizon task."""
+        """A person picked the app (or app=None: not relevant / dismiss a rejected mail).
+        Hands the PDFs over and completes the Horizon task."""
         mail = self.get(mail_id)
-        if mail is None or mail.status != "needs-routing":
-            raise ValueError("This mail is not waiting to be routed")
+        if mail is None or mail.status not in ("needs-routing", "rejected"):
+            raise ValueError("This mail is not waiting for a person")
+        if mail.status == "rejected" and app is not None:
+            raise ValueError("A rejected mail can only be dismissed")
         msg = BytesParser(policy=policy.default).parse(Path(mail.file).open("rb"))
         pdfs = pdf_attachments(msg)
         if app is None:
@@ -261,11 +292,11 @@ class MailHandler:
         with self.db.conn() as c:
             rows = c.execute("SELECT status, COUNT(*) n FROM mails GROUP BY status").fetchall()
         counts = {r["status"]: r["n"] for r in rows}
-        accepted = sum(v for k, v in counts.items() if k not in ("rejected", "processing"))
+        accepted = sum(v for k, v in counts.items() if k not in ("rejected", "processing", "received"))
         auto = counts.get("routed", 0)
         return {
             "total": sum(counts.values()),
-            "processing": counts.get("processing", 0),
+            "processing": counts.get("processing", 0) + counts.get("received", 0),
             "routed": auto,
             "needs_routing": counts.get("needs-routing", 0),
             "by_hand": counts.get("routed-by-hand", 0) + counts.get("dismissed", 0),

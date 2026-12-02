@@ -115,6 +115,9 @@ class Worker:
         return job
 
     def _read_in_background(self, job: Job) -> None:
+        # Staging -> Running in Horizon; the main loop sends it (woken now).
+        self.horizon.task_running(job.external_id)
+        self.wake()
         try:
             self._read(job)
         except Exception:

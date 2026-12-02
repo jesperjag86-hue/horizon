@@ -14,6 +14,7 @@ configMapGenerator:
       - SEED_ADMIN_EMAIL=admin@horizon.local
       - AI_READER=auto
       - MAIL_EVERY_SECONDS=30
+      - MAIL_PICKUP_SECONDS=3
       - MAIL_PROCESSING_SECONDS=5
       # How browsers reach each service (through the ingress)
       - HORIZON_PUBLIC_URL=http://horizon.localtest.me

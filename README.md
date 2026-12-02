@@ -5,9 +5,9 @@
 **Horizon** is one shared board where employees see and follow up on everything the company's AI applications produce. Every result an AI produces gets seen, handled, and never left behind.
 
 - **The AI apps do the reading.** **HIRO** reads invoices, **HIPPO** reads insurance policies (UW lines), and **HORSE** compares an old and a new policy. Each picks up PDFs by itself and reports every task to Horizon.
-- **Horizon shows the status by color.** 🟠 The AI is still reading. 🟢 The result is ready for an employee. 🔴 It has waited more than 3 days. ⚪ It is completed.
+- **Horizon shows the whole pipeline.** Every mail and every PDF has a card that moves along the columns: *Mailbox → Processing* (the mail handler) → *Staging → Running → Ready* (the AI app). Two columns need a person: *Failure* (a mail the handler couldn't route, or rejected) and *Overdue* (ready for more than 3 days).
 - **People only validate.** Clicking a task opens it in the AI app that made it. There an employee checks the result and stores it, for example in the finance system or the administrative tool. Horizon then moves the task to **Completed**, with who did it and when.
-- **Built to grow.** Each AI app runs and is deployed on its own, and talks to Horizon through a simple API with three calls: *started*, *ready*, *stored*. New AI apps join the same way.
+- **Built to grow.** Each AI app runs and is deployed on its own, and talks to Horizon through a simple API: one call per step (*staged*, *running*, *ready*, *stored*). New AI apps join the same way.
 - **The gain for the back-office.**
   - **Faster:** documents are read the moment they arrive, not when someone gets to them.
   - **Fewer staff hours:** sorting, forwarding, retyping and comparing are automated. Staff only validate, so the same volume needs fewer people.
@@ -39,13 +39,27 @@ Horizon, the AI apps and the mail handler together turn back-office document wor
 
 Horizon already records the timestamps needed (started, ready, completed, and by whom). The mail handler plan adds the routing numbers.
 
-| Color | Meaning |
-|---|---|
-| 🟠 Orange | The AI app is still running the task |
-| 🟢 Green | The task is ready for an employee |
-| 🔴 Red | The task has been ready for **more than 3 days** and nobody has completed it |
+The board has one column per stage, following a PDF from the mail to the result:
 
-Results are checked and stored in the AI app that made them, not in Horizon. Clicking a ready task opens that AI app's result page. When the employee stores the result there, the AI app tells Horizon, and the task moves to the **Completed** column, with who stored it and when. The column shows the 10 most recent; **See all completed →** opens the full history. A running task has no result yet, so clicking it opens Horizon's own task page. The board refreshes every 30 seconds.
+```
+ Mailbox → Processing → Staging → Running → Ready  │  Failure   Overdue
+ (mail handler)         (AI app: queued, reading,   │  (needs a person)
+                         result ready)              │
+```
+
+| Column | Status | What is happening |
+|---|---|---|
+| **Mailbox** | `RECEIVED` | A mail has arrived; the mail handler hasn't picked it up yet |
+| **Processing** | `PROCESSING` | The mail handler reads the mail and chooses the AI app |
+| **Staging** | `STAGED` | The PDF has reached the AI app and waits to be read |
+| **Running** | `RUNNING` | The AI app is reading it |
+| **Ready** | `READY` | The result is ready for an employee to check and store |
+| **Failure** | `FAILED` | The mail handler couldn't decide which app (*needs routing*), or rejected the mail; a person opens it |
+| **Overdue** | `READY` for more than 3 days | Nobody has handled the result yet |
+
+When a mail is routed, its card leaves the board, and one card per PDF appears in **Staging** (a mail with three invoices gives three HIRO cards). Each card shows how long it has been in its column.
+
+Results are checked and stored in the AI app that made them, not in Horizon. Clicking a ready task opens that AI app's result page; clicking a mail opens it on the mail handler's page. When the employee stores the result there (or routes or dismisses the mail), the task moves to the **Completed** tab, with who did it and when. A task the AI app is still working on opens Horizon's own task page. The board refreshes every 10 seconds, follows the system's light or dark mode, and can be filtered by app.
 
 | Part | Where | Status |
 |---|---|---|
@@ -171,7 +185,7 @@ Horizon adds the demo conveniences:
   - The bar shows whether each AI app is reachable: green when running, amber when paused, red when it can't be reached.
 - The board refreshes every 2 seconds, and a message pops up when an app starts, finishes or stores a task.
 
-**Start it** with `make up` or `make dev`, log in with one click, and press **Reset demo**. The starting mails arrive in the mailbox: two invoices, a policy, a renewal and one unclear mail. Each shows as **Running** in the mailbox for about 5 seconds; then the PDFs go to HIRO, HIPPO and HORSE, and the cards appear on the board. The unclear mail becomes a **MAIL** "Route mail" card. To see tasks turn red, use **Fast-forward 1 day** a few times.
+**Start it** with `make up` or `make dev`, log in with one click, and press **Reset demo**. The starting mails arrive in the mailbox: two invoices, a policy, a renewal and one unclear mail. They show in **Mailbox** for about 3 seconds (`MAIL_PICKUP_SECONDS`) and in **Processing** for about 5 (`MAIL_PROCESSING_SECONDS`); then the PDFs go to HIRO, HIPPO and HORSE and move through **Staging**, **Running** and **Ready**. The unclear mail goes to **Failure**, with **Open mail ↗**. To see tasks become overdue, use **Fast-forward 1 day** a few times.
 
 Demo mode is switched on with `DEMO_MODE=true` in `deploy/docker/.env`, for Horizon and all the apps at once; they share `DEMO_CONTROL_TOKEN` for the demo controls.
 
@@ -187,14 +201,20 @@ The full integration plan for HIRO, HIPPO and HORSE, with what each app sends, h
 
 Each app sends its own API key: `Authorization: Bearer <key>`. The key decides which app (HIRO/HIPPO/HORSE) the task belongs to. `externalId` is the app's own job id.
 
-**1. Job starts: create the task (orange)**
+**1. The PDF has arrived: create the task (Staging)**
 ```bash
 curl -X POST http://localhost:3000/api/v1/tasks \
   -H "Authorization: Bearer $HIRO_KEY" -H "Content-Type: application/json" \
-  -d '{"externalId":"job-123","title":"nordlys_office_invoice_4471.pdf","description":"Read supplier, amount and due date."}'
+  -d '{"externalId":"job-123","title":"nordlys_office_invoice_4471.pdf","description":"Read supplier, amount and due date.","status":"STAGED"}'
 ```
 
-**2. Job finishes: mark it ready (green)**
+**2. Reading starts (Running)**
+```bash
+curl -X PATCH http://localhost:3000/api/v1/tasks/job-123 \
+  -H "Authorization: Bearer $HIRO_KEY" -H "Content-Type: application/json" -d '{"status":"RUNNING"}'
+```
+
+**3. Job finishes: mark it ready (Ready)**
 ```bash
 curl -X PATCH http://localhost:3000/api/v1/tasks/job-123 \
   -H "Authorization: Bearer $HIRO_KEY" -H "Content-Type: application/json" \
@@ -203,7 +223,7 @@ curl -X PATCH http://localhost:3000/api/v1/tasks/job-123 \
 
 | Method | Path | Purpose |
 |---|---|---|
-| `POST` | `/api/v1/tasks` | Create a task (`status` = `RUNNING` by default, or `READY`). Re-posting the same `externalId` updates the task instead of making a duplicate. |
+| `POST` | `/api/v1/tasks` | Create a task (`status` = `RUNNING` by default; an AI app sends `STAGED`, the mail handler `RECEIVED`). Re-posting the same `externalId` updates the task instead of making a duplicate. |
 | `PATCH` | `/api/v1/tasks/{externalId}` | Update `status`, `title`, `description`, `result` or `resultUrl`; `"status":"DONE"` (+ `completedBy`) when the result is stored |
 | `GET` | `/api/v1/tasks/{externalId}` | Read one task. `status: "DONE"` means an employee has completed it. |
 | `GET` | `/api/v1/tasks` | List the app's open tasks |
@@ -214,10 +234,10 @@ Fields:
 - `description`: what the AI app is asked to do. Shown while the task is running.
 - `result`: what the AI app found. Send it together with `"status":"READY"`.
 - `resultUrl`: a link to the full AI output
-- `status`: `RUNNING` or `READY`
+- `status`: `RECEIVED`, `PROCESSING` (mail handler), `STAGED`, `RUNNING`, `READY` (AI app), `FAILED` (mail handler), `DONE` (update only)
 
-**The result is only shown when the task is done.** While a task is `RUNNING`, its card shows just the AI app and the file name; nobody knows the result yet. When the app sets `READY`, the card shows the `result`, and the task page shows it in the **Result** section. The `description` is shown on the task page.
-Responses: `401` bad key, `400` invalid body, `404` unknown task, `409` task already completed (or `DONE` sent while still running).
+**The result is only shown when the task is done.** While a task is `STAGED` or `RUNNING`, its card shows just the AI app and the file name; nobody knows the result yet. When the app sets `READY`, the card shows the `result`, and the task page shows it in the **Result** section. The `description` is shown on the task page.
+Responses: `401` bad key, `400` invalid body, `404` unknown task, `409` task already completed (or `DONE` sent while the AI app is still working on it).
 
 When the employee has stored the result in the AI app, the app sends `PATCH /api/v1/tasks/{externalId}` with `{"status":"DONE","completedBy":"<employee email or name>"}`, and the task moves to Completed. See the integration plan for the full flow.
 
@@ -228,7 +248,7 @@ The 3-day clock starts when the task first becomes `READY`. Updating the task ag
 ```bash
 make test
 ```
-Horizon's tests use a throwaway `dashboard/prisma/test.db`. They cover the color rules (including the exact 3-day boundary), the API and demo mode. The Python tests cover the AI apps, the hand-over and the mail handler.
+Horizon's tests use a throwaway `dashboard/prisma/test.db`. They cover the stage rules (including the exact 3-day boundary), the API's pipeline and demo mode. The Python tests cover the AI apps, the hand-over and the mail handler.
 
 ## Production notes
 - `AUTH_SECRET` must be a long random value: `openssl rand -base64 32`.
@@ -239,12 +259,13 @@ Horizon's tests use a throwaway `dashboard/prisma/test.db`. They cover the color
 ```
 README.md, Makefile              start here; every command is a make target (make help)
 dashboard/                       Horizon, the board (Next.js)
-  app/page.tsx                   board (Overdue / Ready / Running / Completed columns)
+  app/page.tsx                   board (pipeline columns, Failure, Overdue; Completed tab)
   app/tasks/[id]/page.tsx        task page (task, process, result)
   app/login/, app/admin/         login form; users + API keys (admins only)
   app/api/v1/tasks/              REST API for the AI apps
   app/api/health/                health check
-  lib/board.ts, taskColor.ts     the board's rules: colors, labels, columns, sorting, time texts
+  lib/board.ts, stage.ts         the board's rules: stages, columns, labels, sorting, time texts
+  components/                    task card, header, demo bar, shared styles (ui.tsx)
   lib/demoMode.ts, demoServer.ts demo mode; passes the demo controls on to the AI apps
   lib/apiKey.ts                  API key generation / hashing / lookup
   auth.ts, middleware.ts         Auth.js (email + password); every page needs login, except /login and the API

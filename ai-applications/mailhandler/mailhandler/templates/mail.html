@@ -35,6 +35,15 @@
     </form>
   </div>
 </section>
+{% elif mail.status == "rejected" %}
+<section class="box">
+  <h2>Rejected</h2>
+  <p class="muted" style="margin-top:0">This mail was not handed to any AI app. Check it, then dismiss it; the task in Horizon moves to Completed.</p>
+  <form method="post" action="/mails/{{ mail.id }}/route" style="margin:0">
+    <input type="hidden" name="app_name" value="">
+    <button class="btn none">Dismiss</button>
+  </form>
+</section>
 {% elif mail.handled_by %}
 <div class="done">✓ {{ mail.reason[:1]|upper }}{{ mail.reason[1:] }}, {{ mail.handled_at | when }}. The task in Horizon has moved to Completed.</div>
 {% endif %}

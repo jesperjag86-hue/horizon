@@ -95,6 +95,40 @@ describe("AI app API", () => {
     expect(row.completedByName).toBeNull();
   });
 
+  it("follows the pipeline: staged -> running -> ready, and records when each status began", async () => {
+    const created = await (await POST(req("POST", { externalId: "job-4", title: "d.pdf", status: "STAGED" }))).json();
+    expect(created.status).toBe("STAGED");
+    // Not allowed while the AI app is still working on it.
+    expect((await PATCH(req("PATCH", { status: "DONE" }), ctx("job-4"))).status).toBe(409);
+    await new Promise((r) => setTimeout(r, 5));
+    const running = await (await PATCH(req("PATCH", { status: "RUNNING" }), ctx("job-4"))).json();
+    expect(running.status).toBe("RUNNING");
+    expect(new Date(running.statusAt).getTime()).toBeGreaterThan(new Date(created.statusAt).getTime());
+    // Fields without a status change keep the time the status began.
+    const renamed = await (await PATCH(req("PATCH", { title: "d2.pdf" }), ctx("job-4"))).json();
+    expect(renamed.statusAt).toBe(running.statusAt);
+    const ready = await (await PATCH(req("PATCH", { status: "READY", result: "ok" }), ctx("job-4"))).json();
+    expect(ready.readyAt).not.toBeNull();
+  });
+
+  it("a mail goes mailbox -> processing -> done (routed), or to FAILED until a person handles it", async () => {
+    expect((await POST(req("POST", { externalId: "mail-1", title: "Invoice", status: "RECEIVED" }))).status).toBe(201);
+    await PATCH(req("PATCH", { status: "PROCESSING" }), ctx("mail-1"));
+    const routed = await (await PATCH(req("PATCH", { status: "DONE", result: "Routed to HIRO." }), ctx("mail-1"))).json();
+    expect(routed.status).toBe("DONE");
+    expect(routed.completedBy).toBeNull(); // routed by the mail handler itself
+
+    await POST(req("POST", { externalId: "mail-2", title: "Scanned", status: "RECEIVED" }));
+    const failed = await (await PATCH(req("PATCH", { status: "FAILED", result: "Needs routing" }), ctx("mail-2"))).json();
+    expect(failed.status).toBe("FAILED");
+    const handled = await (await PATCH(req("PATCH", { status: "DONE", completedBy: "Anna Jensen" }), ctx("mail-2"))).json();
+    expect(handled.completedBy).toBe("Anna Jensen");
+  });
+
+  it("rejects unknown statuses", async () => {
+    expect((await POST(req("POST", { externalId: "x-1", title: "x", status: "WAITING" }))).status).toBe(400);
+  });
+
   it("refuses to change a task an employee completed", async () => {
     await db.task.updateMany({ where: { externalId: "job-1" }, data: { status: "DONE", completedAt: new Date() } });
     expect((await PATCH(req("PATCH", { title: "x" }), ctx("job-1"))).status).toBe(409);

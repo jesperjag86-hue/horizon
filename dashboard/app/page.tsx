@@ -3,28 +3,47 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { TASK_APPS } from "@/lib/constants";
-import { COLUMNS, groupIntoColumns, type TaskColor } from "@/lib/board";
-import { loadTasks, toBoardTask } from "@/lib/boardTasks";
+import { NEEDS_PERSON, PIPELINE, STAGES, ageText, groupByStage, type Stage } from "@/lib/board";
+import { loadTasks, toBoardTask, type BoardTask } from "@/lib/boardTasks";
 import { isDemoMode } from "@/lib/demoMode";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { DemoControls } from "@/components/DemoControls";
 import { Header } from "@/components/Header";
-import { TaskCard } from "@/components/TaskCard";
+import { OpenInAppButton, TaskCard } from "@/components/TaskCard";
+import { AppBadge, STAGE_STYLE, StageDot, panel } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
 type SearchParams = Promise<{ app?: string; view?: string }>;
 
-/** How many recently completed tasks the Completed column shows. */
-const COMPLETED_IN_COLUMN = 10;
+/** How many completed tasks the Completed tab lists. */
+const COMPLETED_LIMIT = 200;
 
-/** Column dot color. Titles, hints and order come from lib/board.ts. */
-const ACCENT: Record<TaskColor, string> = {
-  red: "bg-red-500",
-  green: "bg-green-500",
-  orange: "bg-orange-500",
-  grey: "bg-slate-400",
-};
+/** Completed by a person: stored results and handled mails (not mails the mail handler routed by itself). */
+const BY_A_PERSON = { OR: [{ completedById: { not: null } }, { completedByName: { not: null } }] };
+
+function Column({ stage, tasks, now, demoUser, arrow }: { stage: Stage; tasks: BoardTask[]; now: Date; demoUser: string | null; arrow: boolean }) {
+  return (
+    <section className="flex min-w-[15rem] flex-1 snap-start flex-col xl:min-w-0">
+      <header className="mb-1 flex h-6 items-center gap-2 px-1">
+        <StageDot stage={stage} />
+        <h2 className="text-sm font-semibold">{STAGES[stage].title}</h2>
+        <span className={`rounded-full px-1.5 text-xs font-medium tabular-nums ${tasks.length ? `${STAGE_STYLE[stage].soft} ${STAGE_STYLE[stage].text}` : "text-slate-400"}`}>
+          {tasks.length}
+        </span>
+        {arrow && <span className="ml-auto text-slate-300 dark:text-slate-600" aria-hidden>›</span>}
+      </header>
+      <p className="mb-2 px-1 text-[11px] text-slate-500 dark:text-slate-400">{STAGES[stage].hint}</p>
+      <div className="flex-1 space-y-2 rounded-xl bg-slate-100/70 p-2 dark:bg-white/[0.03]">
+        {tasks.length === 0 ? (
+          <p className="py-6 text-center text-xs text-slate-400 dark:text-slate-600">Empty</p>
+        ) : (
+          tasks.map((t) => <TaskCard key={t.id} task={t} now={now} demoUser={demoUser} />)
+        )}
+      </div>
+    </section>
+  );
+}
 
 export default async function BoardPage({ searchParams }: { searchParams: SearchParams }) {
   const session = await auth();
@@ -32,116 +51,128 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
 
   const params = await searchParams;
   const appFilter = TASK_APPS.find((a) => a === params.app);
-  const showAllCompleted = params.view === "completed";
+  const completedTab = params.view === "completed";
   const now = new Date();
   const demo = isDemoMode();
-  const demoUser = demo ? session.user.email : null;
+  const demoUser = demo ? (session.user.email ?? null) : null;
   const appWhere = appFilter ? { app: { name: appFilter } } : {};
 
   const [openRows, doneRows, doneTotal] = await Promise.all([
-    showAllCompleted ? [] : loadTasks({ status: { not: "DONE" }, ...appWhere }, { createdAt: "asc" }),
-    loadTasks(
-      { status: "DONE", ...appWhere },
-      { completedAt: "desc" },
-      showAllCompleted ? 200 : COMPLETED_IN_COLUMN,
-    ),
-    db.task.count({ where: { status: "DONE", ...appWhere } }),
+    loadTasks({ status: { not: "DONE" }, ...appWhere }, { createdAt: "asc" }),
+    completedTab ? loadTasks({ status: "DONE", ...BY_A_PERSON, ...appWhere }, { completedAt: "desc" }, COMPLETED_LIMIT) : [],
+    db.task.count({ where: { status: "DONE", ...BY_A_PERSON, ...appWhere } }),
   ]);
-
-  const tasks = [...openRows, ...doneRows].map((t) => toBoardTask(t, now));
-  const columns = groupIntoColumns(tasks, now);
+  const columns = groupByStage(openRows.map((t) => toBoardTask(t, now)), now);
+  const done = doneRows.map((t) => toBoardTask(t, now));
+  const needsPerson = columns.failure.length + columns.overdue.length + columns.ready.length;
 
   const href = (next: { app?: string | null; view?: string | null }) => {
     const q = new URLSearchParams();
     const app = next.app === undefined ? appFilter : next.app;
-    const view = next.view === undefined ? (showAllCompleted ? "completed" : null) : next.view;
+    const view = next.view === undefined ? (completedTab ? "completed" : null) : next.view;
     if (app) q.set("app", app);
     if (view) q.set("view", view);
     const s = q.toString();
     return s ? `/?${s}` : "/";
   };
 
-  const pill = (active: boolean) =>
-    `rounded-full border px-3 py-1 text-sm ${
-      active ? "border-slate-900 bg-slate-900 text-white" : "border-slate-300 bg-white hover:bg-slate-50"
+  const tab = (active: boolean) =>
+    `rounded-md px-3 py-1.5 text-sm font-medium ${
+      active
+        ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-white"
+        : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
     }`;
+  const chip = (active: boolean) =>
+    `rounded-full px-2.5 py-1 text-xs font-medium ${
+      active
+        ? "bg-slate-900 text-white dark:bg-white dark:text-slate-900"
+        : "text-slate-600 hover:bg-slate-200/70 dark:text-slate-300 dark:hover:bg-slate-800"
+    }`;
+  const counter = (stage: Stage, n: number) => (
+    <span key={stage} className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 ${n ? STAGE_STYLE[stage].soft : "bg-slate-100 dark:bg-slate-900"}`}>
+      <StageDot stage={stage} />
+      <span className="text-xs text-slate-600 dark:text-slate-300">{STAGES[stage].title}</span>
+      <strong className={`text-sm tabular-nums ${n ? STAGE_STYLE[stage].text : "text-slate-400"}`}>{n}</strong>
+    </span>
+  );
 
   return (
     <>
-      {!demo && <AutoRefresh seconds={30} />}
-      <Header
-        name={session.user.name ?? session.user.email ?? ""}
-        isAdmin={session.user.role === "ADMIN"}
-        demo={demo}
-      />
-      <main className="mx-auto max-w-7xl px-4 py-6">
+      {!demo && <AutoRefresh seconds={10} />}
+      <Header name={session.user.name ?? session.user.email ?? ""} isAdmin={session.user.role === "ADMIN"} demo={demo} />
+      <main className="mx-auto max-w-[1700px] px-4 py-5">
         {demo && <DemoControls />}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-2">
-            <Link href={href({ app: null })} className={pill(!appFilter)}>
-              All apps
+
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-semibold tracking-tight">{completedTab ? "Completed" : "Board"}</h1>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {completedTab
+                ? "Results stored by an employee, and mails a person routed or dismissed."
+                : needsPerson
+                  ? `${needsPerson} task${needsPerson === 1 ? "" : "s"} waiting for a person`
+                  : "Nothing waiting for a person"}
+            </p>
+          </div>
+          {!completedTab && (
+            <div className="flex flex-wrap gap-2">{(["ready", ...NEEDS_PERSON] as Stage[]).map((s) => counter(s, columns[s].length))}</div>
+          )}
+        </div>
+
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex rounded-lg bg-slate-200/70 p-1 dark:bg-slate-900">
+            <Link href={href({ view: null })} className={tab(!completedTab)}>
+              Board
+            </Link>
+            <Link href={href({ view: "completed" })} className={tab(completedTab)}>
+              Completed <span className="text-slate-400 tabular-nums">{doneTotal}</span>
+            </Link>
+          </div>
+          <div className="flex flex-wrap items-center gap-1">
+            <Link href={href({ app: null })} className={chip(!appFilter)}>
+              All
             </Link>
             {TASK_APPS.map((a) => (
-              <Link key={a} href={href({ app: a })} className={pill(appFilter === a)}>
+              <Link key={a} href={href({ app: a })} className={chip(appFilter === a)}>
                 {a}
               </Link>
             ))}
           </div>
-          {showAllCompleted && (
-            <Link href={href({ view: null })} className="text-sm text-slate-600 hover:text-slate-900">
-              ← Back to board
-            </Link>
-          )}
         </div>
 
-        {showAllCompleted ? (
-          <section>
-            <h2 className="mb-3 font-semibold">All completed tasks ({doneTotal})</h2>
-            {tasks.length === 0 ? (
-              <p className="text-sm text-slate-500">No completed tasks yet.</p>
+        {completedTab ? (
+          <section className={panel}>
+            {done.length === 0 ? (
+              <p className="p-8 text-center text-sm text-slate-500">No completed tasks yet.</p>
             ) : (
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {tasks.map((t) => (
-                  <TaskCard key={t.id} task={t} now={now} demoUser={demoUser} />
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {done.map((t) => (
+                  <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                    <AppBadge name={t.appName} />
+                    <Link href={`/tasks/${t.id}`} className="min-w-0 flex-1 truncate text-sm font-medium hover:underline">
+                      {t.title}
+                    </Link>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">{ageText(t, now)}</span>
+                    <OpenInAppButton task={t} demoUser={demoUser} />
+                  </li>
                 ))}
-              </div>
+              </ul>
+            )}
+            {doneTotal > done.length && (
+              <p className="border-t border-slate-100 px-4 py-2 text-xs text-slate-500 dark:border-slate-800">
+                Showing the latest {done.length} of {doneTotal}.
+              </p>
             )}
           </section>
         ) : (
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-4">
-            {COLUMNS.map((col) => {
-              const isDone = col.color === "grey";
-              const list = columns[col.color];
-              const count = isDone ? doneTotal : list.length;
-              return (
-                <section key={col.color}>
-                  <div className="mb-3 flex items-center gap-2">
-                    <span className={`h-3 w-3 rounded-full ${ACCENT[col.color]}`} />
-                    <h2 className="font-semibold">
-                      {col.title} <span className="text-slate-400">({count})</span>
-                    </h2>
-                  </div>
-                  <p className="mb-3 text-xs text-slate-500">{col.hint}</p>
-                  <div className="space-y-3">
-                    {list.length === 0 ? (
-                      <p className="rounded-lg border border-dashed border-slate-300 p-4 text-center text-sm text-slate-400">
-                        Nothing here
-                      </p>
-                    ) : (
-                      list.map((t) => <TaskCard key={t.id} task={t} now={now} demoUser={demoUser} />)
-                    )}
-                    {isDone && doneTotal > list.length && (
-                      <Link
-                        href={href({ view: "completed" })}
-                        className="block text-center text-sm text-slate-600 hover:text-slate-900"
-                      >
-                        See all {doneTotal} completed →
-                      </Link>
-                    )}
-                  </div>
-                </section>
-              );
-            })}
+          <div className="flex snap-x gap-3 overflow-x-auto pb-4">
+            {PIPELINE.map((stage, i) => (
+              <Column key={stage} stage={stage} tasks={columns[stage]} now={now} demoUser={demoUser} arrow={i < PIPELINE.length - 1} />
+            ))}
+            <div className="mx-1 w-px shrink-0 self-stretch bg-slate-200 dark:bg-slate-800" aria-hidden />
+            {NEEDS_PERSON.map((stage) => (
+              <Column key={stage} stage={stage} tasks={columns[stage]} now={now} demoUser={demoUser} arrow={false} />
+            ))}
           </div>
         )}
       </main>

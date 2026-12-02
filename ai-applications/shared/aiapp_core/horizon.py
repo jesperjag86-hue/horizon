@@ -58,13 +58,18 @@ class Horizon:
     def configured(self) -> bool:
         return bool(self.base_url and self.api_key)
 
-    # ---- the three calls from the integration plan ----
+    # ---- the calls from the integration plan ----
     def task_started(self, external_id: str, title: str, description: str) -> None:
+        """The PDF has arrived: the task shows in Horizon's Staging column until reading starts."""
         self.db.enqueue(
             "POST",
             "/api/v1/tasks",
-            {"externalId": external_id, "title": title, "description": description, "status": "RUNNING"},
+            {"externalId": external_id, "title": title, "description": description, "status": "STAGED"},
         )
+
+    def task_running(self, external_id: str) -> None:
+        """Reading has started: the task moves to Running."""
+        self.db.enqueue("PATCH", f"/api/v1/tasks/{quote(external_id, safe='')}", {"status": "RUNNING"})
 
     def task_ready(self, external_id: str, result: str, result_url: str) -> None:
         self.db.enqueue(

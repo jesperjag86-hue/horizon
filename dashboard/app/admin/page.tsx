@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { db } from "@/lib/db";
 import { Header } from "@/components/Header";
+import { button, panel } from "@/components/ui";
 import { CreateUserForm, RegenerateKeyForm } from "./AdminForms";
 import { setUserActive } from "./actions";
 
@@ -22,30 +23,31 @@ export default async function AdminPage() {
   return (
     <>
       <Header name={session.user.name ?? ""} isAdmin />
-      <main className="mx-auto max-w-5xl space-y-8 px-4 py-6">
-        <section className="rounded-xl border border-slate-200 bg-white p-6">
+      <main className="mx-auto max-w-5xl space-y-6 px-4 py-6">
+        <h1 className="text-xl font-semibold tracking-tight">Admin</h1>
+        <section className={`${panel} p-6`}>
           <h2 className="mb-4 text-lg font-semibold">AI applications</h2>
-          <div className="grid gap-4 md:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-4">
             {apps.map((app) => (
-              <div key={app.id} className="rounded-lg border border-slate-200 p-4">
+              <div key={app.id} className="rounded-lg border border-slate-200 p-4 dark:border-slate-800">
                 <p className="font-semibold">{app.name}</p>
-                <p className="mb-3 text-sm text-slate-500">{app._count.tasks} open tasks</p>
+                <p className="mb-3 text-sm text-slate-500 dark:text-slate-400">{app._count.tasks} open tasks</p>
                 <RegenerateKeyForm appId={app.id} appName={app.name} />
               </div>
             ))}
           </div>
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-6">
+        <section className={`${panel} p-6`}>
           <h2 className="mb-4 text-lg font-semibold">Add employee</h2>
           <CreateUserForm />
         </section>
 
-        <section className="rounded-xl border border-slate-200 bg-white p-6">
+        <section className={`${panel} p-6`}>
           <h2 className="mb-4 text-lg font-semibold">Employees</h2>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="text-slate-500">
+              <thead className="text-slate-500 dark:text-slate-400">
                 <tr>
                   <th className="py-2 pr-4 font-medium">Name</th>
                   <th className="py-2 pr-4 font-medium">Email</th>
@@ -56,7 +58,7 @@ export default async function AdminPage() {
               </thead>
               <tbody>
                 {users.map((u) => (
-                  <tr key={u.id} className="border-t border-slate-100">
+                  <tr key={u.id} className="border-t border-slate-100 dark:border-slate-800">
                     <td className="py-2 pr-4">{u.name}</td>
                     <td className="py-2 pr-4">{u.email}</td>
                     <td className="py-2 pr-4">{u.role}</td>
@@ -64,7 +66,7 @@ export default async function AdminPage() {
                     <td className="py-2 text-right">
                       {u.id !== session.user.id && (
                         <form action={setUserActive.bind(null, u.id, !u.active)}>
-                          <button className="rounded-md border border-slate-300 px-3 py-1 text-xs hover:bg-slate-50">
+                          <button className={`${button} !text-xs`}>
                             {u.active ? "Deactivate" : "Activate"}
                           </button>
                         </form>

@@ -47,6 +47,7 @@ class Settings:
     poll_seconds: float
     # How long a new mail shows as "Processing" before it is routed and moved.
     processing_seconds: float = 5.0
+    pickup_seconds: float = 0.0  # how long a new mail waits in the mailbox before it is picked up
     # Web page and Horizon ("Needs routing" tasks)
     port: int = 8004
     public_url: str = "http://localhost:8004"
@@ -84,6 +85,7 @@ class Settings:
             routing_file=Path(e.get("ROUTING_FILE", "./routing.toml")).resolve(),
             poll_seconds=float(e.get("POLL_SECONDS", "2")),
             processing_seconds=float(e.get("MAIL_PROCESSING_SECONDS", "5")),
+            pickup_seconds=float(e.get("MAIL_PICKUP_SECONDS", "0")),
             port=int(e.get("PORT", "8004")),
             public_url=e.get("PUBLIC_URL", f"http://localhost:{e.get('PORT', '8004')}").rstrip("/"),
             db_path=Path(e.get("DB_PATH", str(Path(e.get("MAILBOX_DIR", "./data/mailbox")).parent / "mailhandler.db"))).resolve(),

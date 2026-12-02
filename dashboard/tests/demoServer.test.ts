@@ -115,7 +115,7 @@ describe("demo mode: fast-forward and pop-up messages", () => {
     const after = new Map((await db.task.findMany()).map((t) => [t.id, t]));
     for (const t of before) {
       const shift = t.createdAt.getTime() - after.get(t.id)!.createdAt.getTime();
-      expect(shift).toBe(t.status === "RUNNING" ? 0 : DAY);
+      expect(shift).toBe(t.status === "RUNNING" ? 0 : DAY); // still in the pipeline: unchanged
     }
     expect(now - after.get(ready.id)!.readyAt!.getTime()).toBeGreaterThan(3 * DAY); // now overdue
   });
@@ -133,7 +133,7 @@ describe("demo mode: fast-forward and pop-up messages", () => {
       data: { appId: app.id, externalId: "e0", title: "old.pdf", status: "READY", createdAt: new Date(Date.now() - DAY), readyAt: new Date(Date.now() - DAY) },
     });
     expect(await demoEvents(since)).toEqual([
-      "HIRO started: a.pdf",
+      "HIRO received: a.pdf",
       "HIRO finished: a.pdf",
       "Stored in HIRO by Anna Jensen: a.pdf",
     ]);

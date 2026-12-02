@@ -6,10 +6,13 @@
 
 Every PDF that HIRO, HIPPO or HORSE processes should appear on the Horizon board, so employees can see:
 
-- which files the AI apps are working on right now (orange, **Running**)
-- which results are ready for an employee to check and store (green, **Ready**)
-- which results have waited more than 3 days (red, **Overdue**)
-- which results have been stored (grey, **Completed**)
+- which files have arrived and wait to be read (**Staging**)
+- which files the AI apps are working on right now (**Running**)
+- which results are ready for an employee to check and store (**Ready**)
+- which results have waited more than 3 days (**Overdue**)
+- which results have been stored (the **Completed** tab)
+
+(Before Staging, the mail handler's own columns show each mail: **Mailbox**, **Processing** and, when it can't route a mail, **Failure**. See the [mail handler plan](mail-handler-plan.md).)
 
 **Horizon is the overview; the work happens in the AI apps.** Each result is checked and stored in the AI app that produced it, not in Horizon. Clicking a task in Horizon takes the employee to that AI app's result page. When the employee stores the result there, the AI app tells Horizon, and the task moves to **Completed**.
 
@@ -18,20 +21,21 @@ Every PDF that HIRO, HIPPO or HORSE processes should appear on the Horizon board
 ```
  AI app (HIRO / HIPPO / HORSE)                     Horizon
  ─────────────────────────────                     ───────
- 1. picks up a PDF            ── POST  status RUNNING ─▶  card in Running (orange)
+ 1. picks up a PDF            ── POST  status STAGED ──▶  card in Staging
                                                           shows: app + file name
- 2. finishes the PDF          ── PATCH status READY ───▶  card in Ready (green)
+    starts reading it         ── PATCH status RUNNING ─▶  card in Running
+ 2. finishes the PDF          ── PATCH status READY ───▶  card in Ready
                                  + result + resultUrl     shows: file name + result
-                                                          after 3 days: Overdue (red)
+                                                          after 3 days: Overdue
 
  3. employee clicks the card in Horizon  ◀── opens resultUrl (the AI app's result page)
 
  4. employee stores the result
-    in the AI app             ── PATCH status DONE ────▶  card in Completed (grey)
+    in the AI app             ── PATCH status DONE ────▶  Completed tab
                                  + completedBy            "Completed … by Anna Jensen"
 ```
 
-Three calls per PDF: when the app **starts**, when it is **done**, and when the employee has **stored** the result.
+Four calls per PDF: when the PDF **arrives**, when reading **starts**, when it is **done**, and when the employee has **stored** the result. (An app that starts reading at once may skip the first and `POST` with `"status": "RUNNING"`.)
 
 ## 3. Shared rules for all three apps
 
@@ -66,11 +70,11 @@ Content-Type: application/json
   "externalId": "<the app's own job id>",
   "title": "<file name of the PDF>",
   "description": "<what the app is asked to do>",
-  "status": "RUNNING"
+  "status": "STAGED"
 }
 ```
 
-Response: `201 Created`. Horizon shows a card with the app name and the file name.
+Response: `201 Created`. Horizon shows a card in **Staging** with the app name and the file name. When reading starts, the app sends `PATCH /api/v1/tasks/<externalId>` with `{"status": "RUNNING"}` and the card moves to **Running**.
 
 ### 3.4 Step 2: the app is done
 
@@ -86,7 +90,7 @@ Content-Type: application/json
 }
 ```
 
-Response: `200 OK`. The card turns green and shows the result. Clicking it opens `resultUrl`. The 3-day clock starts now.
+Response: `200 OK`. The card moves to **Ready** and shows the result. Clicking it opens `resultUrl`. The 3-day clock starts now.
 
 If the app only finds out about a file when it is already done, it can skip step 1. In that case it sends one `POST` with `"status": "READY"`, the `result` and the `resultUrl`.
 
@@ -109,7 +113,7 @@ Response: `200 OK`. The task moves to **Completed** in Horizon, showing who stor
 
 - `completedBy` is optional, but recommended. If it is the email of a Horizon user, Horizon links the task to that user; otherwise it shows the text as the name.
 - Send this **after** the result is actually stored, not when the button is pressed.
-- `DONE` is only accepted for a task that is `READY`. A task that is still `RUNNING` is refused with `409`.
+- `DONE` is refused with `409` while the task is still `STAGED` or `RUNNING`: send `READY` with the result first.
 - Horizon has no "Mark complete" button: a task is only completed by its AI app.
 
 ### 3.6 Fields
@@ -119,17 +123,17 @@ Response: `200 OK`. The task moves to **Completed** in Horizon, showing who stor
 | `externalId` | create (required) | 200 chars | The app's own unique id for this job. Used to update the task later. URL-encode it in the `PATCH`/`GET` path. |
 | `title` | create (required) | 300 chars | **The PDF file name**, for example `fjordtech_invoice_A-2209.pdf`. HORSE sends both files: `old.pdf vs new.pdf`. |
 | `description` | create | 10,000 chars | What the app is asked to do. Shown on Horizon's task page. |
-| `status` | create / update | — | `RUNNING` (default), `READY`, or `DONE` (update only; the result is stored). |
+| `status` | create / update | — | `STAGED` (the PDF has arrived), `RUNNING` (default), `READY`, or `DONE` (update only; the result is stored). The mail handler also uses `RECEIVED`, `PROCESSING` and `FAILED`. |
 | `result` | with `READY` | 10,000 chars | What the app found, in 1–3 short sentences. Shown on the card. Send it **only when done**. |
 | `resultUrl` | with `READY` | valid URL | **The AI app's result page for this task**, where the employee checks and stores it. Clicking the task in Horizon opens this page. |
 | `completedBy` | with `DONE` | 200 chars | The email (preferred) or name of the employee who stored the result. |
 
 ### 3.7 What employees see in Horizon
 
-- **`RUNNING`:** only the app name and the file name. Clicking it shows Horizon's own task page, because there is no result yet.
+- **`STAGED` / `RUNNING`:** only the app name, the file name and how long it has been waiting or reading. Clicking it shows Horizon's own task page, because there is no result yet.
 - **`READY`:** the file name, the `result`, and an **Open in HIRO ↗** button (with the app's name). Clicking the card or the button opens `resultUrl` in a new tab.
-- **After 3 days in `READY` without being stored:** the card turns red.
-- **`DONE`:** the card moves to **Completed** with "Completed … by <name>", and a **View in HIRO ↗** button.
+- **After 3 days in `READY` without being stored:** the card moves to **Overdue**.
+- **`DONE`:** the task moves to the **Completed** tab with "Completed … by <name>", and a **View in HIRO ↗** button.
 
 ### 3.8 Writing a good `result`
 

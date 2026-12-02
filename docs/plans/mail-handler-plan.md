@@ -63,7 +63,7 @@ The AI apps already pick up PDFs from their inbox folder (HORSE: a folder with t
 
 The mail handler must never guess. Mails it can't route with confidence become a task for a person:
 
-- It creates a **"Needs routing"** task in Horizon, sent as its own app, `MAIL`, with an API key like the AI apps. The card shows the subject and the attachments.
+- Every mail is a task in Horizon from the moment it arrives, sent as its own app, `MAIL`, with an API key like the AI apps: **Mailbox** (`RECEIVED`), **Processing** (`PROCESSING`), then `DONE` when routed (the AI apps' cards take over), or **Failure** (`FAILED`) when it needs routing or was rejected. The card shows the subject and the sender. *(Built in the development version.)*
 - Clicking it opens the mail handler's page for that mail. There, the employee chooses **HIRO**, **HIPPO** or **HORSE**, or marks the mail as not relevant. The mail handler then forwards it and sends `DONE` to Horizon.
 - Every choice made by hand is logged. Recurring cases become new rules in section 3, so the share of "needs routing" goes down over time.
 

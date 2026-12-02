@@ -3,19 +3,20 @@
  * task page show. Server only.
  */
 import { db } from "./db";
-import { taskColor, visibleResult, type TaskColor } from "./board";
+import { taskStage, visibleResult, type Stage } from "./board";
 
 export type BoardTask = {
   id: string;
   title: string;
   description: string | null;
-  /** The AI app's result; null while the task is running. */
+  /** The AI app's result; null while the work is under way. */
   result: string | null;
   resultUrl: string | null;
   status: string;
   appName: string;
-  color: TaskColor;
+  stage: Stage;
   createdAt: Date;
+  statusAt: Date;
   readyAt: Date | null;
   completedAt: Date | null;
   completedBy: string | null;
@@ -42,8 +43,9 @@ export function toBoardTask(t: TaskRow, now: Date): BoardTask {
     resultUrl: t.resultUrl,
     status: t.status,
     appName: t.app.name,
-    color: taskColor(t, now),
+    stage: taskStage(t, now),
     createdAt: t.createdAt,
+    statusAt: t.statusAt,
     readyAt: t.readyAt,
     completedAt: t.completedAt,
     completedBy: t.completedBy?.name ?? t.completedByName ?? null,

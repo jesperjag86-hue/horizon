@@ -14,6 +14,7 @@
  * and authenticate Horizon's calls with the shared DEMO_CONTROL_TOKEN.
  */
 import bcrypt from "bcryptjs";
+import { IN_FLIGHT } from "./constants";
 import { db } from "./db";
 import { DEMO_PASSWORD, DEMO_USERS, type DemoUser } from "./demoData";
 
@@ -117,17 +118,19 @@ export async function resetDemo(options?: Parameters<typeof callDemoApp>[2]) {
 
 /**
  * "Fast-forward 1 day": makes every task one day older, which has the same
- * effect as moving the clock forward. Running tasks keep their start time.
+ * effect as moving the clock forward. Tasks still in the pipeline (mailbox to
+ * running) keep their times: the mail handler and the AI apps move them on.
  */
 export async function fastForwardDemo(ms: number = DAY) {
-  const tasks = await db.task.findMany();
+  const tasks = await db.task.findMany({ where: { status: { notIn: [...IN_FLIGHT] } } });
   const back = (d: Date | null) => (d ? new Date(d.getTime() - ms) : null);
   await db.$transaction(
     tasks.map((t) =>
       db.task.update({
         where: { id: t.id },
         data: {
-          createdAt: t.status === "RUNNING" ? t.createdAt : back(t.createdAt)!,
+          createdAt: back(t.createdAt)!,
+          statusAt: back(t.statusAt)!,
           readyAt: back(t.readyAt),
           completedAt: back(t.completedAt),
         },
@@ -149,11 +152,17 @@ export async function demoEvents(since: Date): Promise<string[]> {
   });
   const events: { at: number; text: string }[] = [];
   for (const t of tasks) {
-    if (t.createdAt > since) events.push({ at: t.createdAt.getTime(), text: `${t.app.name} started: ${t.title}` });
+    const mail = t.app.name === "MAIL";
+    if (t.createdAt > since) {
+      events.push({ at: t.createdAt.getTime(), text: mail ? `New mail: ${t.title}` : `${t.app.name} received: ${t.title}` });
+    }
     if (t.readyAt && t.readyAt > since) events.push({ at: t.readyAt.getTime(), text: `${t.app.name} finished: ${t.title}` });
     if (t.completedAt && t.completedAt > since) {
       const who = t.completedBy?.name ?? t.completedByName;
-      events.push({ at: t.completedAt.getTime(), text: `Stored in ${t.app.name}${who ? ` by ${who}` : ""}: ${t.title}` });
+      const text = mail
+        ? who ? `Mail handled by ${who}: ${t.title}` : `Mail routed: ${t.title}`
+        : `Stored in ${t.app.name}${who ? ` by ${who}` : ""}: ${t.title}`;
+      events.push({ at: t.completedAt.getTime(), text });
     }
   }
   return events.sort((a, b) => a.at - b.at).map((e) => e.text);

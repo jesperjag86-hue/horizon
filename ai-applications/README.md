@@ -13,10 +13,11 @@ Each app is a **separate service**. It has its own Python project, settings, dat
 ## How a PDF flows through an app
 
 ```
- inbox/  ──▶  the app picks up the PDF        ──▶  Horizon: card in Running (orange)
-              reads it with Claude                  (POST, status RUNNING)
-              (or the dummy reader)
-         ──▶  result ready                    ──▶  Horizon: card in Ready (green), with the result
+ inbox/  ──▶  the app picks up the PDF        ──▶  Horizon: card in Staging
+                                                     (POST, status STAGED)
+              starts reading it with Claude   ──▶  Horizon: card in Running
+              (or the dummy reader)                 (PATCH, status RUNNING)
+         ──▶  result ready                    ──▶  Horizon: card in Ready, with the result
                                                      and a link to this app's result page
                                                      (PATCH, status READY, result, resultUrl)
  employee clicks the card in Horizon  ──▶  the app's result page  ──▶  [Store]
@@ -72,7 +73,7 @@ Never use demo mode in production: anyone can log in without a password.
   | Mails from unknown senders | 5% | rejected |
 
   Supplier, invoice and policy numbers are random, so the files are never the same twice. You can also drop your own `.eml` files into `new/`.
-- **Running:** a new mail first shows as **Running…** on the mailbox page for about 5 seconds (`MAIL_PROCESSING_SECONDS`, 0 = at once), then it is routed and moved.
+- **Every mail on the board:** a new mail is reported to Horizon at once and shows in **Mailbox** for `MAIL_PICKUP_SECONDS` (0 = at once; 3 in Docker), then in **Processing** for `MAIL_PROCESSING_SECONDS` (5 in Docker). Then it is routed and moved: the mail's card leaves the board and the AI apps' cards take over in **Staging**.
 - **Routing:** the rules in [`mailhandler/routing.toml`](mailhandler/routing.toml), in the plan's order: receiving address, known sender, two versions of a policy, keywords. There is no AI classification in the dev version: what the rules can't decide goes to `needs-routing/`.
 - **Delivery:** each PDF is written into the right app's inbox folder, `hiro/data/inbox` and so on. HORSE gets a folder with both PDFs. Files appear complete or not at all.
 - **Filing:** handled mails move to `processed/`, `needs-routing/` or `rejected/`. Every decision is logged in `routing-log.jsonl`, with time, sender, outcome, reason, app and files.
@@ -80,7 +81,7 @@ Never use demo mode in production: anyone can log in without a password.
   - every mail with sender, subject, attachments, where it went and why
   - counts, including the share routed automatically
   - a **Needs routing** tab
-- **"Needs routing" in Horizon:** a mail the rules can't route becomes a green **MAIL** card on the Horizon board, with **Route mail ↗**. That opens the mail on the mail handler's page, with buttons for **HIRO**, **HIPPO** and **HORSE** (HORSE only for two PDFs), and **Not relevant**. The chosen app gets the PDFs, and the card moves to Completed with who routed it.
+- **Failure in Horizon:** a mail the rules can't route, or a rejected mail, goes to Horizon's **Failure** column, with **Open mail ↗**. That opens the mail on the mail handler's page: for *needs routing*, buttons for **HIRO**, **HIPPO** and **HORSE** (HORSE only for two PDFs) and **Not relevant**; for a rejected mail, **Dismiss**. The task then moves to Completed with who handled it.
 - **Demo mode:** one-click login and the `demo_user` link from Horizon work as in the AI apps. Horizon's demo controls reach the mail handler too: **Pause** stops the fake mail, **New task now** may send a new mail, and **Reset demo** empties the mailbox.
 
 `make up` and `make dev` (project root) start the mail handler with Horizon and the apps. It is the only way PDFs reach the apps: **New task now** on the board makes a new mail arrive, and **Reset demo** makes the starting mails arrive. You can also drop your own `.eml` mail with PDF attachments into its mailbox: `make shell s=mailhandler`, then put it in `/data/mailbox/new/`.

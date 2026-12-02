@@ -17,6 +17,7 @@ configMapGenerator:
       - SEED_ADMIN_EMAIL=admin@example.com
       - AI_READER=claude
       - MAIL_EVERY_SECONDS=30
+      - MAIL_PICKUP_SECONDS=0
       - MAIL_PROCESSING_SECONDS=0
       - HORIZON_PUBLIC_URL=https://horizon.example.com
       - HIRO_PUBLIC_URL=https://hiro.example.com

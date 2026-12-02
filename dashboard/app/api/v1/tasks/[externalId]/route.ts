@@ -24,8 +24,9 @@ export async function GET(req: Request, ctx: Ctx) {
 
 /**
  * PATCH /api/v1/tasks/{externalId}
- * Update fields, move RUNNING → READY when the AI app is done, or READY → DONE
- * when the employee has stored the result in the AI app (task moves to Completed).
+ * Update fields, or move the task along the pipeline:
+ *   mail handler: RECEIVED → PROCESSING → DONE (routed) or FAILED → DONE (handled by a person)
+ *   AI app:       STAGED → RUNNING → READY → DONE (the employee stored the result)
  */
 export async function PATCH(req: Request, ctx: Ctx) {
   const task = await findTask(req, ctx);
@@ -37,14 +38,15 @@ export async function PATCH(req: Request, ctx: Ctx) {
   if (!parsed.success) return jsonError(400, "Invalid body", parsed.error.flatten());
 
   const { status, completedBy, ...fields } = parsed.data;
-  if (status === "DONE" && task.status === "RUNNING") {
-    return jsonError(409, "Task is still running: send READY with the result first");
+  if (status === "DONE" && (task.status === "RUNNING" || task.status === "STAGED")) {
+    return jsonError(409, "The AI app is still working on this task: send READY with the result first");
   }
   if (completedBy && status !== "DONE") return jsonError(400, "completedBy is only allowed with status DONE");
 
   let readyAt = task.readyAt;
   if (status === "READY" && !readyAt) readyAt = new Date();
-  if (status === "RUNNING") readyAt = null;
+  if (status === "RUNNING" || status === "STAGED") readyAt = null;
+  const statusAt = status && status !== task.status ? { statusAt: new Date() } : {};
 
   // Who stored it: link to the Horizon user with that email, or keep the name.
   let completion = {};
@@ -61,7 +63,7 @@ export async function PATCH(req: Request, ctx: Ctx) {
 
   const updated = await db.task.update({
     where: { id: task.id },
-    data: { ...fields, ...(status ? { status } : {}), readyAt, ...completion },
+    data: { ...fields, ...(status ? { status } : {}), ...statusAt, readyAt, ...completion },
     include: { completedBy: { select: { name: true } } },
   });
   return Response.json(serializeTask(updated));

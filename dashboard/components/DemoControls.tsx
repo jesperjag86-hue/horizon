@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { button } from "./ui";
 import {
   demoPulse,
   fastForwardDemoDay,
@@ -66,20 +67,20 @@ export function DemoControls() {
       router.refresh();
     });
 
-  const btn = "rounded-md border border-slate-300 bg-white px-3 py-1 text-sm hover:bg-slate-50 disabled:opacity-60";
+  const btn = `${button} !px-2.5 !text-xs`;
   const anyUp = pulse?.apps.some((a) => a.ok) ?? false;
 
   return (
     <>
-      <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm">
+      <div className="mb-5 rounded-xl border border-amber-200 bg-amber-50/80 px-3 py-2 text-sm dark:border-amber-900/60 dark:bg-amber-950/30">
         <div className="flex flex-wrap items-center gap-2">
-          <strong className="mr-1">Demo controls:</strong>
+          <strong className="mr-1 text-xs font-semibold tracking-wide text-amber-800 uppercase dark:text-amber-300">Demo</strong>
           <button
             className={btn}
             disabled={pending || !anyUp}
             onClick={() => run(async () => setPaused(await setDemoPaused(!paused)))}
           >
-            {paused ? "Resume AI apps" : "Pause AI apps"}
+            {paused ? "Resume" : "Pause"}
           </button>
           <button className={btn} disabled={pending || !anyUp} onClick={() => run(async () => showToast(await newDemoTask()))}>
             New task now
@@ -100,21 +101,21 @@ export function DemoControls() {
             className={btn}
             disabled={pending}
             onClick={() => {
-              if (!confirm("Reset the demo? This deletes ALL tasks, and the AI apps start their sample tasks again.")) return;
+              if (!confirm("Reset the demo? This deletes ALL tasks and mails, and the starting mails arrive again.")) return;
               run(async () => showToast(await resetDemoBoard()));
             }}
           >
             Reset demo
           </button>
           {pulse && (
-            <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-slate-600">
+            <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
               AI apps:
               {pulse.configured ? (
                 pulse.apps.map((a) => (
                   <span key={a.app} title={a.error ?? (a.paused ? "paused" : "running")} className="flex items-center gap-1">
                     <span className={`h-2 w-2 rounded-full ${a.ok ? (a.paused ? "bg-amber-500" : "bg-green-500") : "bg-red-500"}`} />
                     {a.app}
-                    {!a.ok && <span className="text-red-700">({a.error})</span>}
+                    {!a.ok && <span className="text-red-700 dark:text-red-400">({a.error})</span>}
                   </span>
                 ))
               ) : null}
@@ -123,7 +124,7 @@ export function DemoControls() {
                   href={pulse.mailboxUrl.replace(/\/$/, "") + "/"}
                   target="_blank"
                   rel="noreferrer"
-                  className="ml-1 rounded-md border border-slate-300 bg-white px-2 py-0.5 text-slate-800 hover:bg-slate-50"
+                  className={`${btn} ml-1`}
                 >
                   Mailbox ↗
                 </a>
@@ -136,7 +137,7 @@ export function DemoControls() {
       </div>
       <div
         role="status"
-        className={`pointer-events-none fixed bottom-4 left-1/2 z-50 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-slate-900 px-3.5 py-2 text-sm text-white transition-opacity duration-300 ${
+        className={`pointer-events-none fixed bottom-4 left-1/2 z-50 max-w-[calc(100%-2rem)] -translate-x-1/2 rounded-lg bg-slate-900 px-3.5 py-2 text-sm text-white shadow-lg transition-opacity duration-300 dark:bg-white dark:text-slate-900 ${
           toast.visible ? "opacity-100" : "opacity-0"
         }`}
       >

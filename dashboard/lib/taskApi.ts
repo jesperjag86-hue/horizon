@@ -6,7 +6,8 @@ export const createTaskSchema = z.object({
   description: z.string().max(10_000).optional(),
   result: z.string().max(10_000).optional(),
   resultUrl: z.string().url().optional(),
-  status: z.enum(["RUNNING", "READY"]).default("RUNNING"),
+  // The mail handler starts a task as RECEIVED; an AI app as STAGED (or RUNNING).
+  status: z.enum(["RECEIVED", "PROCESSING", "STAGED", "RUNNING", "READY", "FAILED"]).default("RUNNING"),
 });
 
 export const updateTaskSchema = z
@@ -15,8 +16,8 @@ export const updateTaskSchema = z
     description: z.string().max(10_000).optional(),
     result: z.string().max(10_000).optional(),
     resultUrl: z.string().url().optional(),
-    // DONE = the employee stored the result in the AI app; the task moves to Completed.
-    status: z.enum(["RUNNING", "READY", "DONE"]).optional(),
+    // DONE = the employee stored the result in the AI app (or the mail was routed); the task moves to Completed.
+    status: z.enum(["RECEIVED", "PROCESSING", "STAGED", "RUNNING", "READY", "FAILED", "DONE"]).optional(),
     // Who stored the result: a Horizon user's email (linked to that user) or a name.
     completedBy: z.string().min(1).max(200).optional(),
   })
@@ -31,6 +32,7 @@ export function serializeTask(task: {
   result: string | null;
   resultUrl: string | null;
   status: string;
+  statusAt?: Date;
   createdAt: Date;
   readyAt: Date | null;
   completedAt: Date | null;
@@ -45,6 +47,7 @@ export function serializeTask(task: {
     result: task.result,
     resultUrl: task.resultUrl,
     status: task.status,
+    statusAt: task.statusAt?.toISOString() ?? null,
     createdAt: task.createdAt.toISOString(),
     readyAt: task.readyAt?.toISOString() ?? null,
     completedAt: task.completedAt?.toISOString() ?? null,

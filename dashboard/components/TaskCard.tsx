@@ -1,33 +1,21 @@
 import Link from "next/link";
-import { STATUS_LABEL, ageText, cardSummary, openInAppLabel, openTarget, type TaskColor } from "@/lib/board";
+import { ageText, cardSummary, isInFlight, mailSender, openInAppLabel, openTarget, STAGES } from "@/lib/board";
 import type { BoardTask } from "@/lib/boardTasks";
+import { AppBadge, Spinner, STAGE_STYLE, StageDot } from "./ui";
 
-/** Tailwind classes per color. Labels and texts come from lib/board.ts. */
-export const COLOR_STYLES: Record<TaskColor, { card: string; dot: string }> = {
-  red: { card: "border-red-300 bg-red-50", dot: "bg-red-500" },
-  orange: { card: "border-orange-300 bg-orange-50", dot: "bg-orange-500" },
-  green: { card: "border-green-300 bg-green-50", dot: "bg-green-500" },
-  grey: { card: "border-slate-200 bg-slate-50", dot: "bg-slate-400" },
-};
-
-export function StatusChip({ color }: { color: TaskColor }) {
+export function StageChip({ task }: { task: BoardTask }) {
   return (
-    <span className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
-      <span className={`h-2.5 w-2.5 rounded-full ${COLOR_STYLES[color].dot}`} />
-      {STATUS_LABEL[color]}
+    <span className={`flex items-center gap-1.5 text-xs font-medium ${STAGE_STYLE[task.stage].text}`}>
+      <StageDot stage={task.stage} pulse={isInFlight(task.status)} />
+      {STAGES[task.stage].title}
     </span>
-  );
-}
-
-export function AppBadge({ name }: { name: string }) {
-  return (
-    <span className="rounded bg-slate-900 px-2 py-0.5 text-xs font-semibold tracking-wide text-white">{name}</span>
   );
 }
 
 /**
  * Results are stored in the AI app, not in Horizon. This button takes the
- * employee to the AI app's result page; storing there completes the task.
+ * employee to the AI app's result page (or, for a mail, the mail handler's
+ * page); storing or routing there moves the task on.
  */
 export function OpenInAppButton({
   task,
@@ -36,20 +24,22 @@ export function OpenInAppButton({
 }: {
   task: BoardTask;
   size?: "sm" | "md";
-  /** Demo mode: the logged-in user's email, so the AI app opens the task without a login. */
+  /** Demo mode: the logged-in user's email, so the app opens the task without a login. */
   demoUser?: string | null;
 }) {
   const target = openTarget(task, `/tasks/${task.id}`, demoUser);
   if (!target.inApp) return null;
   const pad = size === "md" ? "px-3.5 py-1.5 text-sm" : "px-2.5 py-1 text-xs";
-  const primary = task.status !== "DONE";
+  const primary = task.stage === "ready" || task.stage === "overdue" || task.stage === "failure";
   return (
     <a
       href={target.href}
       target="_blank"
       rel="noreferrer"
-      className={`inline-block rounded-md font-medium ${pad} ${
-        primary ? "bg-slate-900 text-white hover:bg-slate-700" : "border border-slate-300 bg-white hover:bg-slate-50"
+      className={`inline-block rounded-md font-medium whitespace-nowrap ${pad} ${
+        primary
+          ? "bg-slate-900 text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+          : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
       }`}
     >
       {openInAppLabel(task.appName, task.status)} ↗
@@ -57,61 +47,68 @@ export function OpenInAppButton({
   );
 }
 
-export function TaskCard({ task, now, demoUser }: { task: BoardTask; now: Date; demoUser?: string | null }) {
-  // A ready or completed task opens the AI app's result page; a running one opens Horizon's task page.
-  const target = openTarget(task, `/tasks/${task.id}`, demoUser);
-  const linkClass = "after:absolute after:inset-0 hover:underline";
-  const title = (
-    <h3 className="font-medium [overflow-wrap:anywhere]">
-      {target.inApp ? (
-        <a href={target.href} target="_blank" rel="noreferrer" className={linkClass}>
-          {task.title}
-        </a>
-      ) : (
-        <Link href={target.href} className={linkClass}>
-          {task.title}
-        </Link>
-      )}
-    </h3>
-  );
-
-  // While the AI app is processing: just the app and the file name.
-  if (task.status === "RUNNING") {
-    return (
-      <article
-        className={`relative rounded-lg border p-4 shadow-sm transition-[background-color,border-color,box-shadow] duration-500 hover:shadow-md ${COLOR_STYLES[task.color].card}`}
-      >
-        <div className="mb-2">
-          <AppBadge name={task.appName} />
-        </div>
-        {title}
-      </article>
-    );
-  }
-
-  const summary = cardSummary(task);
+/** File names break at "_" and "-" rather than mid-word. */
+function Breakable({ text }: { text: string }) {
+  const parts = text.split(/(?<=[_-])/);
   return (
-    // The title link is stretched over the whole card, so clicking anywhere
-    // opens the task page; the buttons sit above it (z-10).
+    <>
+      {parts.map((p, i) => (
+        <span key={i}>
+          {p}
+          {i < parts.length - 1 && <wbr />}
+        </span>
+      ))}
+    </>
+  );
+}
+
+/** One task on the board: what it shows depends on its stage. */
+export function TaskCard({ task, now, demoUser }: { task: BoardTask; now: Date; demoUser?: string | null }) {
+  const target = openTarget(task, `/tasks/${task.id}`, demoUser);
+  const mail = task.appName === "MAIL";
+  const inFlight = isInFlight(task.status);
+  const summary = cardSummary(task);
+  const sender = mail ? mailSender(task.description) : null;
+  // The title link is stretched over the whole card, so clicking anywhere opens
+  // the task; the button sits above it (z-10).
+  const stretch = "after:absolute after:inset-0 hover:underline";
+
+  return (
     <article
-      className={`relative rounded-lg border p-4 shadow-sm transition-[background-color,border-color,box-shadow] duration-500 hover:shadow-md ${COLOR_STYLES[task.color].card}`}
+      className={`group relative rounded-lg border border-l-4 border-slate-200 bg-white p-3 shadow-sm transition hover:-translate-y-px hover:shadow-md dark:border-slate-800 dark:bg-slate-900 ${STAGE_STYLE[task.stage].edge}`}
     >
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
         <AppBadge name={task.appName} />
-        <StatusChip color={task.color} />
+        {task.stage === "running" && <Spinner />}
+        {task.stage === "staging" && <span className="text-xs text-slate-400" title="Waiting to be read">⏳</span>}
       </div>
-      {title}
-      {summary && (
-        <p className="mt-1 line-clamp-3 text-sm break-words text-slate-600">
-          {summary.kind === "result" && <strong className="font-semibold text-slate-900">Result: </strong>}
+      <h3 className="text-sm leading-snug font-medium break-words">
+        {target.inApp ? (
+          <a href={target.href} target="_blank" rel="noreferrer" className={stretch}>
+            <Breakable text={task.title} />
+          </a>
+        ) : (
+          <Link href={target.href} className={stretch}>
+            <Breakable text={task.title} />
+          </Link>
+        )}
+      </h3>
+      {sender && <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">from {sender}</p>}
+      {summary && !inFlight && (
+        <p className="mt-1.5 line-clamp-3 text-xs leading-relaxed break-words text-slate-600 dark:text-slate-300">
+          {summary.kind === "result" && !mail && <strong className="font-semibold text-slate-900 dark:text-white">Result: </strong>}
           {summary.text}
         </p>
       )}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs text-slate-500">{ageText(task, now)}</span>
-        <div className="relative z-10 flex gap-2">
-          <OpenInAppButton task={task} demoUser={demoUser} />
-        </div>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <span className={`text-[11px] ${task.stage === "overdue" ? "font-medium text-red-600 dark:text-red-400" : "text-slate-500 dark:text-slate-400"}`}>
+          {ageText(task, now)}
+        </span>
+        {!inFlight && (
+          <div className="relative z-10">
+            <OpenInAppButton task={task} demoUser={demoUser} />
+          </div>
+        )}
       </div>
     </article>
   );

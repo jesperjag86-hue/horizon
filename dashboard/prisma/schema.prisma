@@ -35,7 +35,9 @@ model Task {
   description   String? // what the AI app is asked to do
   result        String? // the AI app's result; sent when the task is ready
   resultUrl     String?
-  status        String    @default("RUNNING") // RUNNING | READY | DONE
+  // RECEIVED | PROCESSING (mail handler) | STAGED | RUNNING | READY (AI app) | FAILED | DONE
+  status        String    @default("RUNNING")
+  statusAt      DateTime  @default(now()) // when the task entered its current status
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
   readyAt       DateTime?

@@ -14,7 +14,7 @@
 <p class="tabs">
   <a href="/" class="{% if show == 'all' %}on{% endif %}">All mail</a>
   <a href="/?show=needs-routing" class="{% if show == 'needs-routing' %}on{% endif %}">Needs routing ({{ stats.needs_routing }})</a>
-  <span class="muted" style="font-size:13px">{% if settings.generate_mail %}{% if paused %}Fake incoming mail is paused.{% else %}A fake mail arrives about every {{ settings.mail_every_seconds|int }} s.{% endif %}{% endif %} Each new mail is Running for about {{ settings.processing_seconds|int }} s before it is routed. The page refreshes every 2 s.</span>
+  <span class="muted" style="font-size:13px">{% if settings.generate_mail %}{% if paused %}Fake incoming mail is paused.{% else %}A fake mail arrives about every {{ settings.mail_every_seconds|int }} s.{% endif %}{% endif %} Each new mail waits in the mailbox for about {{ settings.pickup_seconds|int }} s, then is processed for about {{ settings.processing_seconds|int }} s before it is routed. The page refreshes every 2 s.</span>
 </p>
 {% if mails %}
 <table>
