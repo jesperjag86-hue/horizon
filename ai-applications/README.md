@@ -83,37 +83,23 @@ Never use demo mode in production: anyone can log in without a password.
 - **"Needs routing" in Horizon:** a mail the rules can't route becomes a green **MAIL** card on the Horizon board, with **Route mail ↗**. That opens the mail on the mail handler's page, with buttons for **HIRO**, **HIPPO** and **HORSE** (HORSE only for two PDFs), and **Not relevant**. The chosen app gets the PDFs, and the card moves to Completed with who routed it.
 - **Demo mode:** one-click login and the `demo_user` link from Horizon work as in the AI apps. Horizon's demo controls reach the mail handler too: **Pause** stops the fake mail, **New task now** may send a new mail, and **Reset demo** empties the mailbox.
 
-`npm run demo:start` starts the mail handler with Horizon and the apps. It is the only way PDFs reach the apps: **New task now** on the board makes a new mail arrive, and **Reset demo** makes the starting mails arrive. To run it on its own:
+`make up` and `make dev` (project root) start the mail handler with Horizon and the apps. It is the only way PDFs reach the apps: **New task now** on the board makes a new mail arrive, and **Reset demo** makes the starting mails arrive. You can also drop your own `.eml` mail with PDF attachments into its mailbox: `make shell s=mailhandler`, then put it in `/data/mailbox/new/`.
+
+## Run and develop
+
+Everything runs in Docker from the project root; see [How to run](../README.md#how-to-run) in the main README.
 
 ```bash
-cd ai-applications/mailhandler
-uv run mailhandler        # http://localhost:8004 - settings: .env (created by npm run demo:setup)
-uv run pytest             # 20 tests: every kind of mail, each rule, hand-over, needs routing, the page
+make dev           # all services; changes in ai-applications/ reload the apps by themselves
+make test-python   # the tests of shared, hiro, hippo, horse and the mail handler
+make logs s=hiro   # one app's logs
 ```
 
-## Run locally
-
-You need [uv](https://docs.astral.sh/uv/). It installs the right Python (3.12 or newer) for each app.
-
-1. **Create the API keys in Horizon:** log in as admin, open **Admin → AI applications**, and click **Regenerate API key** for HIRO, HIPPO and HORSE. Copy each key.
-2. **Set up each app** (shown for HIRO; HIPPO and HORSE work the same way):
-   ```bash
-   cd ai-applications/hiro
-   cp .env.example .env        # then set HORIZON_API_KEY and SESSION_SECRET
-                               # (and ANTHROPIC_API_KEY to read with Claude)
-   uv sync
-   uv run hiro                 # http://localhost:8001
-   ```
-3. **Send it a mail:** run the mail handler too (`cd ai-applications/mailhandler && uv run mailhandler`). It receives a fake mail about every 30 seconds; you can also drop your own `.eml` mail with PDF attachments into `ai-applications/mailhandler/data/mailbox/new/`. Within a few seconds the task appears in Horizon. (A PDF dropped straight into the app's inbox is rejected: every PDF must come through the mailbox.)
-4. **Click the card in Horizon** to open the result in HIRO, then press **Store**. The card moves to Completed.
-
-Log in to the apps with the users in `APP_USERS`. The example file uses Horizon's demo accounts (`anna@horizon.demo` / `demo`), so Horizon shows who stored each result.
-
-For Horizon to link to the apps, run Horizon with `DEMO_MODE=false`. In demo mode, Horizon's own fake AI apps create tasks too; that still works, but the board then mixes fake and real tasks.
+In `make dev` the `ai-applications` folder is mounted into the containers, and each app runs with `uvicorn --reload` in its own environment, built by uv from the lock files. Log in to the apps with the users in `APP_USERS` (the demo accounts, `anna@horizon.demo` / `demo`).
 
 ## Settings
 
-All settings are environment variables. Each app reads a `.env` file in its folder; real environment variables win.
+All settings are environment variables. With `make up` / `make dev` they come from `docker/.env` via `docker/docker-compose.yml`. (Run on its own, an app also reads a `.env` file in its folder; real environment variables win.)
 
 | Variable | Default | What it is |
 |---|---|---|
@@ -130,12 +116,12 @@ All settings are environment variables. Each app reads a `.env` file in its fold
 | `SESSION_SECRET` | random | Signs the login cookie. Set it, or everyone is logged out on restart. |
 | `POLL_SECONDS` | `5` | How often the inbox and the outbox are checked |
 | `DEMO_MODE` | `false` | Demo mode (see above) |
-| `DEMO_CONTROL_TOKEN` | — | Shared secret for Horizon's demo controls; the same value as in Horizon's `.env` |
+| `DEMO_CONTROL_TOKEN` | — | Shared secret for Horizon's demo controls; the same value as Horizon's |
 | `MAIL_ONLY` | `true` | Accept only PDFs that came through the mailbox (with the mail handler's note) |
 
 ## Deploy
 
-**Everything at once:** `make up` in the project root builds and starts Horizon, the three AI apps and the mail handler with Docker Compose; `make k8s-deploy` deploys them to Kubernetes. See the [main README](../README.md#run-everything-in-docker) and [`k8s/README.md`](../k8s/README.md). The rest of this section is about running one app on its own.
+**Everything at once:** `make up` in the project root builds and starts Horizon, the three AI apps and the mail handler with Docker Compose; `make k8s-deploy` deploys them to Kubernetes. See the [main README](../README.md#how-to-run) and [`k8s/README.md`](../k8s/README.md). The rest of this section is about running one app on its own.
 
 **Hand-over by HTTP:** with `INBOX_TOKEN` set, each app accepts PDFs at `POST /inbox` (multipart: `files` = the PDF(s), `note` = the mail note as JSON, header `Authorization: Bearer <INBOX_TOKEN>`). The mail handler uses it when `HIRO_INBOX`, `HIPPO_INBOX` or `HORSE_INBOX` is an `http(s)://…/inbox` address, and writes to the folder otherwise. If an app can't be reached, the mail stays *Running* and is tried again.
 
@@ -183,8 +169,7 @@ ai-applications/
 ## Tests
 
 ```bash
-cd ai-applications/shared && uv run pytest     # core: inbox, outbox, Claude reader (fake client), login
-cd ai-applications/hiro   && uv run pytest     # same for hippo and horse: summaries + full flow
+make test-python   # from the project root: all five packages, in Docker
 ```
 
 The tests make no network calls and no Claude API calls. The Claude reader is tested with a fake client that checks what would be sent.

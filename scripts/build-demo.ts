@@ -3,7 +3,7 @@
  * board code from lib/) into one script and inlines it into
  * demo/src/template.html, writing demo/horizon-demo.html.
  *
- *   npm run build:demo
+ *   make demo-html
  */
 import { build } from "esbuild";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -31,7 +31,7 @@ export async function buildDemoHtml(): Promise<string> {
   const banner =
     "<!--\n  GENERATED FILE – do not edit by hand.\n" +
     "  Source: demo/src/template.html + demo/src/demo.ts (+ lib/board.ts).\n" +
-    "  Rebuild with: npm run build:demo\n-->\n";
+    "  Rebuild with: make demo-html\n-->\n";
   // Split/join instead of replace() so "$" in the script is not treated specially.
   return template.replace("<!doctype html>\n", "<!doctype html>\n" + banner).split(PLACEHOLDER).join(script);
 }

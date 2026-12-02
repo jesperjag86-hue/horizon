@@ -154,7 +154,7 @@ Send the single file `horizon-demo.html` (for example by e-mail or Teams). The r
 
 | | Demo (`horizon-demo.html`) | Real application |
 |---|---|---|
-| Installation | None | Node.js + `npm install` (see the [main README](../README.md)) |
+| Installation | None | Docker + `make up` (see the [main README](../README.md)) |
 | Data | Fake, stored in your browser | SQLite database shared by everyone |
 | AI apps | Built-in fake HIRO / HIPPO / HORSE | Real apps send tasks through the REST API |
 | Users | 3 fixed demo accounts | Real accounts created by an admin |
@@ -169,4 +169,4 @@ The colors, the 3-day rule, the demo accounts and the fake jobs are the same in 
 
 ## For developers
 
-`horizon-demo.html` is generated. Don't edit it by hand. Edit `demo/src/demo.ts` or `demo/src/template.html`, then run `npm run build:demo`. The board rules come from `lib/board.ts`, the same code the real application uses. See the [main README](../README.md#shared-code-between-the-app-and-the-demo).
+`horizon-demo.html` is generated. Don't edit it by hand. Edit `demo/src/demo.ts` or `demo/src/template.html`, then run `make demo-html`. The board rules come from `lib/board.ts`, the same code the real application uses. See the [main README](../README.md#shared-code-between-the-app-and-the-demo).

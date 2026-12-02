@@ -291,5 +291,4 @@ App teams can use it as a starting point, or as a reference for their own system
 ## 8. Trying it out without the real apps
 
 - **Demo mode:** run Horizon, the three AI apps and the mail handler with `DEMO_MODE=true` (development only). All PDFs come through the mail handler, and the apps read them with the dummy reader, so the whole flow runs exactly as above, with dummy data. See the main README.
-- **Real API with a simulator:** run `npm run simulate` with the three API keys. It sends real `POST`/`PATCH` calls for steps 1 and 2.
 - **Stand-alone demo:** `demo/horizon-demo.html`. It also has the pretend AI app pages.

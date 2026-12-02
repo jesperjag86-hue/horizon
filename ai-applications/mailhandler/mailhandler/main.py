@@ -15,9 +15,19 @@ from .config import Rules, Settings
 from .web import create_app
 
 
-def run() -> None:
+def _settings() -> Settings:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     load_env_file()
-    settings = Settings.from_env()
-    rules = Rules.load(settings.routing_file)
-    uvicorn.run(create_app(settings, rules), host="0.0.0.0", port=settings.port, log_level="warning")
+    return Settings.from_env()
+
+
+def create():
+    """The app, built from the environment (also used by `uvicorn --factory` in `make dev`)."""
+    settings = _settings()
+    return create_app(settings, Rules.load(settings.routing_file))
+
+
+def run() -> None:
+    settings = _settings()
+    uvicorn.run(create_app(settings, Rules.load(settings.routing_file)), host="0.0.0.0", port=settings.port,
+                log_level="warning")

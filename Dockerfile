@@ -1,7 +1,8 @@
-# Horizon (the dashboard). Two images from one build:
+# Horizon (the dashboard). Images from one build (normally built by `make up` / `make dev`):
 #
-#   docker build --target runtime -t horizon-dashboard .          the server: node server.js
-#   docker build --target migrate -t horizon-dashboard-migrate .  the database step, run first
+#   --target runtime  horizon-dashboard          the server: node server.js
+#   --target migrate  horizon-dashboard-migrate  the database step, run first
+#   --target dev      horizon-dashboard-dev      `make dev`: next dev, source mounted from the host
 #
 # In Kubernetes the migrate image runs as an init container before the server;
 # in Docker Compose as the one-shot service horizon-migrate. Neither uses npm at runtime.
@@ -16,6 +17,13 @@ FROM base AS deps
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN npm ci
+
+# ---- dev: `make dev`, `make test`, ... The source is mounted over /app; node_modules
+# stay the image's own (Linux builds of prisma, esbuild, tailwind). ----
+FROM deps AS dev
+ENV DATABASE_URL=file:/data/horizon.db AUTH_TRUST_HOST=true NEXT_TELEMETRY_DISABLED=1
+EXPOSE 3000
+CMD ["node_modules/.bin/next", "dev", "--hostname", "0.0.0.0", "--port", "3000"]
 
 # ---- build: the Next.js standalone server, and the bootstrap script as plain JS ----
 FROM deps AS build

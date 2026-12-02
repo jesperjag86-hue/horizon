@@ -67,43 +67,69 @@ When it's unsure, it never guesses: it creates a **"Needs routing"** task in Hor
 
 The result: **humans are needed only in the validation step.** The full plan, with routing rules, safety, the step-by-step to-do list and open questions, is in [`plans/mail-handler-plan.md`](plans/mail-handler-plan.md).
 
-## Run everything in Docker
+## How to run
 
-Horizon, HIRO, HIPPO, HORSE and the mail handler each run in their own container. You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and `make`. No Node, npm, Python or uv is needed.
+Everything runs in Docker. You need **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** and **`make`** (already on macOS and Linux), nothing else: no Node, npm, Python or uv. Every command goes through the [`Makefile`](Makefile); `make help` lists them all.
 
 ```bash
-make up       # builds and starts all containers
-make logs     # follow the logs
-make ps       # show the containers and their health
-make down     # stop everything (data is kept in Docker volumes)
-make reset    # stop everything and delete all data (asks first)
-make help     # all commands, including Kubernetes
+make up       # start everything with the production images (as in Kubernetes)
+make dev      # start everything for development: your code is mounted in, changes reload by themselves
+make down     # stop everything (data is kept)
 ```
 
-(`npm run docker:up` and the other `docker:*` scripts do the same, if you prefer npm.)
+Then open **http://localhost:3000**, log in with one click, and press **Reset demo**. Both start Horizon, HIRO, HIPPO, HORSE and the mail handler, and print the addresses and the admin login when everything is healthy:
 
-What `make up` does:
-1. **First run only:** it creates `docker/.env` with fresh secrets, an admin password, the demo token, the hand-over token and an API key per app. That file is not in git.
-2. **Frees the ports:** it stops the local demo (`npm run demo:start`) if it's running, because the containers use the same ports, 3000 and 8001–8004. Other programs on those ports are reported, not stopped.
-3. **Starts everything:** it builds the images, runs Horizon's database step (`horizon-migrate`: migrations, admin and demo accounts, the apps' API keys), then starts the servers.
-4. **Waits and reports:** it waits until every container is healthy, then prints the addresses and the admin login.
+| Service | Address |
+|---|---|
+| Horizon | http://localhost:3000 |
+| HIRO, HIPPO, HORSE | http://localhost:8001, 8002, 8003 |
+| Mail handler (mailbox) | http://localhost:8004 |
 
-Then open http://localhost:3000, log in with one click, and press **Reset demo**. The containers run in demo mode by default (`DEMO_MODE=true` in `docker/.env`).
+**All commands:**
 
-| Container | Address | Runs | Data volume |
-|---|---|---|---|
-| `horizon-migrate` | — | once, before Horizon: `prisma migrate deploy` + first-start data | `horizon-data` |
-| `horizon` | http://localhost:3000 | `node server.js` (Next.js standalone) | `horizon-data` (database) |
-| `hiro`, `hippo`, `horse` | http://localhost:8001 – 8003 | the Python app | `hiro-data`, `hippo-data`, `horse-data` |
-| `mailhandler` | http://localhost:8004 | the Python app | `mail-data` (mailbox) |
+| Command | What it does |
+|---|---|
+| `make up` | Start everything with the production images |
+| `make dev` | Start everything for development (Horizon: `next dev`; apps: `uvicorn --reload`) |
+| `make down` | Stop everything; the data is kept |
+| `make logs` | Follow the logs (`make logs s=hiro` for one service) |
+| `make ps` | Containers and their health |
+| `make shell s=horizon` | A shell inside a running container |
+| `make reset` | Stop everything and **delete all data** (asks first) |
+| `make test` | All tests: Horizon (`make test-horizon`) and Python (`make test-python`) |
+| `make typecheck` | Type-check Horizon |
+| `make migration name=add_x` | Create a database migration after changing `prisma/schema.prisma` |
+| `make studio` | Browse Horizon's database at http://localhost:5555 |
+| `make demo-html` | Rebuild the stand-alone demo (`demo/horizon-demo.html`) |
+| `make images` | Build the six production images |
+| `make k8s-deploy` … | Kubernetes, see below |
 
-How the containers fit together:
-- **No npm at runtime:** Horizon's image holds only the self-contained Next.js server. Database changes are Prisma migrations in `prisma/migrations/`, applied by the separate migrate image.
+`make up` and `make dev` use the same data, so you can switch between them. `make test` and the other development commands run in throwaway containers; they work whether or not the services are running.
+
+**Admin:** log in as the admin to create and deactivate employee accounts on the **Admin** page.
+
+**Settings** are in `docker/.env`. The first `make up` or `make dev` creates it with fresh secrets, an admin password, the tokens and an API key per app; it is not in git. To change a setting, edit it and run `make up` (or `make dev`) again. For example:
+- **Demo mode** is on by default (`DEMO_MODE=true`). **Never use demo mode in production:** anyone could log in without a password.
+- **Reading with Claude:** set `ANTHROPIC_API_KEY=…` and `DEMO_MODE=false`.
+
+**How the containers fit together:**
+
+| Container | Production image runs | Data volume |
+|---|---|---|
+| `horizon-migrate` | once, before Horizon: `prisma migrate deploy` + first-start data (admin, demo accounts, the apps' API keys) | `horizon-data` |
+| `horizon` | `node server.js` (Next.js standalone) | `horizon-data` (database) |
+| `hiro`, `hippo`, `horse` | the Python app | `hiro-data`, `hippo-data`, `horse-data` |
+| `mailhandler` | the Python app | `mail-data` (mailbox) |
+
 - **Hand-over over HTTP:** the mail handler sends each PDF, with its mail note, to the app's `POST /inbox`, protected by `INBOX_TOKEN`. No volumes are shared between containers, exactly as in Kubernetes.
-- **Non-root:** every container runs as a normal user. `/health` (apps) and `/api/health` (Horizon) are the health checks.
+- **Non-root:** every production container runs as a normal user. `/health` (apps) and `/api/health` (Horizon) are the health checks.
 - **Addresses:** inside Docker the containers use service names (`http://horizon:3000`); the links you click use `localhost`.
-- **Files:** [`Dockerfile`](Dockerfile) builds Horizon's two images, `ai-applications/*/Dockerfile` build the apps, and [`docker/docker-compose.yml`](docker/docker-compose.yml) ties them together.
-- **Reading with Claude:** put `ANTHROPIC_API_KEY=…` and `DEMO_MODE=false` in `docker/.env`, then run `make up` again.
+- **Files:** [`Dockerfile`](Dockerfile) builds Horizon's images (runtime, migrate, dev), `ai-applications/*/Dockerfile` the apps, `ai-applications/Dockerfile.dev` the apps' development image; [`docker/docker-compose.yml`](docker/docker-compose.yml) ties them together and [`docker/docker-compose.dev.yml`](docker/docker-compose.dev.yml) adds the development setup.
+
+**Troubleshooting:**
+- **A port is in use:** `make up`/`make dev` names the program on 3000 or 8001–8004; stop it and try again.
+- **Something is stuck:** `make logs`, or `make down` then `make dev`.
+- **Start over with empty data:** `make reset`.
 
 ## Run on Kubernetes
 
@@ -156,110 +182,16 @@ Horizon adds the demo conveniences:
   - The bar shows whether each AI app is reachable: green when running, amber when paused, red when it can't be reached.
 - The board refreshes every 2 seconds, and a message pops up when an app starts, finishes or stores a task.
 
-**Quick start.** Two commands:
-```bash
-npm run demo:setup    # one time: API keys, the apps' .env files, demo settings
-npm run demo:start    # frees ports 3000 and 8001-8004 (stops whatever runs there, also an
-                      # earlier demo:start), then starts Horizon, HIRO, HIPPO, HORSE and
-                      # the fake mail handler; Ctrl+C stops them all
-```
-Then open http://localhost:3000, log in with one click, and press **Reset demo**. `npm run demo:setup -- --real` sets everything up without demo mode instead.
+**Start it** with `make up` or `make dev`, log in with one click, and press **Reset demo**. The starting mails arrive in the mailbox: two invoices, a policy, a renewal and one unclear mail. Each shows as **Running** in the mailbox for about 5 seconds; then the PDFs go to HIRO, HIPPO and HORSE, and the cards appear on the board. The unclear mail becomes a **MAIL** "Route mail" card. To see tasks turn red, use **Fast-forward 1 day** a few times.
 
-**What the setup does.** Horizon's `.env`:
-```
-DEMO_MODE=true
-DEMO_AI_APPS=HIRO=http://localhost:8001,HIPPO=http://localhost:8002,HORSE=http://localhost:8003
-DEMO_CONTROL_TOKEN=<a random secret>
-```
-In each AI app's `.env` (see [ai-applications/README.md](ai-applications/README.md)):
-```
-DEMO_MODE=true
-DEMO_CONTROL_TOKEN=<the same secret>
-HORIZON_API_KEY=<that app's key from Horizon's Admin page>
-```
-Start Horizon, the three apps and the mail handler, log in with one click, and press **Reset demo**. The starting mails arrive in the mailbox: two invoices, a policy, a renewal and one unclear mail. Each shows as **Running** in the mailbox for about 5 seconds; then the PDFs go to HIRO, HIPPO and HORSE, and the cards appear on the board. The unclear mail becomes a **MAIL** "Route mail" card. To see tasks turn red, use **Fast-forward 1 day** a few times.
+Demo mode is switched on with `DEMO_MODE=true` in `docker/.env`, for Horizon and all the apps at once; they share `DEMO_CONTROL_TOKEN` for the demo controls.
 
 Things to know:
 - **Reset demo** deletes **all** tasks in Horizon and all data in the AI apps and the mail handler, then the starting mails arrive.
 - **Fast-forward 1 day** really changes the tasks' dates in Horizon's database.
 - **Turning demo mode off:** without `DEMO_MODE=true` the AI apps read PDFs for real (with Claude, or the dummy reader if no API key is set). They still only accept PDFs that came through the mailbox.
-- **Never use demo mode in production.** Anyone could log in without a password. It is `false` in the `.env.example` files.
+- **Never use demo mode in production.** Anyone could log in without a password.
 - For a demo with nothing to install, use the stand-alone `demo/horizon-demo.html`.
-
-## How to run the application
-
-### What you need
-- **Node.js 20 or newer.** Check with `node -v`. Download it from https://nodejs.org if needed.
-- A terminal, opened in this folder (`horizon`).
-
-### First time only
-
-**1. Install the packages**
-```bash
-npm install
-```
-If npm says some install scripts were blocked, run `npm install-scripts approve @prisma/client @prisma/engines esbuild prisma`, then `npm rebuild`.
-
-**2. Create your settings file**
-```bash
-cp .env.example .env
-```
-Open `.env` and change two values:
-- `AUTH_SECRET`: paste the output of `openssl rand -base64 32`
-- `SEED_ADMIN_PASSWORD`: the password you want for the first admin account
-
-**3. Create the database and the admin user**
-```bash
-npm run db:seed
-```
-This prints one API key per AI app (HIRO, HIPPO, HORSE). **Copy them now.** They are shown only this once. You can make new ones later on the Admin page.
-
-To also create the demo accounts (for demo mode), run this instead:
-```bash
-npm run db:seed -- --demo
-```
-
-### Every time: start the board
-```bash
-npm run dev
-```
-Open **http://localhost:3000** and log in with `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` from `.env`. Press `Ctrl+C` in the terminal to stop the board.
-
-On the **Admin** page you can:
-- create and deactivate employee accounts
-- regenerate an AI app's API key. The new key is shown once, and the old key stops working at once.
-
-### Try it with fake AI apps (optional)
-Keep the board running and open a **second terminal**. Paste the keys from step 3:
-```bash
-HIRO_KEY=hz_hiro_... HIPPO_KEY=hz_hippo_... HORSE_KEY=hz_horse_... npm run simulate
-```
-New tasks appear on the board as orange, then turn green when the fake job finishes. The board refreshes every 30 seconds; reload the page to see changes at once. For the real HIRO, HIPPO and HORSE, see [Connecting an AI app](#connecting-an-ai-app) below.
-
-### Run it as a production server
-```bash
-npm run build
-npm start              # http://localhost:3000, or: npm start -- -p 8080
-```
-Make sure `.env` contains `AUTH_TRUST_HOST=true`; without it, login fails. See also [Production notes](#production-notes).
-
-### Useful commands
-| Command | What it does |
-|---|---|
-| `npm run dev` | Start the board in development mode |
-| `npm run build` then `npm start` | Build and start the production server |
-| `npm run db:seed` | Create the database, admin user and AI apps (safe to run again) |
-| `npm run db:seed -- --demo` | Same, plus the demo accounts |
-| `npm run db:studio` | Open a browser view of the database (useful to edit tasks by hand) |
-| `npm run simulate` | Fake AI apps that send tasks to the board |
-| `npm run build:demo` | Rebuild `demo/horizon-demo.html` after changing the demo or `lib/board.ts` |
-| `npm test` | Run the automated tests |
-
-### Troubleshooting
-- **Port 3000 is already in use:** run `npm run dev -- -p 3001` and open http://localhost:3001.
-- **Login fails with "server configuration" error:** `AUTH_SECRET` is missing from `.env`, or `AUTH_TRUST_HOST=true` is missing when using `npm start`.
-- **Lost the API keys:** log in as admin, open **Admin**, and click **Regenerate API key** for that app.
-- **Start over with an empty database:** stop the board, delete `prisma/dev.db`, and run `npm run db:seed` again. This deletes all tasks and users.
 
 ## Connecting an AI app
 
@@ -303,21 +235,12 @@ When the employee has stored the result in the AI app, the app sends `PATCH /api
 
 The 3-day clock starts when the task first becomes `READY`. Updating the task again does not reset it.
 
-## Simulator
-
-Fakes the three apps through the real API, so you can see tasks go from orange to green:
-
-```bash
-HIRO_KEY=... HIPPO_KEY=... HORSE_KEY=... npm run simulate
-# optional: BOARD_URL=http://localhost:3000 COUNT=3
-```
-
 ## Tests
 
 ```bash
-npm test
+make test
 ```
-The tests use a throwaway `prisma/test.db`. They cover the color rules (including the exact 3-day boundary) and the API.
+Horizon's tests use a throwaway `prisma/test.db`. They cover the color rules (including the exact 3-day boundary), the API and demo mode. The Python tests cover the AI apps, the hand-over and the mail handler.
 
 ## Production notes
 - `AUTH_SECRET` must be a long random value: `openssl rand -base64 32`.
@@ -339,9 +262,14 @@ app/tasks/[id]/page.tsx          task page (task, process, result)
 lib/apiKey.ts                    API key generation / hashing / lookup
 auth.ts, auth.config.ts          Auth.js (email + password)
 middleware.ts                    every page needs login, except /login and the API
-prisma/schema.prisma, seed.ts    database
-scripts/simulate.ts              fake AI apps
+prisma/schema.prisma            database; changes as migrations in prisma/migrations/
+scripts/bootstrap.ts             first-start data: admin, demo accounts, API keys
+scripts/docker.sh                used by make up / dev / down / ...
 scripts/build-demo.ts            builds the single-file demo
+Makefile                         every command (make help)
+Dockerfile, docker/              images and Docker Compose
+k8s/                             Kubernetes manifests
+ai-applications/                 HIRO, HIPPO, HORSE and the mail handler (Python)
 demo/src/                        demo source (template.html + demo.ts)
 demo/horizon-demo.html           generated single-file demo (do not edit by hand)
 ```
@@ -358,7 +286,7 @@ They cover the colors, the 3-day rule, status labels, column titles and order, s
 
 **To change the demo:**
 1. Edit `demo/src/demo.ts` (behavior) or `demo/src/template.html` (layout and styles).
-2. Run `npm run build:demo`.
+2. Run `make demo-html`.
 3. Commit the regenerated `demo/horizon-demo.html` too. It stays one file you can double-click and share.
 
-`npm test` fails if `demo/horizon-demo.html` is out of date with its source, so you can't forget step 2.
+`make test` fails if `demo/horizon-demo.html` is out of date with its source, so you can't forget step 2.

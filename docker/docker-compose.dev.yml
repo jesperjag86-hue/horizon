@@ -1,0 +1,64 @@
+# `make dev`: the same services as docker-compose.yml, but built for development.
+# Your source is mounted into the containers and code changes reload by themselves:
+#   Horizon        next dev (hot reload)
+#   the AI apps    uvicorn --reload
+# Data lives in the same volumes as `make up`. Used on top of docker-compose.yml:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml ...
+
+x-python-dev: &python-dev
+  build:
+    context: ../ai-applications
+    dockerfile: Dockerfile.dev
+  image: horizon-python-dev
+  pull_policy: build   # local image: build, never pull
+  user: root
+  volumes:
+    - ../ai-applications:/src
+    - uv-cache:/uv-cache
+    - python-venvs:/venvs
+
+services:
+  horizon:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+      target: dev
+    image: horizon-dashboard-dev
+    pull_policy: build
+    user: root
+    environment:
+      NODE_ENV: development
+    volumes:
+      - ..:/app
+      - /app/node_modules          # the image's own (Linux) node_modules, not the host's
+      - horizon-next:/app/.next    # dev build cache, kept out of your working folder
+      - horizon-data:/data
+
+  hiro:
+    <<: *python-dev
+    command: in-package hiro uvicorn hiro.main:app --host 0.0.0.0 --port 8001 --reload --reload-dir /src/hiro --reload-dir /src/shared
+    volumes: [../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, hiro-data:/data]
+
+  hippo:
+    <<: *python-dev
+    command: in-package hippo uvicorn hippo.main:app --host 0.0.0.0 --port 8002 --reload --reload-dir /src/hippo --reload-dir /src/shared
+    volumes: [../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, hippo-data:/data]
+
+  horse:
+    <<: *python-dev
+    command: in-package horse uvicorn horse.main:app --host 0.0.0.0 --port 8003 --reload --reload-dir /src/horse --reload-dir /src/shared
+    volumes: [../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, horse-data:/data]
+
+  mailhandler:
+    <<: *python-dev
+    command: in-package mailhandler uvicorn --factory mailhandler.main:create --host 0.0.0.0 --port 8004 --reload --reload-dir /src/mailhandler --reload-dir /src/shared
+    environment:
+      ROUTING_FILE: /src/mailhandler/routing.toml
+      MAILBOX_DIR: /data/mailbox
+      DB_PATH: /data/mailhandler.db
+    volumes: [../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, mail-data:/data]
+
+volumes:
+  horizon-next:
+  uv-cache:
+  python-venvs:

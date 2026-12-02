@@ -1,7 +1,7 @@
 /**
  * Stand-alone demo of the Horizon board.
  *
- * Edit this file (and template.html), then run `npm run build:demo` to
+ * Edit this file (and template.html), then run `make demo-html` to
  * regenerate demo/horizon-demo.html. The board rules, labels and texts come
  * from lib/board.ts, the same code the real app uses.
  */

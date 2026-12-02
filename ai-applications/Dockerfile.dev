@@ -1,0 +1,24 @@
+# Development image for the AI apps and the mail handler (`make dev`, `make test`).
+# The ai-applications folder is mounted at /src; uv installs each package
+# editable into its own environment under /venvs, outside the mounted source,
+# so the host's .venv folders are never touched.
+FROM python:3.13-slim
+COPY --from=ghcr.io/astral-sh/uv:0.13.7 /uv /uvx /usr/local/bin/
+ENV UV_CACHE_DIR=/uv-cache \
+    UV_LINK_MODE=copy \
+    UV_FROZEN=1 \
+    UV_NO_PROGRESS=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    DATA_DIR=/data
+WORKDIR /
+# Runs a package's command in its environment: `in-package hiro uvicorn ...`
+COPY <<'SH' /usr/local/bin/in-package
+#!/bin/sh
+set -e
+pkg=$1; shift
+cd "/src/$pkg"
+export UV_PROJECT_ENVIRONMENT="/venvs/$pkg"
+exec uv run --quiet "$@"
+SH
+RUN chmod +x /usr/local/bin/in-package
