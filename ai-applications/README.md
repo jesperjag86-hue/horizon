@@ -53,6 +53,33 @@ With `DEMO_MODE=true` an app runs the normal flow with dummy data. Use it togeth
 
 Never use demo mode in production: anyone can log in without a password.
 
+## Fake mail handler (development)
+
+[`mailhandler/`](mailhandler/) stands in for the mail handler from [the plan](../plans/mail-handler-plan.md), so the whole chain can run on one machine: **mail in → routed → AI app reads → Horizon → a person validates**.
+
+- **Fake incoming mail:** about every `MAIL_EVERY_SECONDS` (30 s by default), it writes a realistic `.eml` mail with PDF attachments into its dev mailbox, `mailhandler/data/mailbox/new/`. The mix is:
+
+  | Kind of mail | Share | Becomes |
+  |---|---|---|
+  | Invoices to `invoices@` | 40% | HIRO tasks, one per PDF |
+  | Policies to `policies@` | 25% | HIPPO tasks |
+  | Renewals with the old and new policy | 20% | one HORSE task, with the old policy first |
+  | Unclear mails to the catch-all `ai@` | 10% | "needs routing" for a person |
+  | Mails from unknown senders | 5% | rejected |
+
+  Supplier, invoice and policy numbers are random, so the files are never the same twice. You can also drop your own `.eml` files into `new/`.
+- **Routing:** the rules in [`mailhandler/routing.toml`](mailhandler/routing.toml), in the plan's order: receiving address, known sender, two versions of a policy, keywords. There is no AI classification in the dev version: what the rules can't decide goes to `needs-routing/`.
+- **Delivery:** each PDF is written into the right app's inbox folder, `hiro/data/inbox` and so on. HORSE gets a folder with both PDFs. Files appear complete or not at all.
+- **Filing:** handled mails move to `processed/`, `needs-routing/` or `rejected/`. Every decision is logged in `routing-log.jsonl`, with time, sender, outcome, reason, app and files.
+
+`npm run demo:start` starts the mail handler with Horizon and the apps. With the mail handler delivering the documents, the apps don't feed themselves (`DEMO_NEW_TASK_SECONDS=0`). **New task now** on the board still works. To run it on its own:
+
+```bash
+cd ai-applications/mailhandler
+uv run mailhandler        # settings: .env.example (copy to .env to change)
+uv run pytest             # 16 tests: every kind of mail, each rule, the hand-over to the apps
+```
+
 ## Run locally
 
 You need [uv](https://docs.astral.sh/uv/). It installs the right Python (3.12 or newer) for each app.
@@ -132,6 +159,7 @@ ai-applications/
   hiro/   hiro/spec.py    invoice schema, prompt, summary   · Dockerfile · .env.example · tests/
   hippo/  hippo/spec.py   policy features
   horse/  horse/spec.py   policy comparison (two PDFs)
+  mailhandler/            fake mail handler for development: sample mails → routing → the apps' inboxes
 ```
 
 **Shared code and independent deploys:** a change in `shared/` reaches an app only when that app is rebuilt and redeployed. So the apps can run different versions; keep the Horizon API calls compatible.

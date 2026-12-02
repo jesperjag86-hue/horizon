@@ -200,13 +200,15 @@ class DemoFeeder:
     def __init__(self, worker: Worker, rand: random.Random | None = None):
         self.worker = worker
         self.rand = rand or random.Random()
-        self.next_at = time.time() + self.rand.uniform(5, worker.settings.demo_new_task_seconds)
+        self.next_at = time.time() + self.rand.uniform(5, max(5.0, worker.settings.demo_new_task_seconds))
 
     def maybe_feed(self, now: float | None = None) -> None:
+        interval = self.worker.settings.demo_new_task_seconds
+        if interval <= 0:
+            return  # off: documents arrive another way (e.g. the mail handler)
         now = time.time() if now is None else now
         if now < self.next_at:
             return
-        interval = self.worker.settings.demo_new_task_seconds
         self.next_at = now + self.rand.uniform(0.5 * interval, 1.5 * interval)
         self.feed()
 

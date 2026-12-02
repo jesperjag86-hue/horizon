@@ -176,3 +176,13 @@ def test_a_call_from_horizon_makes_waiting_updates_go_out_at_once(tmp_path: Path
         client.get("/demo/status", headers={"x-demo-token": TOKEN})  # Horizon is back
     app.state.horizon.flush()
     assert app.state.db.outbox_counts() == {"sent": 1}
+
+
+def test_new_task_seconds_zero_turns_off_self_feeding(tmp_path: Path):
+    app, _ = demo_app(tmp_path, demo_new_task_seconds=0)
+    worker = app.state.worker
+    worker.demo.next_at = 0  # would be due
+    worker.run_once(wait=True)
+    assert app.state.db.list_jobs() == []
+    # "New task now" from Horizon still works.
+    assert worker.demo.feed() is not None

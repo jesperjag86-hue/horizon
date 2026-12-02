@@ -52,7 +52,8 @@ Results are checked and stored in the AI app that made them, not in Horizon. Cli
 | Horizon (the board) | this folder | ✅ built |
 | HIRO, HIPPO, HORSE (the AI apps) | [`ai-applications/`](ai-applications/README.md) | ✅ built (Claude reading, or dummy data) |
 | Integration plan for the AI app teams | [`plans/ai-app-integration-plan.md`](plans/ai-app-integration-plan.md) | ✅ written |
-| Mail handler | [`plans/mail-handler-plan.md`](plans/mail-handler-plan.md) | 📝 to do |
+| Mail handler: fake version for development (sample mails, routing rules, hand-over to the apps) | [`ai-applications/mailhandler/`](ai-applications/README.md#fake-mail-handler-development) | ✅ built |
+| Mail handler: real mailboxes, "Needs routing" in Horizon, AI classification | [`plans/mail-handler-plan.md`](plans/mail-handler-plan.md) | 📝 to do |
 
 ## To do
 
@@ -104,7 +105,7 @@ Horizon adds the demo conveniences:
 **Quick start.** Two commands:
 ```bash
 npm run demo:setup    # one time: API keys, the apps' .env files, demo settings
-npm run demo:start    # starts Horizon and HIRO, HIPPO, HORSE; Ctrl+C stops them
+npm run demo:start    # starts Horizon, HIRO, HIPPO, HORSE and the fake mail handler; Ctrl+C stops them
 ```
 Then open http://localhost:3000, log in with one click, and press **Reset demo**. `npm run demo:setup -- --real` sets everything up without demo mode instead.
 

@@ -10,6 +10,8 @@
  *   - writes ai-applications/<app>/.env from its .env.example, with that key,
  *     a session secret, and the demo settings.
  * It also makes sure Horizon's .env has DEMO_MODE, DEMO_AI_APPS and DEMO_CONTROL_TOKEN.
+ * The apps do not feed themselves sample PDFs (DEMO_NEW_TASK_SECONDS=0): the fake
+ * mail handler (ai-applications/mailhandler, started by demo:start) delivers them.
  *
  * An app whose .env already exists is left alone (its key is not changed),
  * unless --force is given.
@@ -65,6 +67,7 @@ async function main() {
       let text = readFileSync(envFile, "utf8");
       text = setEnv(text, "DEMO_MODE", demo ? "true" : "false");
       text = setEnv(text, "DEMO_CONTROL_TOKEN", token);
+      text = setEnv(text, "DEMO_NEW_TASK_SECONDS", "0");
       writeFileSync(envFile, text);
       console.log(`${name}: .env exists - kept its API key, set DEMO_MODE=${demo} and the demo token`);
       continue;
@@ -80,6 +83,8 @@ async function main() {
     text = setEnv(text, "SESSION_SECRET", randomBytes(32).toString("base64url"));
     text = setEnv(text, "DEMO_MODE", demo ? "true" : "false");
     text = setEnv(text, "DEMO_CONTROL_TOKEN", token);
+    // The fake mail handler delivers the documents, so the app does not feed itself.
+    text = setEnv(text, "DEMO_NEW_TASK_SECONDS", "0");
     writeFileSync(envFile, text);
     console.log(`${name}: new API key created in Horizon, ${path.relative(root, envFile)} written`);
   }

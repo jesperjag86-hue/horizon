@@ -100,7 +100,24 @@ So humans appear in exactly two places: **validation** (always) and **routing** 
    - the time from mail received to result ready
 10. **Roll out:** HIRO and invoices first, then HIPPO and HORSE.
 
-## 8. Open questions
+## 8. Development version (built)
+
+A fake mail handler for development is in [`ai-applications/mailhandler/`](../ai-applications/README.md#fake-mail-handler-development). It covers sections 2–4 and part of 6:
+- **Fake mail:** it receives sample `.eml` mails in a mailbox folder.
+- **Routing:** it routes them with the rules in `routing.toml`.
+- **Hand-over:** it hands the PDFs to the apps' inbox folders, so HORSE gets its pair as one task.
+- **Filing:** it files each mail as processed, needs routing or rejected.
+- **Allowed senders:** mail from other senders is rejected.
+- **Log:** every decision is logged in `routing-log.jsonl`. That gives the measurements for to-do step 9.
+
+Still to do for the real version:
+- real mailboxes (step 1)
+- the "Needs routing" task in Horizon with its page (step 4)
+- source tracing in the apps (step 5)
+- AI classification (step 6)
+- virus scan and retention (step 7)
+
+## 9. Open questions
 
 1. Which mail system do you use (Microsoft 365, Google Workspace, other), and can a service account be created?
 2. How many mails a day per type? This decides how often the mailbox is checked.
