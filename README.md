@@ -105,7 +105,9 @@ Horizon adds the demo conveniences:
 **Quick start.** Two commands:
 ```bash
 npm run demo:setup    # one time: API keys, the apps' .env files, demo settings
-npm run demo:start    # starts Horizon, HIRO, HIPPO, HORSE and the fake mail handler; Ctrl+C stops them
+npm run demo:start    # frees ports 3000 and 8001-8004 (stops whatever runs there, also an
+                      # earlier demo:start), then starts Horizon, HIRO, HIPPO, HORSE and
+                      # the fake mail handler; Ctrl+C stops them all
 ```
 Then open http://localhost:3000, log in with one click, and press **Reset demo**. `npm run demo:setup -- --real` sets everything up without demo mode instead.
 
