@@ -29,6 +29,8 @@ function refreshPages() {
 export type DemoPulse = {
   events: string[];
   apps: DemoAppReply[];
+  /** The mail handler's page as the browser reaches it (DEMO_MAILBOX_URL, else its DEMO_AI_APPS address). */
+  mailboxUrl: string | null;
   configured: boolean;
   paused: boolean;
   now: string;
@@ -47,6 +49,7 @@ export async function demoPulse(since: string | null): Promise<DemoPulse> {
     events,
     apps,
     configured: demoApps().length > 0,
+    mailboxUrl: process.env.DEMO_MAILBOX_URL || apps.find((a) => a.app === "MAIL")?.url || null,
     paused: apps.some((a) => a.ok) && apps.filter((a) => a.ok).every((a) => a.paused),
     now: now.toISOString(),
   };

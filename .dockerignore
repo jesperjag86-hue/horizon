@@ -1,0 +1,15 @@
+# Keep the Horizon image small and free of local data and secrets.
+node_modules
+.next
+.next-*
+.env
+.env.*
+!.env.example
+prisma/*.db
+prisma/*.db-journal
+ai-applications
+demo/*.mp4
+*.mp4
+.git
+.DS_Store
+docker/.env

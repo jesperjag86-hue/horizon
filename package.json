@@ -14,7 +14,12 @@
     "postinstall": "prisma generate",
     "build:demo": "tsx scripts/build-demo.ts",
     "demo:setup": "tsx scripts/demo-setup.ts",
-    "demo:start": "bash scripts/demo-start.sh"
+    "demo:start": "bash scripts/demo-start.sh",
+    "docker:up": "bash scripts/docker.sh up",
+    "docker:down": "bash scripts/docker.sh down",
+    "docker:logs": "bash scripts/docker.sh logs",
+    "docker:ps": "bash scripts/docker.sh ps",
+    "docker:reset": "bash scripts/docker.sh reset"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

@@ -45,8 +45,9 @@ class Settings:
     port: int = 8004
     public_url: str = "http://localhost:8004"
     db_path: Path = Path("./data/mailhandler.db")
-    horizon_url: str | None = None
+    horizon_url: str | None = None  # how the mail handler reaches Horizon's API
     horizon_api_key: str | None = None
+    horizon_public_url: str | None = None  # how browsers reach Horizon (for links)
     users: dict[str, User] = field(default_factory=dict)
     session_secret: str = ""
     # Demo mode: one-click login, and Horizon's demo controls (pause, new mail, reset)
@@ -80,6 +81,7 @@ class Settings:
             db_path=Path(e.get("DB_PATH", str(Path(e.get("MAILBOX_DIR", "./data/mailbox")).parent / "mailhandler.db"))).resolve(),
             horizon_url=(e.get("HORIZON_URL") or "").rstrip("/") or None,
             horizon_api_key=e.get("HORIZON_API_KEY") or None,
+            horizon_public_url=(e.get("HORIZON_PUBLIC_URL") or e.get("HORIZON_URL") or "").rstrip("/") or None,
             users=_parse_users(e.get("APP_USERS", "")),
             session_secret=e.get("SESSION_SECRET") or secrets.token_urlsafe(32),
             demo_mode=e.get("DEMO_MODE", "false").lower() == "true",

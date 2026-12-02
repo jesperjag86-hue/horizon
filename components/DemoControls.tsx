@@ -118,9 +118,9 @@ export function DemoControls() {
                   </span>
                 ))
               ) : null}
-              {pulse.configured && pulse.apps.some((a) => a.app === "MAIL" && a.url) ? (
+              {pulse.configured && pulse.mailboxUrl ? (
                 <a
-                  href={pulse.apps.find((a) => a.app === "MAIL")!.url + "/"}
+                  href={pulse.mailboxUrl.replace(/\/$/, "") + "/"}
                   target="_blank"
                   rel="noreferrer"
                   className="ml-1 rounded-md border border-slate-300 bg-white px-2 py-0.5 text-slate-800 hover:bg-slate-50"

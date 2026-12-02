@@ -1,0 +1,137 @@
+# Horizon and its AI applications, each in its own container.
+#
+#   npm run docker:up      # creates docker/.env (secrets, API keys) on first run, builds and starts everything
+#   npm run docker:logs    # follow the logs
+#   npm run docker:down    # stop (data is kept in the volumes)
+#
+# Inside Docker the services reach each other by name (http://horizon:3000);
+# the *_PUBLIC_URL / PUBLIC_URL values are what your browser uses (localhost).
+name: horizon
+
+x-ai-app: &ai-app-env
+  DEMO_MODE: ${DEMO_MODE:-true}
+  DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN:?missing - run npm run docker:up, it creates docker/.env}
+  HORIZON_URL: http://horizon:3000
+  HORIZON_PUBLIC_URL: http://localhost:3000
+  APP_USERS: ${APP_USERS}
+  SESSION_SECRET: ${SESSION_SECRET}
+  AI_READER: ${AI_READER:-auto}
+  ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+  POLL_SECONDS: "2"
+
+x-python-health: &python-health
+  interval: 10s
+  timeout: 5s
+  retries: 6
+  start_period: 10s
+
+services:
+  horizon:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    image: horizon-dashboard
+    ports: ["3000:3000"]
+    environment:
+      AUTH_SECRET: ${AUTH_SECRET:?missing - run npm run docker:up, it creates docker/.env}
+      SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@horizon.local}
+      SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD}
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
+      DEMO_AI_APPS: HIRO=http://hiro:8001,HIPPO=http://hippo:8002,HORSE=http://horse:8003,MAIL=http://mailhandler:8004
+      DEMO_MAILBOX_URL: http://localhost:8004
+      # Registered in Horizon at start (scripts/bootstrap.ts), so the apps can report tasks.
+      HIRO_API_KEY: ${HIRO_API_KEY}
+      HIPPO_API_KEY: ${HIPPO_API_KEY}
+      HORSE_API_KEY: ${HORSE_API_KEY}
+      MAIL_API_KEY: ${MAIL_API_KEY}
+    volumes: ["horizon-data:/data"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/login').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  hiro:
+    build:
+      context: ../ai-applications
+      dockerfile: hiro/Dockerfile
+    image: horizon-hiro
+    ports: ["8001:8001"]
+    environment:
+      <<: *ai-app-env
+      PUBLIC_URL: http://localhost:8001
+      HORIZON_API_KEY: ${HIRO_API_KEY}
+    volumes: ["hiro-data:/data"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      <<: *python-health
+    restart: unless-stopped
+
+  hippo:
+    build:
+      context: ../ai-applications
+      dockerfile: hippo/Dockerfile
+    image: horizon-hippo
+    ports: ["8002:8002"]
+    environment:
+      <<: *ai-app-env
+      PUBLIC_URL: http://localhost:8002
+      HORIZON_API_KEY: ${HIPPO_API_KEY}
+    volumes: ["hippo-data:/data"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      <<: *python-health
+    restart: unless-stopped
+
+  horse:
+    build:
+      context: ../ai-applications
+      dockerfile: horse/Dockerfile
+    image: horizon-horse
+    ports: ["8003:8003"]
+    environment:
+      <<: *ai-app-env
+      PUBLIC_URL: http://localhost:8003
+      HORIZON_API_KEY: ${HORSE_API_KEY}
+    volumes: ["horse-data:/data"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health')"]
+      <<: *python-health
+    restart: unless-stopped
+
+  mailhandler:
+    build:
+      context: ../ai-applications
+      dockerfile: mailhandler/Dockerfile
+    image: horizon-mailhandler
+    ports: ["8004:8004"]
+    environment:
+      <<: *ai-app-env
+      PUBLIC_URL: http://localhost:8004
+      HORIZON_API_KEY: ${MAIL_API_KEY}
+      MAIL_EVERY_SECONDS: ${MAIL_EVERY_SECONDS:-30}
+      MAIL_PROCESSING_SECONDS: ${MAIL_PROCESSING_SECONDS:-5}
+      # The AI apps' data volumes are mounted here: the mail handler delivers
+      # each PDF (with its mail note) into the app's inbox.
+      HIRO_INBOX: /apps/hiro/inbox
+      HIPPO_INBOX: /apps/hippo/inbox
+      HORSE_INBOX: /apps/horse/inbox
+    volumes:
+      - mail-data:/data
+      - hiro-data:/apps/hiro
+      - hippo-data:/apps/hippo
+      - horse-data:/apps/horse
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
+      <<: *python-health
+    restart: unless-stopped
+
+volumes:
+  horizon-data:
+  hiro-data:
+  hippo-data:
+  horse-data:
+  mail-data:

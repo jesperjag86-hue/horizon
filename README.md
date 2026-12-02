@@ -67,6 +67,37 @@ When it's unsure, it never guesses: it creates a **"Needs routing"** task in Hor
 
 The result: **humans are needed only in the validation step.** The full plan, with routing rules, safety, the step-by-step to-do list and open questions, is in [`plans/mail-handler-plan.md`](plans/mail-handler-plan.md).
 
+## Run everything in Docker
+
+Horizon, HIRO, HIPPO, HORSE and the mail handler each run in their own container. You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) and nothing else.
+
+```bash
+npm run docker:up      # builds and starts all five containers
+npm run docker:logs    # follow the logs
+npm run docker:ps      # show the containers and their health
+npm run docker:down    # stop everything (data is kept in Docker volumes)
+npm run docker:reset   # stop everything and delete all data (asks first)
+```
+
+What `npm run docker:up` does:
+1. **First run only:** it creates `docker/.env` with fresh secrets, an admin password, the shared demo token and an API key per app. That file is not in git.
+2. **Frees the ports:** it stops the local demo (`npm run demo:start`) if it's running, because the containers use the same ports, 3000 and 8001–8004. Other programs on those ports are reported, not stopped.
+3. **Starts everything:** it builds the images and starts the containers. On its first start, Horizon creates its database, the admin and demo accounts, and registers the apps' API keys, so nothing has to be set up by hand.
+4. **Waits and reports:** it waits until every container is healthy, then prints the addresses and the admin login.
+
+Then open http://localhost:3000, log in with one click, and press **Reset demo**. The containers run in demo mode by default (`DEMO_MODE=true` in `docker/.env`).
+
+| Container | Address | Data volume |
+|---|---|---|
+| `horizon` | http://localhost:3000 | `horizon-data` (database) |
+| `hiro`, `hippo`, `horse` | http://localhost:8001 – 8003 | `hiro-data`, `hippo-data`, `horse-data` (inbox, PDFs, results) |
+| `mailhandler` | http://localhost:8004 | `mail-data` (mailbox); it also mounts the three apps' volumes to deliver PDFs into their inboxes |
+
+How the containers fit together:
+- **Talking to each other:** inside Docker the containers use service names (`http://horizon:3000`). The links you click use `localhost`.
+- **Files:** [`Dockerfile`](Dockerfile) builds Horizon, `ai-applications/*/Dockerfile` build the AI apps and the mail handler, and [`docker/docker-compose.yml`](docker/docker-compose.yml) ties them together.
+- **Reading with Claude:** put `ANTHROPIC_API_KEY=…` and `DEMO_MODE=false` in `docker/.env`, then run `npm run docker:up` again.
+
 ## Quick demo (no install)
 
 Open **`demo/horizon-demo.html`** in any browser by double-clicking it. It is a stand-alone dummy version: it needs no Node.js, database or server.

@@ -135,6 +135,9 @@ All settings are environment variables. Each app reads a `.env` file in its fold
 
 ## Deploy
 
+**Everything at once:** `npm run docker:up` in the project root builds and starts Horizon, the three AI apps and the mail handler with Docker Compose. See *Run everything in Docker* in the [main README](../README.md#run-everything-in-docker). The rest of this section is about running one app on its own.
+
+
 Each app has its own Docker image. Build from the `ai-applications` folder, because the image includes the shared code:
 
 ```bash

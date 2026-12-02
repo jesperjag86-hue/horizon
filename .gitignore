@@ -10,3 +10,6 @@ prisma/test.db*
 .next-*/
 .DS_Store
 *.mp4
+
+# Docker: generated secrets
+docker/.env

@@ -32,7 +32,7 @@ class Settings:
     port: int
     public_url: str  # how employees reach this app; used in the link sent to Horizon
     data_dir: Path
-    horizon_url: str | None
+    horizon_url: str | None  # how this app reaches Horizon's API
     horizon_api_key: str | None
     poll_seconds: float
     reader: str  # "auto" | "claude" | "dummy"
@@ -41,6 +41,10 @@ class Settings:
     users: dict[str, User] = field(default_factory=dict)
     session_secret: str = ""
     session_secret_is_random: bool = False
+    # How employees' browsers reach Horizon (for the "← Horizon" link). Differs from
+    # horizon_url in Docker, where the app calls http://horizon:3000 but the browser
+    # uses http://localhost:3000.
+    horizon_public_url: str | None = None
     # Every PDF must come through the mailbox: PDFs without the mail handler's
     # note are rejected (see mailsource.py).
     mail_only: bool = True
@@ -109,6 +113,7 @@ class Settings:
             demo_mode=e.get("DEMO_MODE", "false").lower() == "true",
             demo_control_token=e.get("DEMO_CONTROL_TOKEN") or None,
             mail_only=e.get("MAIL_ONLY", "true").lower() != "false",
+            horizon_public_url=(e.get("HORIZON_PUBLIC_URL") or e.get("HORIZON_URL") or "").rstrip("/") or None,
         )
 
 

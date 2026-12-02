@@ -49,7 +49,7 @@
 <header><div class="bar">
   <a class="brand" href="/"><strong>MAIL</strong><span>Mail handler</span>{% if settings.demo_mode %}<span class="tag">DEMO</span>{% endif %}</a>
   {% if user %}<nav>
-    {% if settings.horizon_url %}<a href="{{ settings.horizon_url }}">← Horizon</a>{% endif %}
+    {% if settings.horizon_public_url %}<a href="{{ settings.horizon_public_url }}">← Horizon</a>{% endif %}
     <span>{{ user.name }}</span>
     <form method="post" action="/logout" style="margin:0"><button>Sign out</button></form>
   </nav>{% endif %}
