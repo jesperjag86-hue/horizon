@@ -11,6 +11,7 @@ import {
   timeAgo,
   toMs,
 } from "@/lib/board";
+import { visibleResult } from "@/lib/board";
 
 const NOW = new Date("2026-12-01T12:00:00Z").getTime();
 const S = 1000, MIN = 60 * S, H = 60 * MIN, DAY = 24 * H;
@@ -117,5 +118,14 @@ describe("detail page texts", () => {
   it("result placeholder depends on whether the task is running", () => {
     expect(DETAIL_TEXT.result("HIPPO", true)).toContain("when HIPPO has finished");
     expect(DETAIL_TEXT.result("HIPPO", false)).toBe("HIPPO did not send a result for this task.");
+  });
+});
+
+describe("results", () => {
+  it("a result is never shown while the task is running", () => {
+    expect(visibleResult({ status: "RUNNING", result: "secret" })).toBeNull();
+    expect(visibleResult({ status: "READY", result: "Found it" })).toBe("Found it");
+    expect(visibleResult({ status: "DONE", result: "  " })).toBeNull();
+    expect(visibleResult({ status: "READY" })).toBeNull();
   });
 });

@@ -1,10 +1,8 @@
 /**
- * Board logic shared by the real app (Next.js) and the stand-alone demo
- * (demo/src/demo.ts, bundled into demo/horizon-demo.html).
- *
- * Keep this file free of Node, Prisma, React and DOM code so it runs in
- * both places. Dates may be Date objects (real app), epoch milliseconds
- * (demo) or ISO strings (JSON).
+ * The board's rules: labels, columns, sorting, time texts, the texts on the
+ * task page. Used by the pages (server) and the cards (browser), so it holds
+ * no Node, Prisma or React code. Dates may be Date objects, epoch
+ * milliseconds or ISO strings (JSON).
  */
 import { taskColor, type TaskColor } from "./taskColor";
 

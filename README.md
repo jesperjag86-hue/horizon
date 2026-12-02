@@ -100,7 +100,6 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 | `make typecheck` | Type-check Horizon |
 | `make migration name=add_x` | Create a database migration after changing `prisma/schema.prisma` |
 | `make studio` | Browse Horizon's database at http://localhost:5555 |
-| `make demo-html` | Rebuild the stand-alone demo (`demo/horizon-demo.html`) |
 | `make images` | Build the six production images |
 | `make k8s-deploy` … | Kubernetes, see below |
 
@@ -143,16 +142,6 @@ make k8s-delete   # remove everything, including the data
 
 Then open http://horizon.localtest.me. For a real cluster, see [`k8s/README.md`](k8s/README.md).
 
-## Quick demo (no install)
-
-Open **`demo/horizon-demo.html`** in any browser by double-clicking it. It is a stand-alone dummy version: it needs no Node.js, database or server.
-- Log in with `anna@horizon.demo`, `peter@horizon.demo` or `admin@horizon.demo`. The password for all of them is `demo`.
-- Fake HIRO, HIPPO and HORSE create new tasks by themselves. Each task starts orange and turns green when the fake job finishes.
-- Click **Fast-forward 1 day** to see ready tasks turn red after 3 days.
-- Your changes are saved in your browser only. **Reset demo** starts over.
-
-For the full guide, including a short presentation script and troubleshooting, see **[demo/README.md](demo/README.md)**.
-
 ## The AI applications
 
 HIRO, HIPPO and HORSE are in **[ai-applications/](ai-applications/README.md)**. Each is its own Python (FastAPI) service, deployed separately from each other and from Horizon. Each one:
@@ -191,7 +180,6 @@ Things to know:
 - **Fast-forward 1 day** really changes the tasks' dates in Horizon's database.
 - **Turning demo mode off:** without `DEMO_MODE=true` the AI apps read PDFs for real (with Claude, or the dummy reader if no API key is set). They still only accept PDFs that came through the mailbox.
 - **Never use demo mode in production.** Anyone could log in without a password.
-- For a demo with nothing to install, use the stand-alone `demo/horizon-demo.html`.
 
 ## Connecting an AI app
 
@@ -255,8 +243,8 @@ app/admin/                       users + API keys (admins only)
 app/actions.ts                   login, logout
 app/api/v1/tasks/                REST API for the AI apps
 lib/taskColor.ts                 the color rules
-lib/board.ts                     board logic shared with the demo: labels, columns, sorting, time texts
-lib/demoData.ts                  demo accounts, fake jobs and starting board, shared with the demo
+lib/board.ts                     the board's rules: labels, columns, sorting, time texts
+lib/demoData.ts                  the demo accounts
 lib/demoMode.ts, demoServer.ts   demo mode switch; passes the demo controls on to the AI apps
 app/tasks/[id]/page.tsx          task page (task, process, result)
 lib/apiKey.ts                    API key generation / hashing / lookup
@@ -265,28 +253,8 @@ middleware.ts                    every page needs login, except /login and the A
 prisma/schema.prisma            database; changes as migrations in prisma/migrations/
 scripts/bootstrap.ts             first-start data: admin, demo accounts, API keys
 scripts/docker.sh                used by make up / dev / down / ...
-scripts/build-demo.ts            builds the single-file demo
 Makefile                         every command (make help)
 Dockerfile, docker/              images and Docker Compose
 k8s/                             Kubernetes manifests
 ai-applications/                 HIRO, HIPPO, HORSE and the mail handler (Python)
-demo/src/                        demo source (template.html + demo.ts)
-demo/horizon-demo.html           generated single-file demo (do not edit by hand)
 ```
-
-## Shared code between the app and the demo
-
-The board rules live in **`lib/board.ts`** (plus `lib/taskColor.ts`). Both versions use them:
-- the real app (`app/page.tsx`, `components/TaskCard.tsx`)
-- the demo (`demo/src/demo.ts`)
-
-They cover the colors, the 3-day rule, status labels, column titles and order, sorting, the "5 min ago" texts, date formatting, and the texts on the task detail page. Change them once and both versions follow.
-
-`lib/board.ts` must stay free of Node, Prisma, React and DOM code, so it can run in both places.
-
-**To change the demo:**
-1. Edit `demo/src/demo.ts` (behavior) or `demo/src/template.html` (layout and styles).
-2. Run `make demo-html`.
-3. Commit the regenerated `demo/horizon-demo.html` too. It stays one file you can double-click and share.
-
-`make test` fails if `demo/horizon-demo.html` is out of date with its source, so you can't forget step 2.

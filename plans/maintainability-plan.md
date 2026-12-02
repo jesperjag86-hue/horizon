@@ -65,9 +65,7 @@ GitHub Actions workflow that runs on every push and pull request:
 
 ### 6. Remove what no longer fits
 - ~~`npm run simulate`~~: removed in step 3
-- Stand-alone demo (`demo/`): **decision needed** — either
-  - (a) remove it: the Docker setup is now the demo (`make up`), or
-  - (b) keep it, but stop committing the generated HTML (build it in CI)
+- ~~Stand-alone demo (`demo/`)~~: removed; `make up` is the demo
 - Check for unused code and files (e.g. `lib/taskColor.ts` vs `lib/board.ts`)
 
 **Done when:** every file in the repo is used.
@@ -103,6 +101,6 @@ GitHub Actions workflow that runs on every push and pull request:
 Move the dashboard into its own folder (`horizon/` or `apps/dashboard/`) and Docker + Kubernetes into `deploy/`, so the root holds only top-level files. Large move, little functional gain — only worth it if the repo keeps growing.
 
 ## Open decisions
-1. Stand-alone demo: remove (a) or keep with a CI build (b)? (step 6)
+1. ~~Stand-alone demo~~: decided, removed (step 6)
 2. ESLint + Prettier, or Biome (one faster tool)? Recommendation: ESLint + Prettier, the Next.js default. (step 2)
 3. Should `main` be protected (changes only through pull requests with green CI)? (step 1)

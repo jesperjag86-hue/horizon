@@ -21,7 +21,7 @@ SECRET_KEYS := AUTH_SECRET SEED_ADMIN_PASSWORD DEMO_CONTROL_TOKEN INBOX_TOKEN SE
 
 .DEFAULT_GOAL := help
 .PHONY: help up dev down logs ps reset shell \
-        test test-horizon test-python typecheck migration studio demo-html env \
+        test test-horizon test-python typecheck migration studio env \
         images k8s-images k8s-secrets k8s-deploy k8s-status k8s-delete k8s-render
 
 help: ## Show all commands
@@ -61,8 +61,6 @@ migration: env ## Create a database migration after changing prisma/schema.prism
 	@echo "Created in prisma/migrations/. Run 'make dev' (or 'make up') to use it."
 studio: env ## Browse Horizon's database in Prisma Studio (http://localhost:5555)
 	$(DEV) run --rm --no-deps -p 5555:5555 horizon node_modules/.bin/prisma studio --port 5555 --browser none
-demo-html: env ## Rebuild the stand-alone demo (demo/horizon-demo.html)
-	$(RUN_HORIZON) node_modules/.bin/tsx scripts/build-demo.ts
 
 ## Build images
 images: env ## Build the six production images
