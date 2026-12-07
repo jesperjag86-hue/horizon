@@ -56,6 +56,8 @@ class Settings:
     demo_mode: bool = False
     demo_control_token: str | None = None
     demo_read_seconds: tuple[float, float] = (8.0, 22.0)
+    # How many PDFs the app reads at the same time; the rest wait in Staging.
+    read_workers: int = 2
 
     @property
     def inbox_dir(self) -> Path:
@@ -107,6 +109,7 @@ class Settings:
             horizon_url=(e.get("HORIZON_URL") or "").rstrip("/") or None,
             horizon_api_key=e.get("HORIZON_API_KEY") or None,
             poll_seconds=float(e.get("POLL_SECONDS", "5")),
+            read_workers=max(1, int(e.get("READ_WORKERS", "2"))),
             reader=reader,
             claude_model=e.get("CLAUDE_MODEL", "claude-opus-5-5"),
             claude_effort=e.get("CLAUDE_EFFORT", "medium"),

@@ -48,6 +48,7 @@ spec:
             - { name: DEMO_MODE, valueFrom: { configMapKeyRef: { name: horizon-config, key: DEMO_MODE } } }
             - { name: DEMO_CONTROL_TOKEN, valueFrom: { secretKeyRef: { name: horizon-secrets, key: DEMO_CONTROL_TOKEN } } }
             - { name: MAIL_EVERY_SECONDS, valueFrom: { configMapKeyRef: { name: horizon-config, key: MAIL_EVERY_SECONDS } } }
+            - { name: MAIL_ARRIVAL_SECONDS, valueFrom: { configMapKeyRef: { name: horizon-config, key: MAIL_ARRIVAL_SECONDS } } }
             - { name: MAIL_PICKUP_SECONDS, valueFrom: { configMapKeyRef: { name: horizon-config, key: MAIL_PICKUP_SECONDS } } }
             - { name: MAIL_PROCESSING_SECONDS, valueFrom: { configMapKeyRef: { name: horizon-config, key: MAIL_PROCESSING_SECONDS } } }
           volumeMounts:

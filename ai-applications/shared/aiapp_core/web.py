@@ -20,6 +20,7 @@ from starlette.middleware.sessions import SessionMiddleware
 from .config import Settings, User
 from .db import Database, Job
 from .horizon import Horizon, Sender, urllib_sender
+from .inbox import mark_settled
 from .mailsource import place_in_inbox
 from .reader import MAX_PDF_BYTES
 from .reader import Reader, make_reader
@@ -259,6 +260,8 @@ def create_app(
                 raise HTTPException(400, f"{f.filename} is not a PDF")
             received.append((f.filename or "attachment.pdf", data))
         placed = place_in_inbox(settings.inbox_dir, received, source)
+        for p in placed:
+            mark_settled(p)  # written complete: the worker can take it at once
         worker.wake()
         log.info("Received by HTTP from the mail handler: %s", ", ".join(p.name for p in placed))
         return {"ok": True, "placed": [p.name for p in placed]}

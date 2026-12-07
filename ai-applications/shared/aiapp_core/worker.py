@@ -46,7 +46,7 @@ class Worker:
         self.paused = False  # demo: running jobs wait (Horizon's "Pause AI apps")
         # PDFs are read in the background, so a slow read never holds up
         # Horizon updates (e.g. a Store) or other files.
-        self._pool = ThreadPoolExecutor(max_workers=2, thread_name_prefix=f"{spec.name}-read")
+        self._pool = ThreadPoolExecutor(max_workers=settings.read_workers, thread_name_prefix=f"{spec.name}-read")
         self._inflight: set[str] = set()
         self._inflight_lock = threading.Lock()
         self._wake = threading.Event()

@@ -19,6 +19,7 @@ x-ai-app: &ai-app-env
   AI_READER: ${AI_READER:-auto}
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   POLL_SECONDS: "2"
+  READ_WORKERS: ${READ_WORKERS:-1}
   # The mail handler hands PDFs over by HTTP (POST /inbox), like in Kubernetes.
   INBOX_TOKEN: ${INBOX_TOKEN:?missing - run make up or make dev, it creates deploy/docker/.env}
 
@@ -132,8 +133,9 @@ services:
       PUBLIC_URL: http://localhost:8004
       HORIZON_API_KEY: ${MAIL_API_KEY}
       MAIL_EVERY_SECONDS: ${MAIL_EVERY_SECONDS:-30}
-      MAIL_PICKUP_SECONDS: ${MAIL_PICKUP_SECONDS:-3}
-      MAIL_PROCESSING_SECONDS: ${MAIL_PROCESSING_SECONDS:-5}
+      MAIL_PICKUP_SECONDS: ${MAIL_PICKUP_SECONDS:-2}
+      MAIL_PROCESSING_SECONDS: ${MAIL_PROCESSING_SECONDS:-3}
+      MAIL_ARRIVAL_SECONDS: ${MAIL_ARRIVAL_SECONDS:-2}
       # Each PDF (with its mail note) goes to the app's POST /inbox.
       HIRO_INBOX: http://hiro:8001/inbox
       HIPPO_INBOX: http://hippo:8002/inbox

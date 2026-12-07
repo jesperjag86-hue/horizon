@@ -288,10 +288,10 @@ def test_mailbox_page_and_routing_through_the_page(tmp_path: Path):
         started = client.post("/demo/reset", headers={"x-demo-token": "t"}).json()["started"]
         assert app.state.mh.list() == []  # the old mail is gone...
         # ...and the starting mails arrive one by one, not all at once.
-        assert len(started) == 5 and list(s.new_dir.glob("*.eml")) == []
+        assert len(started) == 30 and list(s.new_dir.glob("*.eml")) == []
         loop = app.state.loop
         loop.run_once()
-        assert len(app.state.mh.list()) == 1 and len(loop.queue) == 4
+        assert len(app.state.mh.list()) == 1 and len(loop.queue) == 29
         loop.run_once()
         assert len(app.state.mh.list()) == 1  # the next one waits its turn
         assert client.get("/health").json()["app"] == "MAIL"
@@ -377,3 +377,20 @@ def test_an_unreachable_app_keeps_the_mail_running(tmp_path: Path, monkeypatch):
     fake = deliver_fake_mail(s.new_dir, random.Random(1), kind="invoice")
     assert mh.handle_mailbox() == []
     assert fake.path.exists() and mh.get(fake.path.stem).status == "processing"  # tried again next round
+
+
+def test_the_starting_mails_are_30_examples_of_every_kind():
+    from collections import Counter
+    from mailhandler.web import Loop
+
+    assert Counter(Loop.STARTING_MAILS) == {"invoice": 12, "policy": 8, "renewal": 5, "unclear": 3, "unknown_sender": 2}
+    assert len(set(Loop.STARTING_MAILS[:5])) >= 4  # varied from the start
+
+
+def test_the_starting_mails_can_arrive_faster_than_the_handler_keeps_up(tmp_path: Path):
+    from mailhandler.web import Loop
+
+    keeps_up = Loop(MailHandler(settings(tmp_path / "a", MAIL_PICKUP_SECONDS="2", MAIL_PROCESSING_SECONDS="3"), RULES, FakeHorizon()), generate=False)
+    assert keeps_up.gap_seconds == 5
+    faster = Loop(MailHandler(settings(tmp_path / "b", MAIL_ARRIVAL_SECONDS="2", MAIL_PROCESSING_SECONDS="3"), RULES, FakeHorizon()), generate=False)
+    assert faster.gap_seconds == 2

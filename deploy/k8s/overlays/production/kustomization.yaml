@@ -19,6 +19,8 @@ configMapGenerator:
       - MAIL_EVERY_SECONDS=30
       - MAIL_PICKUP_SECONDS=0
       - MAIL_PROCESSING_SECONDS=0
+      - MAIL_ARRIVAL_SECONDS=0
+      - READ_WORKERS=2
       - HORIZON_PUBLIC_URL=https://horizon.example.com
       - HIRO_PUBLIC_URL=https://hiro.example.com
       - HIPPO_PUBLIC_URL=https://hippo.example.com

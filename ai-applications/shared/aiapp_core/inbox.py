@@ -27,6 +27,17 @@ class InboxItem:
     note: Path | None = None  # the mail handler's note, if there is one (see mailsource.py)
 
 
+def mark_settled(path: Path) -> None:
+    """For files known to be complete (the HTTP hand-over writes them whole): no need
+    to wait SETTLE_SECONDS before taking them."""
+    import os
+    import time
+
+    past = time.time() - SETTLE_SECONDS - 1
+    for p in [path, *(path.iterdir() if path.is_dir() else [])]:
+        os.utime(p, (past, past))
+
+
 def _settled(paths: list[Path], now: float) -> bool:
     try:
         return all(p.stat().st_size > 0 and now - p.stat().st_mtime >= SETTLE_SECONDS for p in paths)

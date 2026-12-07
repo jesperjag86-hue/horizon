@@ -73,7 +73,7 @@ Never use demo mode in production: anyone can log in without a password.
   | Mails from unknown senders | 5% | rejected |
 
   Supplier, invoice and policy numbers are random, so the files are never the same twice. You can also drop your own `.eml` files into `new/`.
-- **Every mail on the board:** a new mail is reported to Horizon at once and shows in **Mailbox** for `MAIL_PICKUP_SECONDS` (0 = at once; 3 in Docker), then in **Processing** for `MAIL_PROCESSING_SECONDS` (5 in Docker). Then it is routed and moved, and the AI app that gets the PDF takes the mail's card over (its task names the mail: `mailTask`), so the same card moves on to **Staging**. The mail handler works on one mail at a time; after **Reset demo** the starting mails arrive one by one.
+- **Every mail on the board:** a new mail is reported to Horizon at once and shows in **Mailbox** for `MAIL_PICKUP_SECONDS` (0 = at once; 3 in Docker), then in **Processing** for `MAIL_PROCESSING_SECONDS` (5 in Docker). Then it is routed and moved, and the AI app that gets the PDF takes the mail's card over (its task names the mail: `mailTask`), so the same card moves on to **Staging**. The mail handler works on one mail at a time; after **Reset demo** 30 example mails arrive one by one, every `MAIL_ARRIVAL_SECONDS` (2 in Docker: faster than the handler keeps up with, so they pile up in the Mailbox; 0 = just as fast as it keeps up).
 - **Routing:** the rules in [`mailhandler/routing.toml`](mailhandler/routing.toml), in the plan's order: receiving address, known sender, two versions of a policy, keywords. There is no AI classification in the dev version: what the rules can't decide goes to `needs-routing/`.
 - **Delivery:** each PDF is written into the right app's inbox folder, `hiro/data/inbox` and so on. HORSE gets a folder with both PDFs. Files appear complete or not at all.
 - **Filing:** handled mails move to `processed/`, `needs-routing/` or `rejected/`. Every decision is logged in `routing-log.jsonl`, with time, sender, outcome, reason, app and files.
@@ -118,6 +118,7 @@ All settings are environment variables. With `make up` / `make dev` they come fr
 | `POLL_SECONDS` | `5` | How often the inbox and the outbox are checked |
 | `DEMO_MODE` | `false` | Demo mode (see above) |
 | `DEMO_CONTROL_TOKEN` | — | Shared secret for Horizon's demo controls; the same value as Horizon's |
+| `READ_WORKERS` | `2` | How many PDFs the app reads at the same time; the rest wait (Horizon: **Staging**). 1 in the Docker demo. |
 | `MAIL_ONLY` | `true` | Accept only PDFs that came through the mailbox (with the mail handler's note) |
 
 ## Deploy

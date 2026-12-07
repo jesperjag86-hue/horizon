@@ -52,6 +52,11 @@ def _when(value: str | None) -> str:
 TEMPLATES.env.filters["when"] = _when
 
 
+_MIX = "IPRIUIPIRXIPIRPIUIPRIPXIRPIUIP"  # mixed, so every column gets work early on
+_KINDS = {"I": "invoice", "P": "policy", "R": "renewal", "U": "unclear", "X": "unknown_sender"}
+STARTING_MAILS = tuple(_KINDS[c] for c in _MIX)
+
+
 class Loop:
     """Background: fake incoming mail now and then, and handling the mailbox."""
 
@@ -74,15 +79,17 @@ class Loop:
         self._wake.set()
         return mail.subject
 
-    # What a "Reset demo" starts with: work for every AI app, and one mail for a person to route.
-    STARTING_MAILS = ("invoice", "policy", "renewal", "invoice", "unclear")
+    # What a "Reset demo" starts with: 30 example mails, arriving one by one. Work for
+    # every AI app (12 invoices for HIRO, 8 policies for HIPPO, 5 renewals for HORSE),
+    # and 5 for the Failure column (3 unclear mails to route, 2 from unknown senders).
+    STARTING_MAILS = STARTING_MAILS
 
     @property
     def gap_seconds(self) -> float:
-        """Time between the starting mails: about as long as the mail handler needs for
-        one, so each mail arrives as the one before it moves on."""
+        """Time between the starting mails: MAIL_ARRIVAL_SECONDS, or (if 0) about as long
+        as the mail handler needs for one, so it just keeps up."""
         s = self.mh.settings
-        return max(1.0, s.pickup_seconds + s.processing_seconds)
+        return s.arrival_seconds or max(1.0, s.pickup_seconds + s.processing_seconds)
 
     def send_starting_mails(self) -> list[str]:
         """The starting mails arrive one by one, not all at once. Returns their kinds."""

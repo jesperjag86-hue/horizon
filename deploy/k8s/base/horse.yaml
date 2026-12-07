@@ -47,6 +47,7 @@ spec:
             - { name: AI_READER, valueFrom: { configMapKeyRef: { name: horizon-config, key: AI_READER } } }
             - { name: ANTHROPIC_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: ANTHROPIC_API_KEY, optional: true } } }
             - { name: POLL_SECONDS, value: "2" }
+            - { name: READ_WORKERS, valueFrom: { configMapKeyRef: { name: horizon-config, key: READ_WORKERS } } }
           volumeMounts:
             - { name: data, mountPath: /data }
             - { name: tmp, mountPath: /tmp }
