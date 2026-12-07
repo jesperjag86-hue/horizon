@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ageText, cardSummary, isInFlight, mailSender, openInAppLabel, openTarget, STAGES } from "@/lib/board";
 import type { BoardTask } from "@/lib/boardTasks";
-import { AppBadge, Spinner, STAGE_STYLE, StageDot } from "./ui";
+import { AppBadge, ShortId, Spinner, STAGE_STYLE, StageDot } from "./ui";
 
 export function StageChip({ task }: { task: BoardTask }) {
   return (
@@ -79,8 +79,11 @@ export function TaskCard({ task, now, demoUser }: { task: BoardTask; now: Date; 
     >
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <AppBadge name={task.appName} />
-        {task.stage === "running" && <Spinner />}
-        {task.stage === "staging" && <span className="text-xs text-slate-400" title="Waiting to be read">⏳</span>}
+        <span className="relative z-10 flex items-center gap-1.5">
+          <ShortId id={task.shortId} />
+          {task.stage === "running" && <Spinner />}
+          {task.stage === "staging" && <span className="text-xs text-slate-400" title="Waiting to be read">⏳</span>}
+        </span>
       </div>
       <h3 className="text-sm leading-snug font-medium break-words">
         {target.inApp ? (

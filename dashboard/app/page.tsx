@@ -5,16 +5,17 @@ import { db } from "@/lib/db";
 import { TASK_APPS } from "@/lib/constants";
 import { NEEDS_PERSON, PIPELINE, STAGES, ageText, groupByStage, type Stage } from "@/lib/board";
 import { loadTasks, toBoardTask, type BoardTask } from "@/lib/boardTasks";
+import { parseShortId } from "@/lib/shortId";
 import { isDemoMode } from "@/lib/demoMode";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { DemoControls } from "@/components/DemoControls";
 import { Header } from "@/components/Header";
 import { OpenInAppButton, TaskCard } from "@/components/TaskCard";
-import { AppBadge, STAGE_STYLE, StageDot, panel } from "@/components/ui";
+import { AppBadge, STAGE_STYLE, ShortId, StageDot, input, panel } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
-type SearchParams = Promise<{ app?: string; view?: string }>;
+type SearchParams = Promise<{ app?: string; view?: string; q?: string }>;
 
 /** How many completed tasks the Completed tab lists. */
 const COMPLETED_LIMIT = 200;
@@ -55,7 +56,19 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   const now = new Date();
   const demo = isDemoMode();
   const demoUser = demo ? (session.user.email ?? null) : null;
-  const appWhere = appFilter ? { app: { name: appFilter } } : {};
+  const query = (params.q ?? "").trim();
+
+  // An exact task id ("by6f" or "#by6f") opens that task.
+  const shortId = query ? parseShortId(query) : null;
+  if (shortId) {
+    const hit = await db.task.findUnique({ where: { shortId }, select: { id: true } });
+    if (hit) redirect(`/tasks/${hit.id}`);
+  }
+  // Anything else filters the board by id or title.
+  const search = query
+    ? { OR: [{ shortId: { contains: query.replace(/^#/, "").toLowerCase() } }, { title: { contains: query } }] }
+    : {};
+  const appWhere = { ...(appFilter ? { app: { name: appFilter } } : {}), ...search };
 
   const [openRows, doneRows, doneTotal] = await Promise.all([
     loadTasks({ status: { not: "DONE" }, ...appWhere }, { createdAt: "asc" }),
@@ -66,12 +79,14 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   const done = doneRows.map((t) => toBoardTask(t, now));
   const needsPerson = columns.failure.length + columns.overdue.length + columns.ready.length;
 
-  const href = (next: { app?: string | null; view?: string | null }) => {
+  const href = (next: { app?: string | null; view?: string | null; q?: string | null }) => {
     const q = new URLSearchParams();
     const app = next.app === undefined ? appFilter : next.app;
     const view = next.view === undefined ? (completedTab ? "completed" : null) : next.view;
+    const text = next.q === undefined ? query : next.q;
     if (app) q.set("app", app);
     if (view) q.set("view", view);
+    if (text) q.set("q", text);
     const s = q.toString();
     return s ? `/?${s}` : "/";
   };
@@ -107,6 +122,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
           <div>
             <h1 className="text-xl font-semibold tracking-tight">{completedTab ? "Completed" : "Board"}</h1>
             <p className="text-sm text-slate-500 dark:text-slate-400">
+              {query ? `Showing tasks matching “${query}”. ` : ""}
               {completedTab
                 ? "Results stored by an employee, and mails a person routed or dismissed."
                 : needsPerson
@@ -128,6 +144,22 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
               Completed <span className="text-slate-400 tabular-nums">{doneTotal}</span>
             </Link>
           </div>
+          <form action="/" className="flex min-w-[14rem] flex-1 items-center gap-2 sm:max-w-sm">
+            {appFilter && <input type="hidden" name="app" value={appFilter} />}
+            {completedTab && <input type="hidden" name="view" value="completed" />}
+            <input
+              name="q"
+              defaultValue={query}
+              placeholder="Find a task: id (by6f) or file name"
+              aria-label="Find a task by id or file name"
+              className={`${input} !py-1.5`}
+            />
+            {query && (
+              <Link href={href({ q: null })} className="text-xs whitespace-nowrap text-slate-500 hover:text-slate-900 dark:hover:text-white">
+                Clear
+              </Link>
+            )}
+          </form>
           <div className="flex flex-wrap items-center gap-1">
             <Link href={href({ app: null })} className={chip(!appFilter)}>
               All
@@ -149,6 +181,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
                 {done.map((t) => (
                   <li key={t.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
                     <AppBadge name={t.appName} />
+                    <ShortId id={t.shortId} />
                     <Link href={`/tasks/${t.id}`} className="min-w-0 flex-1 truncate text-sm font-medium hover:underline">
                       {t.title}
                     </Link>

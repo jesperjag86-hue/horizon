@@ -29,6 +29,7 @@ export const updateTaskSchema = z
 /** Shape returned to AI apps. */
 export function serializeTask(task: {
   id: string;
+  shortId?: string | null;
   externalId: string;
   title: string;
   description: string | null;
@@ -44,6 +45,7 @@ export function serializeTask(task: {
 }) {
   return {
     id: task.id,
+    shortId: task.shortId ?? null,
     externalId: task.externalId,
     title: task.title,
     description: task.description,

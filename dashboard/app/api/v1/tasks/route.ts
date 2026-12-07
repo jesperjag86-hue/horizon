@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { appFromRequest } from "@/lib/apiKey";
+import { newShortId } from "@/lib/shortId";
 import { createTaskSchema, jsonError, serializeTask } from "@/lib/taskApi";
 
 /**
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
         },
       })
     : await db.task.create({
-        data: { ...fields, externalId, status, statusAt: new Date(), readyAt, appId: app.id },
+        data: { ...fields, externalId, shortId: await newShortId(), status, statusAt: new Date(), readyAt, appId: app.id },
       });
 
   return Response.json(serializeTask(task), { status: existing ? 200 : 201 });

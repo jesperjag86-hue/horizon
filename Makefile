@@ -57,8 +57,10 @@ typecheck: env ## Type-check Horizon
 	$(RUN_HORIZON) node_modules/.bin/tsc --noEmit
 migration: env ## Create a database migration after changing dashboard/prisma/schema.prisma: make migration name=add_x
 	@test -n "$(name)" || { echo "Give it a name: make migration name=add_priority"; exit 1; }
-	$(RUN_HORIZON) node_modules/.bin/prisma migrate dev --name $(name)
-	@echo "Created in prisma/migrations/. Run 'make dev' (or 'make up') to use it."
+	@# The SQL from the existing migrations to the schema (works without an interactive
+	@# terminal); make up / make dev apply it (horizon-migrate runs prisma migrate deploy).
+	$(RUN_HORIZON) node scripts/new-migration.mjs $(name)
+	@echo "Run 'make dev' (or 'make up') to apply it."
 studio: env ## Browse Horizon's database in Prisma Studio (http://localhost:5555)
 	$(DEV) run --rm --no-deps -p 5555:5555 horizon node_modules/.bin/prisma studio --port 5555 --browser none
 

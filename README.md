@@ -57,7 +57,7 @@ The board has one column per stage, following a PDF from the mail to the result:
 | **Failure** | `FAILED` | The mail handler couldn't decide which app (*needs routing*), or rejected the mail; a person opens it |
 | **Overdue** | `READY` for more than 3 days | Nobody has handled the result yet |
 
-**Every task starts in the Mailbox** and its card moves from there. When the mail is routed, the AI app that gets the PDF takes the mail's card over, and it moves on to **Staging**, **Running** and **Ready**. A mail with several tasks (three invoices) gives its card to the first; the others get cards of their own. The mail handler works on **one mail at a time**: the next mail waits in the Mailbox until the one before it has left Processing. Each card shows how long it has been in its column.
+**Every task starts in the Mailbox** and its card moves from there. When the mail is routed, the AI app that gets the PDF takes the mail's card over, and it moves on to **Staging**, **Running** and **Ready**. A mail with several tasks (three invoices) gives its card to the first; the others get cards of their own. The mail handler works on **one mail at a time**: the next mail waits in the Mailbox until the one before it has left Processing. Each card shows how long it has been in its column, and its **task id**, a short code like `#by6f` that stays with the card the whole way. To find a task again, type its id (or part of a file name) in the search box on the board, or open `http://localhost:3000/t/by6f`.
 
 Results are checked and stored in the AI app that made them, not in Horizon. Clicking a ready task opens that AI app's result page; clicking a mail opens it on the mail handler's page. When the employee stores the result there (or routes or dismisses the mail), the task moves to the **Completed** tab, with who did it and when. A task the AI app is still working on opens Horizon's own task page. The board refreshes every 10 seconds, follows the system's light or dark mode, and can be filtered by app.
 
@@ -112,7 +112,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 | `make reset` | Stop everything and **delete all data** (asks first) |
 | `make test` | All tests: Horizon (`make test-horizon`) and Python (`make test-python`) |
 | `make typecheck` | Type-check Horizon |
-| `make migration name=add_x` | Create a database migration after changing `dashboard/prisma/schema.prisma` |
+| `make migration name=add_x` | Create a database migration after changing `dashboard/prisma/schema.prisma` (applied by the next `make up` / `make dev`) |
 | `make studio` | Browse Horizon's database at http://localhost:5555 |
 | `make images` | Build the six production images |
 | `make k8s-deploy` … | Kubernetes, see below |
@@ -235,6 +235,7 @@ Fields:
 - `result`: what the AI app found. Send it together with `"status":"READY"`.
 - `resultUrl`: a link to the full AI output
 - `status`: `RECEIVED`, `PROCESSING` (mail handler), `STAGED`, `RUNNING`, `READY` (AI app), `FAILED` (mail handler), `DONE` (update only)
+- `shortId` (in every response): the task's id on the board, like `by6f`. Horizon creates it; the app can show it to employees so they can find the task in Horizon.
 - `mailTask` (create only): the mail handler's task for the mail the PDF came from (`mail-<id>`, from the mail note). The new task takes over that card, so it keeps its place from the Mailbox on.
 
 **The result is only shown when the task is done.** While a task is `STAGED` or `RUNNING`, its card shows just the AI app and the file name; nobody knows the result yet. When the app sets `READY`, the card shows the `result`, and the task page shows it in the **Result** section. The `description` is shown on the task page.

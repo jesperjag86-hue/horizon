@@ -8,7 +8,7 @@ import { AutoRefresh } from "@/components/AutoRefresh";
 import { DemoControls } from "@/components/DemoControls";
 import { Header } from "@/components/Header";
 import { OpenInAppButton, StageChip } from "@/components/TaskCard";
-import { AppBadge, STAGE_STYLE, Spinner, panel } from "@/components/ui";
+import { AppBadge, STAGE_STYLE, ShortId, Spinner, panel } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +54,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             <>
               <div className={`${panel} mb-4 border-l-4 p-5 ${STAGE_STYLE[task.stage].edge}`}>
                 <div className="flex items-center justify-between gap-2">
-                  <AppBadge name={task.appName} />
+                  <span className="flex items-center gap-2">
+                    <AppBadge name={task.appName} />
+                    <ShortId id={task.shortId} className="!text-sm" />
+                  </span>
                   <StageChip task={task} />
                 </div>
                 <h1 className="mt-3 mb-1 text-2xl font-semibold tracking-tight break-words">{task.title}</h1>

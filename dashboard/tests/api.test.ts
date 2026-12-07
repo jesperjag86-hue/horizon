@@ -35,6 +35,7 @@ describe("AI app API", () => {
   it("creates a running task, then marks it ready", async () => {
     const created = await POST(req("POST", { externalId: "job-1", title: "Screen candidates" }));
     expect(created.status).toBe(201);
+    expect((await created.clone().json()).shortId).toMatch(/^[a-z2-9]{4}$/);
     expect((await created.json()).status).toBe("RUNNING");
 
     const patched = await PATCH(
@@ -128,7 +129,7 @@ describe("AI app API", () => {
   it("the AI app takes over the card of the mail the PDF came from", async () => {
     const mailApp = await db.aiApp.upsert({ where: { name: "MAIL" }, update: {}, create: { name: "MAIL", apiKeyHash: "x" } });
     const mail = await db.task.create({
-      data: { appId: mailApp.id, externalId: "mail-77", title: "Invoices", status: "PROCESSING", resultUrl: "http://mail/77",
+      data: { appId: mailApp.id, externalId: "mail-77", shortId: "m77x", title: "Invoices", status: "PROCESSING", resultUrl: "http://mail/77",
               createdAt: new Date(Date.now() - 60_000) },
     });
     // The first PDF takes the card over: same card, now in Staging for the AI app.
@@ -137,6 +138,7 @@ describe("AI app API", () => {
     expect(first.status).toBe("STAGED");
     expect(first.resultUrl).toBeNull();
     expect(new Date(first.createdAt).getTime()).toBe(mail.createdAt.getTime()); // arrived in the mailbox
+    expect(first.shortId).toBe(mail.shortId); // the card keeps its id
     // The second PDF of the same mail gets a card of its own.
     const second = await (await POST(req("POST", { externalId: "inv-2", title: "b.pdf", status: "STAGED", mailTask: "mail-77" }))).json();
     expect(second.id).not.toBe(mail.id);

@@ -28,6 +28,7 @@ model AiApp {
 
 model Task {
   id            String    @id @default(cuid())
+  shortId       String?   @unique // "by6f": shown on the card, to find the task again (lib/shortId.ts)
   appId         String
   app           AiApp     @relation(fields: [appId], references: [id])
   externalId    String

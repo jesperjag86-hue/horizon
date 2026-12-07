@@ -6,12 +6,14 @@
  *   - registers the API key of every app whose <APP>_API_KEY is set
  *     (HIRO_API_KEY, HIPPO_API_KEY, HORSE_API_KEY, MAIL_API_KEY), so the
  *     containers can talk to Horizon without anyone opening the Admin page
+ *   - gives older tasks a short id ("by6f") if they have none
  */
 import bcrypt from "bcryptjs";
 import { db } from "../lib/db";
 import { hashApiKey } from "../lib/apiKey";
 import { TASK_APPS } from "../lib/constants";
 import { ensureDemoUsers } from "../lib/demoServer";
+import { backfillShortIds } from "../lib/shortId";
 
 async function main() {
   const email = (process.env.SEED_ADMIN_EMAIL ?? "admin@horizon.local").toLowerCase();
@@ -31,6 +33,8 @@ async function main() {
     await db.aiApp.upsert({ where: { name }, update: { apiKeyHash }, create: { name, apiKeyHash } });
     console.log(`bootstrap: API key for ${name} registered`);
   }
+  const ids = await backfillShortIds();
+  if (ids) console.log(`bootstrap: short ids given to ${ids} older tasks`);
 }
 
 main()

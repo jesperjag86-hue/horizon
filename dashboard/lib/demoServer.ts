@@ -153,16 +153,17 @@ export async function demoEvents(since: Date): Promise<string[]> {
   const events: { at: number; text: string }[] = [];
   for (const t of tasks) {
     const mail = t.app.name === "MAIL";
+    const tag = t.shortId ? `#${t.shortId} ` : "";
     if (t.createdAt > since) {
-      events.push({ at: t.createdAt.getTime(), text: mail ? `New mail: ${t.title}` : `${t.app.name} received: ${t.title}` });
+      events.push({ at: t.createdAt.getTime(), text: `${tag}${mail ? `New mail: ${t.title}` : `${t.app.name} received: ${t.title}`}` });
     }
-    if (t.readyAt && t.readyAt > since) events.push({ at: t.readyAt.getTime(), text: `${t.app.name} finished: ${t.title}` });
+    if (t.readyAt && t.readyAt > since) events.push({ at: t.readyAt.getTime(), text: `${tag}${t.app.name} finished: ${t.title}` });
     if (t.completedAt && t.completedAt > since) {
       const who = t.completedBy?.name ?? t.completedByName;
       const text = mail
         ? who ? `Mail handled by ${who}: ${t.title}` : `Mail routed: ${t.title}`
         : `Stored in ${t.app.name}${who ? ` by ${who}` : ""}: ${t.title}`;
-      events.push({ at: t.completedAt.getTime(), text });
+      events.push({ at: t.completedAt.getTime(), text: tag + text });
     }
   }
   return events.sort((a, b) => a.at - b.at).map((e) => e.text);

@@ -123,6 +123,7 @@ Response: `200 OK`. The task moves to **Completed** in Horizon, showing who stor
 | `externalId` | create (required) | 200 chars | The app's own unique id for this job. Used to update the task later. URL-encode it in the `PATCH`/`GET` path. |
 | `title` | create (required) | 300 chars | **The PDF file name**, for example `fjordtech_invoice_A-2209.pdf`. HORSE sends both files: `old.pdf vs new.pdf`. |
 | `description` | create | 10,000 chars | What the app is asked to do. Shown on Horizon's task page. |
+| `shortId` | response | 4 chars | Set by Horizon: the task id employees see on the card, like `by6f`. Show it in the AI app too, so a task can be found in Horizon (search box, or `/t/by6f`). |
 | `mailTask` | create | 200 chars | The mail handler's task for the mail the PDF came from: `mail-<mail_id>` (the `mail_id` is in the note that comes with the PDF). The task takes over that card, so every task starts in the Mailbox. |
 | `status` | create / update | — | `STAGED` (the PDF has arrived), `RUNNING` (default), `READY`, or `DONE` (update only; the result is stored). The mail handler also uses `RECEIVED`, `PROCESSING` and `FAILED`. |
 | `result` | with `READY` | 10,000 chars | What the app found, in 1–3 short sentences. Shown on the card. Send it **only when done**. |

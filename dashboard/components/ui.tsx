@@ -35,6 +35,15 @@ export function AppBadge({ name }: { name: string }) {
   );
 }
 
+/** The task's short id ("#by6f"), easy to select and copy. */
+export function ShortId({ id, className = "" }: { id: string; className?: string }) {
+  return (
+    <span title="Task id: search for it, or open /t/<id>" className={`font-mono text-[11px] tracking-wide text-slate-400 select-all dark:text-slate-500 ${className}`}>
+      #{id}
+    </span>
+  );
+}
+
 export function StageDot({ stage, pulse = false }: { stage: Stage; pulse?: boolean }) {
   return (
     <span className="relative inline-flex h-2.5 w-2.5">
