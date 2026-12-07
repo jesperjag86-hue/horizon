@@ -50,14 +50,34 @@ def pdf_title(path: Path) -> str:
     return title or path.stem
 
 
+MAX_TEXT_CHARS = 100_000
+
+
+def read_text_file(path: Path) -> str:
+    """A text input (HARE: the customer's mail). Raises ReadError if it isn't text."""
+    try:
+        data = path.read_bytes()
+        if len(data) > MAX_PDF_BYTES:
+            raise ReadError(f"{path.name} is larger than {MAX_PDF_BYTES // (1024 * 1024)} MB")
+        return data.decode("utf-8")[:MAX_TEXT_CHARS]
+    except UnicodeDecodeError as e:
+        raise ReadError(f"{path.name} is not a readable text file") from e
+    except OSError as e:
+        raise ReadError(f"{path.name} could not be read") from e
+
+
+def is_text(path: Path) -> bool:
+    return path.suffix.lower() == ".txt"
+
+
 class DummyReader:
-    """No AI: reads only the PDF title(s) and makes up a plausible result from them.
-    For demos and tests; it costs nothing."""
+    """No AI: reads only the PDF title(s), or the whole text of a text file, and makes
+    up a plausible result from that. For demos and tests; it costs nothing."""
 
     name = "dummy"
 
     def read(self, spec: AppSpec[Any], files: list[Path]) -> BaseModel:
-        titles = [pdf_title(f) for f in files]
+        titles = [read_text_file(f) if is_text(f) else pdf_title(f) for f in files]
         log.info("Dummy reader: titles %s", titles)
         return spec.dummy_read(titles)
 
@@ -77,6 +97,10 @@ class ClaudeReader:
     def _content(self, spec: AppSpec[Any], files: list[Path]) -> list[dict[str, Any]]:
         content: list[dict[str, Any]] = []
         for i, f in enumerate(files):
+            if is_text(f):
+                # Plain text (HARE: the customer's mail): sent as text, nothing to convert.
+                content.append({"type": "text", "text": f"File {i + 1}: {f.name}\n\n{read_text_file(f)}"})
+                continue
             data = f.read_bytes()
             if len(data) > MAX_PDF_BYTES:
                 raise ReadError(f"{f.name} is larger than {MAX_PDF_BYTES // (1024 * 1024)} MB")

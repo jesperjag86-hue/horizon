@@ -66,7 +66,7 @@ def safe_name(name: str) -> str:
 
     base = Path(name).name
     cleaned = re.sub(r"[^\w.\-]+", "_", base).strip("._") or "attachment"
-    return cleaned if cleaned.lower().endswith(".pdf") else cleaned + ".pdf"
+    return cleaned if cleaned.lower().endswith((".pdf", ".txt")) else cleaned + ".pdf"
 
 
 def _unique(path: Path) -> Path:

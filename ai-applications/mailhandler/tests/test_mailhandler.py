@@ -123,14 +123,14 @@ def test_mailbox_to_the_apps_inboxes(tmp_path: Path):
     assert len(log) == 6 and {e["outcome"] for e in log} == {"routed", "needs-routing", "rejected"}
 
     # The AI apps' own inbox scanner picks the PDFs up (once they have settled)
-    for app, per_job in (("hiro", 1), ("hippo", 1), ("horse", 2), ("hare", 1)):
-        for p in (tmp_path / app).rglob("*.pdf"):
+    for app, per_job, types in (("hiro", 1, (".pdf",)), ("hippo", 1, (".pdf",)), ("horse", 2, (".pdf",)), ("hare", 1, (".txt",))):
+        for p in (tmp_path / app).rglob("*.*"):
             settle(p)
-        items, rejected = inbox.scan(tmp_path / app, per_job)
+        items, rejected = inbox.scan(tmp_path / app, per_job, types=types)
         assert items and not rejected, app
         for item in items:
-            # The PDF title is there for the dummy reader (and the real content for Claude)
-            assert all(pdf_title(f) for f in item.files)
+            # The PDF title is there for the dummy reader (and the real content for Claude); HARE gets text
+            assert all(f.read_text().startswith("From: ") if app == "hare" else pdf_title(f) for f in item.files)
     horse_items, _ = inbox.scan(tmp_path / "horse", 2)
     assert [f.name[-9:] for f in horse_items[0].files] == ["_2025.pdf", "_2026.pdf"]
 
@@ -396,19 +396,20 @@ def test_the_starting_mails_can_arrive_faster_than_the_handler_keeps_up(tmp_path
     assert faster.gap_seconds == 2
 
 
-def test_a_customer_question_becomes_a_pdf_for_hare(tmp_path: Path):
-    """No attachment: the mail itself is the question. HARE reads it as a PDF whose title names the sender."""
+def test_a_customer_question_goes_to_hare_as_plain_text(tmp_path: Path):
+    """No attachment: the mail itself is the question. HARE gets it as text, not converted to a PDF."""
     from mailhandler.fakemail import QUESTIONS
 
     msg = make_mail("question", random.Random(3))
     d = route(msg, RULES)
     assert d.outcome == "routed" and [x.app for x in d.deliveries] == ["HARE"]
-    pdf = d.deliveries[0].files[0]
-    assert pdf.name.startswith("question_") and pdf.data.startswith(b"%PDF")
-    path = tmp_path / pdf.name
-    path.write_bytes(pdf.data)
-    assert pdf_title(path) == f"Question from {msg['From']}: {msg['Subject']}"
+    question = d.deliveries[0].files[0]
+    assert question.name.startswith("question_") and question.name.endswith(".txt")
+    text = question.data.decode("utf-8")
+    assert not question.data.startswith(b"%PDF")
+    assert f"From: {msg['From']}" in text and f"Subject: {msg['Subject']}" in text
     assert msg["Subject"] in {q[0] for q in QUESTIONS}
+    assert any(q[1].splitlines()[-1] in text for q in QUESTIONS)  # the customer's own words
     # Routing it by hand to HARE works too, although the mail has no PDF attachment.
     s = settings(tmp_path / "mh")
     mh = MailHandler(s, RULES, FakeHorizon())

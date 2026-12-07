@@ -46,20 +46,18 @@ def mail_text(msg: EmailMessage) -> str:
         return ""
 
 
-def question_pdf(msg: EmailMessage) -> Attachment:
-    """A customer's question has no attachment: the mail itself becomes the PDF HARE reads.
-    The title (in the PDF's properties) names the sender, so HARE can find the policy."""
+def question_text(msg: EmailMessage) -> Attachment:
+    """A customer's question has no attachment: HARE gets the mail itself, as plain text
+    (no PDF): the headers it needs (From, so it can find the policy; Subject) and the text."""
     from hashlib import sha1
-
-    from aiapp_core.pdfgen import pdf_bytes
 
     sender, subject = msg.get("From", ""), msg.get("Subject", "")
     text = "\n".join([f"From: {sender}", f"To: {msg.get('To', '')}", f"Date: {msg.get('Date', '')}",
-                      f"Subject: {subject}", "", mail_text(msg)])
+                      f"Subject: {subject}", "", mail_text(msg)]) + "\n"
     name = parseaddr(sender)[0] or parseaddr(sender)[1].split("@")[0]
     tag = sha1(str(msg.get("Message-ID", subject)).encode()).hexdigest()[:6]
     slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "customer"
-    return Attachment(f"question_{slug}_{tag}.pdf", pdf_bytes(text, title=f"Question from {sender}: {subject}"))
+    return Attachment(f"question_{slug}_{tag}.txt", text.encode("utf-8"))
 
 
 def _domain(address: str) -> str:
@@ -101,7 +99,7 @@ def route(msg: EmailMessage, rules: Rules) -> Decision:
     recipients = [parseaddr(a)[1].lower() for a in msg.get_all("To", [])]
 
     # A customer's question (no attachments): to the questions address, from a
-    # customer, or with question words. The mail itself goes to HARE as a PDF.
+    # customer, or with question words. The mail itself goes to HARE, as text.
     if not pdfs:
         reason = next((f"sent to {r}" for r in recipients if rules.addresses.get(r) == "HARE"), "")
         if not reason and rules.senders.get(sender_domain) == "HARE":
@@ -109,7 +107,7 @@ def route(msg: EmailMessage, rules: Rules) -> Decision:
         if not reason and _has_word(f"{subject} {mail_text(msg)}", rules.keywords.get("QUESTION", ())):
             reason = "a coverage question"
         if reason:
-            return Decision("routed", f"{reason}; customer question", [Delivery("HARE", [question_pdf(msg)])])
+            return Decision("routed", f"{reason}; customer question", [Delivery("HARE", [question_text(msg)])])
         return Decision("needs-routing", "no PDF attachments")
 
     text = " ".join([subject] + [p.name.replace("_", " ") for p in pdfs])

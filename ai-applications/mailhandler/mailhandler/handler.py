@@ -38,8 +38,9 @@ def _multipart(files: list[tuple[str, bytes]], note: dict[str, Any]) -> tuple[by
     boundary = f"----horizon{secrets.token_hex(12)}"
     out = b""
     for name, data in files:
+        kind = "text/plain; charset=utf-8" if name.lower().endswith(".txt") else "application/pdf"
         out += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"files\"; filename=\"{name}\"\r\n"
-                f"Content-Type: application/pdf\r\n\r\n").encode() + data + b"\r\n"
+                f"Content-Type: {kind}\r\n\r\n").encode() + data + b"\r\n"
     out += (f"--{boundary}\r\nContent-Disposition: form-data; name=\"note\"\r\n"
             f"Content-Type: application/json\r\n\r\n").encode() + json.dumps(note).encode() + b"\r\n"
     out += f"--{boundary}--\r\n".encode()

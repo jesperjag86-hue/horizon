@@ -45,7 +45,8 @@ def run_flow(spec: AppSpec[Any], tmp_path: Path, file_names: list[str], titles: 
         page = client.get(f"/results/{job.external_id}").text
         assert spec.store_label in page and job.title in page
         assert "Received by mail from" in page and "http://mail.test/mails/m1" in page
-        assert client.get(f"/results/{job.external_id}/files/0").headers["content-type"] == "application/pdf"
+        kind = "text/plain; charset=utf-8" if file_names[0].endswith(".txt") else "application/pdf"
+        assert client.get(f"/results/{job.external_id}/files/0").headers["content-type"] == kind
         client.post(f"/results/{job.external_id}/store")
         assert spec.stored_text in client.get(f"/results/{job.external_id}").text
 

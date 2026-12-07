@@ -9,7 +9,7 @@ Four AI applications that read PDFs, report their tasks to the Horizon board, an
 | **HORSE** | an old and a new policy PDF: finds the differences | storing the comparison on the policy | 8003 |
 | **HARE** | a customer's question ("Am I covered if…?"): looks up their policy and drafts a reply citing the clauses | the employee edits the draft and sends it to the customer | 8005 |
 
-**HARE and customer questions.** A question arrives as a mail without attachments, so the mail handler turns the mail itself into a PDF (sender, subject, text) and hands that to HARE: every task still comes through the mailbox as a PDF. HARE finds the customer's policy by the sender's email (the demo register is `hare/hare/policies.py`; in production, the policy system or what HIPPO stored), and Claude drafts the reply from the policy only, citing the clause numbers. The result page shows the draft in a text box: the employee edits it and presses **Send the reply**. HARE never answers a customer by itself; with no policy found, or a question the policy doesn't settle, the result says "Check the draft reply before sending".
+**HARE and customer questions.** A question arrives as a mail without attachments. The mail handler hands HARE the mail itself as **plain text** (`question_<name>.txt`: From, To, Date, Subject and the customer's words), with no conversion to PDF; HARE takes only text files (`input_types` in its spec), the other apps only PDFs. The card in Horizon is titled with the mail's subject. HARE finds the customer's policy by the sender's email (the demo register is `hare/hare/policies.py`; in production, the policy system or what HIPPO stored), and Claude drafts the reply from the policy only, citing the clause numbers. The result page shows the draft in a text box: the employee edits it and presses **Send the reply**. HARE never answers a customer by itself; with no policy found, or a question the policy doesn't settle, the result says "Check the draft reply before sending".
 
 Each app is a **separate service**. It has its own Python project, settings, database, inbox folder, port and Docker image, so it can be deployed, restarted and updated without the others or Horizon.
 
@@ -72,7 +72,7 @@ Never use demo mode in production: anyone can log in without a password.
   | Invoices to `invoices@` | 35% | HIRO tasks, one per PDF |
   | Policies to `policies@` | 20% | HIPPO tasks |
   | Renewals with the old and new policy | 15% | one HORSE task, with the old policy first |
-  | Customer questions to `questions@` (no attachment) | 15% | one HARE task: the mail as a PDF |
+  | Customer questions to `questions@` (no attachment) | 15% | one HARE task: the mail as plain text |
   | Unclear mails to the catch-all `ai@` | 10% | "needs routing" for a person |
   | Mails from unknown senders | 5% | rejected |
 

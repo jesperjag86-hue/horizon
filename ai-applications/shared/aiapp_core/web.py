@@ -47,6 +47,14 @@ TEMPLATES.env.filters["when"] = _when
 STATUS_LABEL = {"RUNNING": "Reading", "READY": "Ready to store", "STORED": "Stored"}
 
 
+def _utf8(data: bytes) -> bool:
+    try:
+        data.decode("utf-8")
+        return True
+    except UnicodeDecodeError:
+        return False
+
+
 def _safe_next(target: str | None) -> str:
     # Only allow local paths, so the login page cannot redirect to another site.
     return target if target and target.startswith("/") and not target.startswith("//") else "/"
@@ -175,7 +183,9 @@ def create_app(
         job = db.get_job(external_id)
         if not job or not (0 <= index < len(job.files)) or not Path(job.files[index]).exists():
             raise HTTPException(404)
-        return FileResponse(job.files[index], media_type="application/pdf", filename=Path(job.files[index]).name)
+        path = Path(job.files[index])
+        media = "text/plain; charset=utf-8" if path.suffix.lower() == ".txt" else "application/pdf"
+        return FileResponse(path, media_type=media, filename=path.name)
 
     @app.post("/results/{external_id}/store")
     def store(request: Request, external_id: str, edited: str | None = Form(None)):
@@ -261,8 +271,12 @@ def create_app(
             data = await f.read(MAX_PDF_BYTES + 1)
             if len(data) > MAX_PDF_BYTES:
                 raise HTTPException(413, f"{f.filename} is larger than {MAX_PDF_BYTES // (1024 * 1024)} MB")
-            if not data.startswith(b"%PDF"):
-                raise HTTPException(400, f"{f.filename} is not a PDF")
+            name = (f.filename or "").lower()
+            is_pdf = data.startswith(b"%PDF") and ".pdf" in spec.input_types
+            is_txt = name.endswith(".txt") and ".txt" in spec.input_types and _utf8(data)
+            if not (is_pdf or is_txt):
+                kinds = " or ".join({".pdf": "a PDF", ".txt": "a text file (.txt)"}.get(t, t) for t in spec.input_types)
+                raise HTTPException(400, f"{f.filename} is not {kinds}")
             received.append((f.filename or "attachment.pdf", data))
         placed = place_in_inbox(settings.inbox_dir, received, source)
         for p in placed:

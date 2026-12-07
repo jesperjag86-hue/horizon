@@ -67,6 +67,10 @@ def deliver_by_mail(inbox: Path, names_and_texts: list[tuple[str, str]], source:
     if len(names_and_texts) == 1:
         name, text = names_and_texts[0]
         write_note(note_for_file(inbox / name), source)
+        if name.endswith(".txt"):  # a mail as plain text (HARE)
+            (inbox / name).write_text(text)
+            settle(inbox / name)
+            return inbox / name
         return make_pdf(inbox / name, text=text)
     folder = inbox / "mail-1"
     for name, text in names_and_texts:

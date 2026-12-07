@@ -1,7 +1,8 @@
 """HARE answers customers' questions about their insurance coverage ("Am I covered if…?").
 
-The mail handler turns the customer's mail into a PDF; HARE looks up the
-customer's policy, and Claude drafts a reply that cites the clauses. An
+The mail handler hands HARE the customer's mail as plain text (From, Subject, the
+question); HARE looks up the customer's policy, and Claude drafts a reply that
+cites the clauses. An
 employee checks and edits the draft, then sends it. HARE never answers a
 customer by itself.
 """
@@ -16,7 +17,7 @@ from pydantic import BaseModel, Field
 
 from aiapp_core import AppSpec, DisplayRow
 from aiapp_core.fmt import money, needs_check, text
-from aiapp_core.reader import ReadError, pdf_title
+from aiapp_core.reader import ReadError, read_text_file
 
 from .policies import Policy, find_policy
 
@@ -38,7 +39,7 @@ class CoverageAnswer(BaseModel):
     )
 
 
-SYSTEM_PROMPT = """You are an insurance customer service assistant. A customer has asked a question about their coverage. You get their mail (as a PDF) and, if one was found, their policy with numbered clauses.
+SYSTEM_PROMPT = """You are an insurance customer service assistant. A customer has asked a question about their coverage. You get their mail and, if one was found, their policy with numbered clauses.
 
 Answer only from the policy text; never guess and never promise more than the policy says. Decide whether the situation is covered: yes, partly (covered with conditions or limits), no, or unclear. Cite the clause numbers you rely on, and mention the deductible when a claim would be covered.
 
@@ -48,25 +49,29 @@ Put anything that needs an employee in `issues`: no policy found for the sender,
 
 USER_PROMPT = "Answer the customer's coverage question in this mail."
 
-_EMAIL = re.compile(r"<([^>]+@[^>]+)>")
+def _header(mail: str, name: str) -> str:
+    m = re.search(rf"^{name}:[ \t]*(.*)$", mail, re.M | re.I)
+    return m.group(1).strip() if m else ""
 
 
-def _sender(title: str) -> tuple[str, str | None]:
-    """'Question from Mette Larsen <mette@x>: …' -> ('Mette Larsen', 'mette@x')."""
-    m = re.match(r"Question from (.+?)(?: <([^>]+)>)?:", title)
-    if not m:
-        email = _EMAIL.search(title)
-        return "the customer", email.group(1) if email else None
-    return m.group(1).strip(), m.group(2)
+def _sender(mail: str) -> tuple[str, str | None]:
+    """The mail's 'From: Mette Larsen <mette@x>' -> ('Mette Larsen', 'mette@x')."""
+    sender = _header(mail, "From")
+    m = re.match(r"(.*?)\s*<([^>]+@[^>]+)>", sender)
+    if m:
+        return m.group(1).strip().strip('"') or m.group(2), m.group(2)
+    if "@" in sender:
+        return sender, sender
+    return "the customer", None
 
 
 def context(files: list[Path]) -> str:
     """The customer's policy, looked up by the sender's email, for Claude to answer from."""
     try:
-        title = pdf_title(files[0])
+        mail = read_text_file(files[0])
     except ReadError:
         return ""
-    name, email = _sender(title)
+    name, email = _sender(mail)
     policy = find_policy(email)
     if policy is None:
         return f"No policy was found for the sender {name} <{email or 'unknown'}>."
@@ -131,12 +136,14 @@ def answer_from_policy(name: str, question: str, policy: Policy | None) -> Cover
     )
 
 
-def dummy_read(titles: list[str]) -> CoverageAnswer:
-    """No AI: the question and sender come from the PDF title; the answer from the policy register."""
-    title = titles[0]
-    name, email = _sender(title)
-    question = title.split(":", 1)[1].strip() if ":" in title else title
-    return answer_from_policy(name, question, find_policy(email))
+def dummy_read(texts: list[str]) -> CoverageAnswer:
+    """No AI: sender and question come from the mail text; the answer from the policy register."""
+    mail = texts[0]
+    name, email = _sender(mail)
+    subject = _header(mail, "Subject")
+    body = mail.split("\n\n", 1)[1].strip() if "\n\n" in mail else ""
+    answer = answer_from_policy(name, f"{subject}\n{body}", find_policy(email))
+    return answer.model_copy(update={"question": subject or body[:120] or "(no question)"})
 
 
 _COVERED_LABEL = {"yes": "covered", "partly": "partly covered", "no": "not covered", "unclear": "unclear"}
@@ -168,6 +175,7 @@ SPEC = AppSpec(
     color="#e11d48",
     files_per_job=1,
     file_roles=(),
+    input_types=(".txt",),  # the customer's mail as plain text, no PDF
     task_description=lambda files: "Answer the customer's coverage question from their policy, and draft the reply.",
     output_model=CoverageAnswer,
     system_prompt=SYSTEM_PROMPT,

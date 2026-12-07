@@ -45,8 +45,15 @@ def _settled(paths: list[Path], now: float) -> bool:
         return False
 
 
+TYPE_NAMES = {".pdf": "a PDF", ".txt": "a text file"}
+
+
+def _is_input(p: Path, types: tuple[str, ...] = (".pdf",)) -> bool:
+    return p.is_file() and p.suffix.lower() in types and not p.name.startswith(".")
+
+
 def _is_pdf(p: Path) -> bool:
-    return p.is_file() and p.suffix.lower() == ".pdf" and not p.name.startswith(".")
+    return _is_input(p, (".pdf",))
 
 
 def order_pair(files: list[Path]) -> list[Path]:
@@ -65,8 +72,9 @@ def order_pair(files: list[Path]) -> list[Path]:
     return sorted(files, key=lambda p: p.name.lower())
 
 
-def scan(inbox: Path, files_per_job: int, now: float | None = None) -> tuple[list[InboxItem], list[tuple[Path, str]]]:
-    """Returns (ready items, rejected (path, reason))."""
+def scan(inbox: Path, files_per_job: int, now: float | None = None,
+         types: tuple[str, ...] = (".pdf",)) -> tuple[list[InboxItem], list[tuple[Path, str]]]:
+    """Returns (ready items, rejected (path, reason)). `types`: the files the app takes."""
     now = time.time() if now is None else now
     items: list[InboxItem] = []
     rejected: list[tuple[Path, str]] = []
@@ -74,7 +82,7 @@ def scan(inbox: Path, files_per_job: int, now: float | None = None) -> tuple[lis
         if entry.name.startswith("."):
             continue
         if files_per_job == 1:
-            if _is_pdf(entry) and _settled([entry], now):
+            if _is_input(entry, types) and _settled([entry], now):
                 note = note_for_file(entry)
                 items.append(InboxItem(entry, [entry], note if note.exists() else None))
             elif is_note(entry):
@@ -82,8 +90,8 @@ def scan(inbox: Path, files_per_job: int, now: float | None = None) -> tuple[lis
                 pdf = entry.with_name(entry.name.removesuffix(".mail.json"))
                 if not pdf.exists() and _settled([entry], now):
                     rejected.append((entry, "a mail note without its PDF"))
-            elif entry.is_file() and not _is_pdf(entry) and _settled([entry], now):
-                rejected.append((entry, "not a PDF"))
+            elif entry.is_file() and not _is_input(entry, types) and _settled([entry], now):
+                rejected.append((entry, "not " + " or ".join(TYPE_NAMES.get(t, t) for t in types)))
             continue
         # Two PDFs per task: one folder per comparison.
         if entry.is_dir():

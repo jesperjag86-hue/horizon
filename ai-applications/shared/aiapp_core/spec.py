@@ -51,6 +51,9 @@ class AppSpec(Generic[DataT]):
     store_label: str
     stored_text: str
 
+    # The files the app takes: PDFs (HIRO, HIPPO, HORSE), or plain text (HARE: the
+    # customer's mail as text). Anything else in the inbox is rejected.
+    input_types: tuple[str, ...] = (".pdf",)
     # Optional: more for Claude to read with the PDF, e.g. HARE adds the customer's
     # policy. Gets the PDF files; returns plain text (or "" for nothing).
     context: Callable[[list[Path]], str] | None = None

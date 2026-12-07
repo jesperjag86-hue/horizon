@@ -6,7 +6,7 @@
 # "POLICY" means: HORSE if the mail is a comparison (two policy PDFs, or a
 # comparison word in the subject), otherwise HIPPO.
 # "HARE" (customer questions): mails without attachments from customers or to
-# the questions address. The mail itself is turned into a PDF for HARE.
+# the questions address. HARE gets the mail itself, as plain text.
 
 # Only mail from these domains is processed; anything else is rejected.
 allowed_sender_domains = [

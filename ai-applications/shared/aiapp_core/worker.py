@@ -58,7 +58,7 @@ class Worker:
         """Sends pending Horizon calls, takes new PDFs from the inbox and starts
         reading them. With wait=True (tests), returns when the reading is done."""
         self.horizon.flush()
-        items, rejected = inbox.scan(self.settings.inbox_dir, self.spec.files_per_job)
+        items, rejected = inbox.scan(self.settings.inbox_dir, self.spec.files_per_job, types=self.spec.input_types)
         for path, reason in rejected:
             self._reject(path, reason)
         for item in items:
@@ -108,6 +108,8 @@ class Worker:
 
         names = [f.name for f in moved]
         title = " vs ".join(names)
+        if all(f.suffix.lower() == ".txt" for f in moved) and (source or {}).get("subject"):
+            title = source["subject"]  # a mail as text (HARE): the subject says what it is about
         task = self.spec.task_description(names)
         job = self.db.create_job(external_id, title, [str(p) for p in moved], task, source)
         self.horizon.task_started(external_id, title, f"{task} {describe(source)}".strip(),
