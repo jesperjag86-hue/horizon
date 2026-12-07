@@ -110,7 +110,8 @@ class Worker:
         title = " vs ".join(names)
         task = self.spec.task_description(names)
         job = self.db.create_job(external_id, title, [str(p) for p in moved], task, source)
-        self.horizon.task_started(external_id, title, f"{task} {describe(source)}".strip())
+        self.horizon.task_started(external_id, title, f"{task} {describe(source)}".strip(),
+                                  mail_id=(source or {}).get("mail_id"))
         log.info("Started %s: %s", external_id, title)
         return job
 

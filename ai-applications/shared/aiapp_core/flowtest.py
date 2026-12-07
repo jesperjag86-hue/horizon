@@ -32,6 +32,7 @@ def run_flow(spec: AppSpec[Any], tmp_path: Path, file_names: list[str], titles: 
     post, running, ready = fake.calls[0], fake.calls[1], fake.calls[2]
     assert post[0] == "POST" and post[1] == "http://horizon.test/api/v1/tasks"
     assert post[2]["status"] == "STAGED" and post[2]["externalId"] == job.external_id
+    assert post[2]["mailTask"] == "mail-m1"  # takes over the mail's card in Horizon
     assert running[0] == "PATCH" and running[2] == {"status": "RUNNING"}
     assert ready[0] == "PATCH" and ready[2]["status"] == "READY"
     assert ready[2]["resultUrl"] == f"http://ai.test/results/{job.external_id}"

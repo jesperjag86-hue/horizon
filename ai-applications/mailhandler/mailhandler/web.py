@@ -61,6 +61,9 @@ class Loop:
         self.paused = False
         self.rand = random.Random()
         self.next_mail = time.time() + 3
+        # Mails waiting to arrive one by one (the starting mails after a demo reset).
+        self.queue: list[str] = []
+        self.next_queued = 0.0
         self._stop = threading.Event()
         self._wake = threading.Event()
         self._thread: threading.Thread | None = None
@@ -74,12 +77,27 @@ class Loop:
     # What a "Reset demo" starts with: work for every AI app, and one mail for a person to route.
     STARTING_MAILS = ("invoice", "policy", "renewal", "invoice", "unclear")
 
+    @property
+    def gap_seconds(self) -> float:
+        """Time between the starting mails: about as long as the mail handler needs for
+        one, so each mail arrives as the one before it moves on."""
+        s = self.mh.settings
+        return max(1.0, s.pickup_seconds + s.processing_seconds)
+
     def send_starting_mails(self) -> list[str]:
-        return [self.new_mail(kind) for kind in self.STARTING_MAILS]
+        """The starting mails arrive one by one, not all at once. Returns their kinds."""
+        self.queue = list(self.STARTING_MAILS)
+        self.next_queued = 0.0
+        self.next_mail = time.time() + self.gap_seconds * len(self.queue) + self.mh.settings.mail_every_seconds
+        self._wake.set()
+        return list(self.STARTING_MAILS)
 
     def run_once(self) -> None:
         s = self.mh.settings
-        if self.generate and not self.paused and time.time() >= self.next_mail:
+        if self.queue and not self.paused and time.time() >= self.next_queued:
+            self.new_mail(self.queue.pop(0))
+            self.next_queued = time.time() + self.gap_seconds
+        if self.generate and not self.paused and not self.queue and time.time() >= self.next_mail:
             self.new_mail()
             self.next_mail = time.time() + self.rand.uniform(0.5 * s.mail_every_seconds, 1.5 * s.mail_every_seconds)
         self.mh.handle_mailbox()
@@ -252,7 +270,6 @@ def create_app(settings: Settings, rules: Rules, *, sender: Sender = urllib_send
         mh.reset()
         loop.paused = False
         started = loop.send_starting_mails()
-        loop.next_mail = time.time() + settings.mail_every_seconds
         return {**demo_status(), "started": started}
 
     return app

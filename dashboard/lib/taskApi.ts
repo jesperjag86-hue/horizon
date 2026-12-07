@@ -8,6 +8,9 @@ export const createTaskSchema = z.object({
   resultUrl: z.string().url().optional(),
   // The mail handler starts a task as RECEIVED; an AI app as STAGED (or RUNNING).
   status: z.enum(["RECEIVED", "PROCESSING", "STAGED", "RUNNING", "READY", "FAILED"]).default("RUNNING"),
+  // The mail handler's task for the mail this PDF came from ("mail-<id>"). The AI app
+  // takes that card over, so every task starts in the Mailbox and moves on from there.
+  mailTask: z.string().min(1).max(200).optional(),
 });
 
 export const updateTaskSchema = z

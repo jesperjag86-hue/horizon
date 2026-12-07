@@ -125,6 +125,24 @@ describe("AI app API", () => {
     expect(handled.completedBy).toBe("Anna Jensen");
   });
 
+  it("the AI app takes over the card of the mail the PDF came from", async () => {
+    const mailApp = await db.aiApp.upsert({ where: { name: "MAIL" }, update: {}, create: { name: "MAIL", apiKeyHash: "x" } });
+    const mail = await db.task.create({
+      data: { appId: mailApp.id, externalId: "mail-77", title: "Invoices", status: "PROCESSING", resultUrl: "http://mail/77",
+              createdAt: new Date(Date.now() - 60_000) },
+    });
+    // The first PDF takes the card over: same card, now in Staging for the AI app.
+    const first = await (await POST(req("POST", { externalId: "inv-1", title: "a.pdf", status: "STAGED", mailTask: "mail-77" }))).json();
+    expect(first.id).toBe(mail.id);
+    expect(first.status).toBe("STAGED");
+    expect(first.resultUrl).toBeNull();
+    expect(new Date(first.createdAt).getTime()).toBe(mail.createdAt.getTime()); // arrived in the mailbox
+    // The second PDF of the same mail gets a card of its own.
+    const second = await (await POST(req("POST", { externalId: "inv-2", title: "b.pdf", status: "STAGED", mailTask: "mail-77" }))).json();
+    expect(second.id).not.toBe(mail.id);
+    expect(await db.task.count({ where: { externalId: "mail-77" } })).toBe(0);
+  });
+
   it("rejects unknown statuses", async () => {
     expect((await POST(req("POST", { externalId: "x-1", title: "x", status: "WAITING" }))).status).toBe(400);
   });

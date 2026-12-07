@@ -57,7 +57,7 @@ The board has one column per stage, following a PDF from the mail to the result:
 | **Failure** | `FAILED` | The mail handler couldn't decide which app (*needs routing*), or rejected the mail; a person opens it |
 | **Overdue** | `READY` for more than 3 days | Nobody has handled the result yet |
 
-When a mail is routed, its card leaves the board, and one card per PDF appears in **Staging** (a mail with three invoices gives three HIRO cards). Each card shows how long it has been in its column.
+**Every task starts in the Mailbox** and its card moves from there. When the mail is routed, the AI app that gets the PDF takes the mail's card over, and it moves on to **Staging**, **Running** and **Ready**. A mail with several tasks (three invoices) gives its card to the first; the others get cards of their own. The mail handler works on **one mail at a time**: the next mail waits in the Mailbox until the one before it has left Processing. Each card shows how long it has been in its column.
 
 Results are checked and stored in the AI app that made them, not in Horizon. Clicking a ready task opens that AI app's result page; clicking a mail opens it on the mail handler's page. When the employee stores the result there (or routes or dismisses the mail), the task moves to the **Completed** tab, with who did it and when. A task the AI app is still working on opens Horizon's own task page. The board refreshes every 10 seconds, follows the system's light or dark mode, and can be filtered by app.
 
@@ -185,7 +185,7 @@ Horizon adds the demo conveniences:
   - The bar shows whether each AI app is reachable: green when running, amber when paused, red when it can't be reached.
 - The board refreshes every 2 seconds, and a message pops up when an app starts, finishes or stores a task.
 
-**Start it** with `make up` or `make dev`, log in with one click, and press **Reset demo**. The starting mails arrive in the mailbox: two invoices, a policy, a renewal and one unclear mail. They show in **Mailbox** for about 3 seconds (`MAIL_PICKUP_SECONDS`) and in **Processing** for about 5 (`MAIL_PROCESSING_SECONDS`); then the PDFs go to HIRO, HIPPO and HORSE and move through **Staging**, **Running** and **Ready**. The unclear mail goes to **Failure**, with **Open mail ↗**. To see tasks become overdue, use **Fast-forward 1 day** a few times.
+**Start it** with `make up` or `make dev`, log in with one click, and press **Reset demo**. The starting mails arrive **one by one**, about 8 seconds apart: two invoices, a policy, a renewal and one unclear mail. Each waits in **Mailbox** for about 3 seconds (`MAIL_PICKUP_SECONDS`) and is in **Processing** for about 5 (`MAIL_PROCESSING_SECONDS`); then its card moves on with the AI app through **Staging**, **Running** and **Ready**. The unclear mail goes to **Failure**, with **Open mail ↗**. To see tasks become overdue, use **Fast-forward 1 day** a few times.
 
 Demo mode is switched on with `DEMO_MODE=true` in `deploy/docker/.env`, for Horizon and all the apps at once; they share `DEMO_CONTROL_TOKEN` for the demo controls.
 
@@ -235,6 +235,7 @@ Fields:
 - `result`: what the AI app found. Send it together with `"status":"READY"`.
 - `resultUrl`: a link to the full AI output
 - `status`: `RECEIVED`, `PROCESSING` (mail handler), `STAGED`, `RUNNING`, `READY` (AI app), `FAILED` (mail handler), `DONE` (update only)
+- `mailTask` (create only): the mail handler's task for the mail the PDF came from (`mail-<id>`, from the mail note). The new task takes over that card, so it keeps its place from the Mailbox on.
 
 **The result is only shown when the task is done.** While a task is `STAGED` or `RUNNING`, its card shows just the AI app and the file name; nobody knows the result yet. When the app sets `READY`, the card shows the `result`, and the task page shows it in the **Result** section. The `description` is shown on the task page.
 Responses: `401` bad key, `400` invalid body, `404` unknown task, `409` task already completed (or `DONE` sent while the AI app is still working on it).

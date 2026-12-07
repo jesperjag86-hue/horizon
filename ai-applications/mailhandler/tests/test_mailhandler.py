@@ -170,12 +170,28 @@ def test_every_mail_is_a_task_in_horizon_from_its_arrival(tmp_path: Path):
         ext = body.get("externalId") or url.rsplit("/", 1)[-1]
         calls.setdefault(ext, []).append((method, body["status"]))
     assert calls[f"mail-{unclear.id}"] == [("POST", "RECEIVED"), ("PATCH", "PROCESSING"), ("PATCH", "FAILED")]
-    assert calls[f"mail-{routed.id}"] == [("POST", "RECEIVED"), ("PATCH", "PROCESSING"), ("PATCH", "DONE")]
+    # Routed: the AI app takes the card over (its task names the mail), so nothing more from here.
+    assert calls[f"mail-{routed.id}"] == [("POST", "RECEIVED"), ("PATCH", "PROCESSING")]
 
     post = next(b for m, u, b in fake.calls if m == "POST" and b["externalId"] == f"mail-{unclear.id}")
     assert post["resultUrl"] == f"http://mail.test/mails/{unclear.id}" and post["title"] == "Scanned documents"
-    done = next(b for m, u, b in fake.calls if u.endswith(f"mail-{routed.id}") and b["status"] == "DONE")
-    assert done["result"].startswith("Routed to HIRO") and "completedBy" not in done
+
+
+def test_the_mail_handler_works_on_one_mail_at_a_time(tmp_path: Path):
+    """Mails wait in the mailbox while the one before them is being processed."""
+    s = settings(tmp_path, MAIL_PROCESSING_SECONDS="5")
+    mh = MailHandler(s, RULES, FakeHorizon())
+    first = deliver_fake_mail(s.new_dir, random.Random(1), kind="invoice")
+    second = deliver_fake_mail(s.new_dir, random.Random(2), kind="policy")
+    import os
+    os.utime(first.path, (1, 1))  # first is the older one
+    t0 = datetime.now(UTC)
+    mh.handle_mailbox(now=t0)
+    assert [mh.get(first.path.stem).status, mh.get(second.path.stem).status] == ["processing", "received"]
+    mh.handle_mailbox(now=t0 + timedelta(seconds=5))  # first is routed; second is picked up
+    assert [mh.get(first.path.stem).status, mh.get(second.path.stem).status] == ["routed", "processing"]
+    mh.handle_mailbox(now=t0 + timedelta(seconds=10))
+    assert mh.get(second.path.stem).status == "routed"
 
 
 def test_a_new_mail_waits_in_the_mailbox_then_is_processed(tmp_path: Path):
@@ -207,7 +223,7 @@ def test_a_rejected_mail_can_be_dismissed(tmp_path: Path):
     assert fake.calls[-1][2] == {"status": "DONE", "completedBy": "anna@horizon.demo"}
 
 
-def test_routing_by_hand_hands_over_the_pdf_and_completes_the_task(tmp_path: Path):
+def test_routing_by_hand_hands_the_pdf_over_and_the_app_takes_the_card(tmp_path: Path):
     s = settings(tmp_path)
     fake = FakeHorizon()
     mh = MailHandler(s, RULES, fake)
@@ -221,7 +237,8 @@ def test_routing_by_hand_hands_over_the_pdf_and_completes_the_task(tmp_path: Pat
 
     assert done.status == "routed-by-hand" and done.apps == ["HIPPO"] and done.handled_by == "anna@horizon.demo"
     assert [p.name for p in (tmp_path / "hippo").glob("*.pdf")] == mail.attachments
-    assert fake.calls[-1][2] == {"status": "DONE", "completedBy": "anna@horizon.demo"}
+    # HIPPO takes the card over from Failure; the mail handler doesn't complete it.
+    assert all(b.get("status") != "DONE" for _, _, b in fake.calls)
     assert (s.mailbox_dir / "processed" / f"{mail.id}.eml").exists()
     with pytest.raises(ValueError):
         mh.route_by_hand(mail.id, "HIRO", "anna@horizon.demo")  # already routed
@@ -270,7 +287,13 @@ def test_mailbox_page_and_routing_through_the_page(tmp_path: Path):
         assert client.post("/demo/pause", headers={"x-demo-token": "wrong"}).status_code == 403
         started = client.post("/demo/reset", headers={"x-demo-token": "t"}).json()["started"]
         assert app.state.mh.list() == []  # the old mail is gone...
-        assert len(started) == 5 and len(list(s.new_dir.glob("*.eml"))) == 5  # ...and the starting mails arrive
+        # ...and the starting mails arrive one by one, not all at once.
+        assert len(started) == 5 and list(s.new_dir.glob("*.eml")) == []
+        loop = app.state.loop
+        loop.run_once()
+        assert len(app.state.mh.list()) == 1 and len(loop.queue) == 4
+        loop.run_once()
+        assert len(app.state.mh.list()) == 1  # the next one waits its turn
         assert client.get("/health").json()["app"] == "MAIL"
 
 

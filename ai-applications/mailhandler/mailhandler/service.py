@@ -1,7 +1,8 @@
 """The mail handler: mailbox → routing → the AI apps' inboxes, with a record of
 every mail. Each mail is a task in Horizon from the moment it arrives:
-  RECEIVED (Mailbox) → PROCESSING → DONE when routed (the AI apps' tasks take over),
-  or FAILED (needs routing, or rejected) until a person routes or dismisses it."""
+  RECEIVED (Mailbox) → PROCESSING → routed: the AI app that gets the PDF takes the
+  card over (Staging → Running → Ready); or FAILED (needs routing, or rejected)
+  until a person routes it (again: the AI app takes the card over) or dismisses it."""
 
 from __future__ import annotations
 
@@ -39,7 +40,8 @@ CREATE TABLE IF NOT EXISTS mails (
   apps        TEXT NOT NULL DEFAULT '[]',  -- JSON list of apps it went to
   file        TEXT NOT NULL,               -- where the .eml is now
   handled_by  TEXT,
-  handled_at  TEXT
+  handled_at  TEXT,
+  processing_at TEXT                       -- when the mail handler picked it up
 );
 """
 
@@ -65,6 +67,7 @@ class Mail:
     file: str
     handled_by: str | None
     handled_at: str | None
+    processing_at: str | None = None
 
     @property
     def external_id(self) -> str:
@@ -74,7 +77,7 @@ class Mail:
     def from_row(cls, r: sqlite3.Row) -> "Mail":
         return cls(r["id"], r["received_at"], r["sender"] or "", r["recipient"] or "", r["subject"] or "",
                    json.loads(r["attachments"]), r["status"], r["reason"] or "", json.loads(r["apps"]),
-                   r["file"], r["handled_by"], r["handled_at"])
+                   r["file"], r["handled_by"], r["handled_at"], r["processing_at"])
 
 
 class MailHandler:
@@ -85,33 +88,39 @@ class MailHandler:
         self.db = Database(settings.db_path)  # also holds the Horizon outbox
         with self.db.conn() as c:
             c.executescript(SCHEMA)
+            if "processing_at" not in {r["name"] for r in c.execute("PRAGMA table_info(mails)")}:
+                c.execute("ALTER TABLE mails ADD COLUMN processing_at TEXT")  # databases from before
         self.horizon = Horizon(self.db, settings.horizon_url, settings.horizon_api_key, sender)
 
     # ---- reading the mailbox ----
     def handle_mailbox(self, now: datetime | None = None) -> list[Mail]:
-        """A new mail is "received" (in the mailbox) for settings.pickup_seconds, then
-        "processing" for settings.processing_seconds, then routed and moved, oldest
-        first. Returns the mails handled now."""
+        """One mail at a time, oldest first: a new mail is "received" (in the mailbox)
+        for at least settings.pickup_seconds and until the mail before it is done; then
+        "processing" for settings.processing_seconds; then routed and moved.
+        Returns the mails handled now."""
         now = now or datetime.now(UTC)
         handled = []
         new = sorted((p for p in self.settings.new_dir.glob("*.eml") if not p.name.startswith(".")),
-                     key=lambda p: p.stat().st_mtime)
-        for path in new:
-            mail = self.get(path.stem)
-            if mail is None:
-                mail = self._receive(path, now)
-            age = (now - datetime.fromisoformat(mail.received_at)).total_seconds()
+                     key=lambda p: (p.stat().st_mtime, p.name))
+        # Every new mail shows in the Mailbox at once, even while the handler is busy...
+        mails = [(path, self.get(path.stem) or self._receive(path, now)) for path in new]
+        # ...and the handler works on them one at a time, oldest first.
+        for path, mail in mails:
             if mail.status == "received":
-                if age < self.settings.pickup_seconds:
-                    continue  # still in the mailbox
-                mail = self._start_processing(mail)
-            if mail.status == "processing" and age < self.settings.pickup_seconds + self.settings.processing_seconds:
-                continue  # still "processing"
+                waited = (now - datetime.fromisoformat(mail.received_at)).total_seconds()
+                if waited < self.settings.pickup_seconds:
+                    break  # still in the mailbox, and so are the mails after it
+                mail = self._start_processing(mail, now)
+            if mail.status == "processing":
+                busy = (now - datetime.fromisoformat(mail.processing_at or mail.received_at)).total_seconds()
+                if busy < self.settings.processing_seconds:
+                    break  # the mail handler is busy with this mail; the others wait
             try:
                 handled.append(self.handle_one(path))
             except DeliveryError as e:
-                # An AI app is not reachable: the mail stays "Running" and is tried again.
+                # An AI app is not reachable: the mail stays "processing" and is tried again.
                 log.warning("Could not hand %s over yet (%s); will try again", path.name, e)
+                break
             except Exception:
                 log.exception("Could not handle %s; moving it to needs-routing", path.name)
                 dest = _unique(self.settings.mailbox_dir / "needs-routing" / path.name)
@@ -149,11 +158,11 @@ class MailHandler:
         })
         return mail
 
-    def _start_processing(self, mail: Mail) -> Mail:
+    def _start_processing(self, mail: Mail, now: datetime) -> Mail:
         """The mail handler picks the mail up: reading it and choosing the AI app."""
         with self.db.conn() as c:
-            c.execute("UPDATE mails SET status='processing', reason='reading the mail and choosing the AI app' WHERE id=?",
-                      (mail.id,))
+            c.execute("UPDATE mails SET status='processing', reason='reading the mail and choosing the AI app', "
+                      "processing_at=? WHERE id=?", (now.isoformat(timespec="seconds"), mail.id))
         self.db.enqueue("PATCH", f"/api/v1/tasks/{mail.external_id}", {"status": "PROCESSING"})
         return self.get(mail.id)  # type: ignore[return-value]
 
@@ -221,13 +230,12 @@ class MailHandler:
 
     # ---- the outcome in Horizon ----
     def _report_outcome(self, mail: Mail, deliveries: list[Delivery]) -> None:
-        """Routed: the mail's task is done (the AI apps' tasks take over in Staging).
-        Needs routing or rejected: the task goes to Failure until a person handles it here."""
+        """Routed: nothing to send. The card stays in Processing until the AI app that
+        got the PDF takes it over (its task names this mail), so every task starts in
+        the Mailbox. Needs routing or rejected: the card goes to Failure until a person
+        handles it here."""
         path = f"/api/v1/tasks/{mail.external_id}"
-        if mail.status == "routed":
-            where = ", ".join(f"{d.app} ({' + '.join(f.name for f in d.files)})" for d in deliveries)
-            self.db.enqueue("PATCH", path, {"status": "DONE", "result": f"Routed to {where}."})
-        elif mail.status == "needs-routing":
+        if mail.status == "needs-routing":
             self.db.enqueue("PATCH", path, {"status": "FAILED", "result": NEEDS_ROUTING_RESULT})
         elif mail.status == "rejected":
             self.db.enqueue("PATCH", path, {"status": "FAILED", "result": REJECTED_RESULT.format(reason=mail.reason)})
@@ -273,7 +281,9 @@ class MailHandler:
                        f"{'routed to ' + app if app else 'marked not relevant'} by {email}", mail_id))
         mail = self.get(mail_id)  # type: ignore[assignment]
         self._log(mail, stored)
-        self.horizon.task_stored(mail.external_id, email)
+        if app is None:
+            self.horizon.task_stored(mail.external_id, email)  # dismissed: the card is completed
+        # else: the AI app takes the card over, from Failure on to Staging
         log.info("%s → %s by hand (%s)", mail.subject, app or "not relevant", email)
         return mail
 

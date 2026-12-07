@@ -73,7 +73,7 @@ Never use demo mode in production: anyone can log in without a password.
   | Mails from unknown senders | 5% | rejected |
 
   Supplier, invoice and policy numbers are random, so the files are never the same twice. You can also drop your own `.eml` files into `new/`.
-- **Every mail on the board:** a new mail is reported to Horizon at once and shows in **Mailbox** for `MAIL_PICKUP_SECONDS` (0 = at once; 3 in Docker), then in **Processing** for `MAIL_PROCESSING_SECONDS` (5 in Docker). Then it is routed and moved: the mail's card leaves the board and the AI apps' cards take over in **Staging**.
+- **Every mail on the board:** a new mail is reported to Horizon at once and shows in **Mailbox** for `MAIL_PICKUP_SECONDS` (0 = at once; 3 in Docker), then in **Processing** for `MAIL_PROCESSING_SECONDS` (5 in Docker). Then it is routed and moved, and the AI app that gets the PDF takes the mail's card over (its task names the mail: `mailTask`), so the same card moves on to **Staging**. The mail handler works on one mail at a time; after **Reset demo** the starting mails arrive one by one.
 - **Routing:** the rules in [`mailhandler/routing.toml`](mailhandler/routing.toml), in the plan's order: receiving address, known sender, two versions of a policy, keywords. There is no AI classification in the dev version: what the rules can't decide goes to `needs-routing/`.
 - **Delivery:** each PDF is written into the right app's inbox folder, `hiro/data/inbox` and so on. HORSE gets a folder with both PDFs. Files appear complete or not at all.
 - **Filing:** handled mails move to `processed/`, `needs-routing/` or `rejected/`. Every decision is logged in `routing-log.jsonl`, with time, sender, outcome, reason, app and files.

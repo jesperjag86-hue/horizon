@@ -59,13 +59,13 @@ class Horizon:
         return bool(self.base_url and self.api_key)
 
     # ---- the calls from the integration plan ----
-    def task_started(self, external_id: str, title: str, description: str) -> None:
-        """The PDF has arrived: the task shows in Horizon's Staging column until reading starts."""
-        self.db.enqueue(
-            "POST",
-            "/api/v1/tasks",
-            {"externalId": external_id, "title": title, "description": description, "status": "STAGED"},
-        )
+    def task_started(self, external_id: str, title: str, description: str, mail_id: str | None = None) -> None:
+        """The PDF has arrived: the task shows in Horizon's Staging column until reading starts.
+        With mail_id, Horizon moves the mail's own card on (every task starts in the Mailbox)."""
+        body = {"externalId": external_id, "title": title, "description": description, "status": "STAGED"}
+        if mail_id:
+            body["mailTask"] = f"mail-{mail_id}"
+        self.db.enqueue("POST", "/api/v1/tasks", body)
 
     def task_running(self, external_id: str) -> None:
         """Reading has started: the task moves to Running."""
