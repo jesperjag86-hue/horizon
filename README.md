@@ -4,7 +4,7 @@
 
 **Horizon** is one shared board where employees see and follow up on everything the company's AI applications produce. Every result an AI produces gets seen, handled, and never left behind.
 
-- **The AI apps do the reading.** **HIRO** reads invoices, **HIPPO** reads insurance policies (UW lines), and **HORSE** compares an old and a new policy. Each picks up PDFs by itself and reports every task to Horizon.
+- **The AI apps do the reading.** **HIRO** reads invoices, **HIPPO** reads insurance policies (UW lines), **HORSE** compares an old and a new policy, and **HARE** answers customers' coverage questions ("Am I covered if…?") with a draft reply that an employee checks and sends. Each picks up PDFs by itself and reports every task to Horizon.
 - **Horizon shows the whole pipeline.** Every mail and every PDF has a card that moves along the columns: *Mailbox → Processing* (the mail handler) → *Staging → Running → Ready* (the AI app). Two columns need a person: *Failure* (a mail the handler couldn't route, or rejected) and *Overdue* (ready for more than 3 days).
 - **People only validate.** Clicking a task opens it in the AI app that made it. There an employee checks the result and stores it, for example in the finance system or the administrative tool. Horizon then moves the task to **Completed**, with who did it and when.
 - **Built to grow.** Each AI app runs and is deployed on its own, and talks to Horizon through a simple API: one call per step (*staged*, *running*, *ready*, *stored*). New AI apps join the same way.
@@ -64,7 +64,7 @@ Results are checked and stored in the AI app that made them, not in Horizon. Cli
 | Part | Where | Status |
 |---|---|---|
 | Horizon (the board) | this folder | ✅ built |
-| HIRO, HIPPO, HORSE (the AI apps) | [`ai-applications/`](ai-applications/README.md) | ✅ built (Claude reading, or dummy data) |
+| HIRO, HIPPO, HORSE, HARE (the AI apps) | [`ai-applications/`](ai-applications/README.md) | ✅ built (Claude reading, or dummy data) |
 | Integration plan for the AI app teams | [`docs/plans/ai-app-integration-plan.md`](docs/plans/ai-app-integration-plan.md) | ✅ written |
 | Mail handler: fake version for development (sample mails, routing rules, hand-over to the apps, mailbox page, "Needs routing" in Horizon) | [`ai-applications/mailhandler/`](ai-applications/README.md#fake-mail-handler-development) | ✅ built |
 | Mail handler: real mailboxes, AI classification, virus scan | [`docs/plans/mail-handler-plan.md`](docs/plans/mail-handler-plan.md) | 📝 to do |
@@ -91,12 +91,13 @@ make dev      # start everything for development: your code is mounted in, chang
 make down     # stop everything (data is kept)
 ```
 
-Then open **http://localhost:3000**, log in with one click, and press **Reset demo**. Both start Horizon, HIRO, HIPPO, HORSE and the mail handler, and print the addresses and the admin login when everything is healthy:
+Then open **http://localhost:3000**, log in with one click, and press **Reset demo**. Both start Horizon, HIRO, HIPPO, HORSE, HARE and the mail handler, and print the addresses and the admin login when everything is healthy:
 
 | Service | Address |
 |---|---|
 | Horizon | http://localhost:3000 |
 | HIRO, HIPPO, HORSE | http://localhost:8001, 8002, 8003 |
+| HARE (customer questions) | http://localhost:8005 |
 | Mail handler (mailbox) | http://localhost:8004 |
 
 **All commands:**
@@ -158,7 +159,7 @@ Then open http://horizon.localtest.me. For a real cluster, see [`deploy/k8s/READ
 
 ## The AI applications
 
-HIRO, HIPPO and HORSE are in **[ai-applications/](ai-applications/README.md)**. Each is its own Python (FastAPI) service, deployed separately from each other and from Horizon. Each one:
+HIRO, HIPPO, HORSE and HARE are in **[ai-applications/](ai-applications/README.md)**. Each is its own Python (FastAPI) service, deployed separately from each other and from Horizon. Each one:
 - picks up PDFs from an inbox folder
 - reads them with Claude, or with a dummy reader (it reads only the PDF title and makes up a result) when no API key is set
 - reports each task to Horizon
@@ -168,7 +169,7 @@ HIRO, HIPPO and HORSE are in **[ai-applications/](ai-applications/README.md)**. 
 
 Demo mode uses **the same flow as production, with dummy data**. **Every PDF comes through the mailbox:**
 1. The fake mail handler (MAIL) receives a sample mail now and then and routes its PDFs to the right AI app.
-2. The AI app (HIRO, HIPPO or HORSE in `ai-applications/`, also in demo mode) reads them with the dummy reader. That reader reads only the PDF title and makes up a result, taking 8–22 seconds like a real read.
+2. The AI app (HIRO, HIPPO, HORSE or HARE in `ai-applications/`, also in demo mode) reads them with the dummy reader. That reader reads only the PDF title and makes up a result, taking 8–22 seconds like a real read.
 3. The app reports the task to Horizon through the normal API, including the mail it came from.
 
 The AI apps accept no PDF that didn't come through the mailbox.
@@ -185,7 +186,7 @@ Horizon adds the demo conveniences:
   - The bar shows whether each AI app is reachable: green when running, amber when paused, red when it can't be reached.
 - The board refreshes every 2 seconds, and a message pops up when an app starts, finishes or stores a task.
 
-**Start it** with `make up` or `make dev`, log in with one click, and press **Reset demo**. **30 example mails** arrive **one by one**, every 2 seconds (`MAIL_ARRIVAL_SECONDS`): 12 invoices for HIRO, 8 policies for HIPPO, 5 renewals for HORSE, 3 unclear mails and 2 from unknown senders. That is **faster than the system keeps up with**, on purpose: the mail handler takes one mail at a time, about 5 seconds each (`MAIL_PICKUP_SECONDS` + `MAIL_PROCESSING_SECONDS`), so mails pile up in the **Mailbox** (up to about 15). Each AI app reads one PDF at a time (`READ_WORKERS=1`, 8–22 seconds each), so PDFs pile up in **Staging** too (up to about 10 at HIRO). Then the backlog clears, and after about 2½ minutes everything is in **Ready** or **Failure** (the unclear and rejected mails, with **Open mail ↗**). The pace is set in `deploy/docker/.env`. To see tasks become overdue, use **Fast-forward 1 day** a few times.
+**Start it** with `make up` or `make dev`, log in with one click, and press **Reset demo**. **30 example mails** arrive **one by one**, every 2 seconds (`MAIL_ARRIVAL_SECONDS`): 10 invoices for HIRO, 7 policies for HIPPO, 4 renewals for HORSE, 5 customer questions for HARE, 2 unclear mails and 2 from unknown senders. That is **faster than the system keeps up with**, on purpose: the mail handler takes one mail at a time, about 5 seconds each (`MAIL_PICKUP_SECONDS` + `MAIL_PROCESSING_SECONDS`), so mails pile up in the **Mailbox** (up to about 15). Each AI app reads one PDF at a time (`READ_WORKERS=1`, 8–22 seconds each), so PDFs pile up in **Staging** too (up to about 10 at HIRO). Then the backlog clears, and after about 2½ minutes everything is in **Ready** or **Failure** (the unclear and rejected mails, with **Open mail ↗**). The pace is set in `deploy/docker/.env`. To see tasks become overdue, use **Fast-forward 1 day** a few times.
 
 Demo mode is switched on with `DEMO_MODE=true` in `deploy/docker/.env`, for Horizon and all the apps at once; they share `DEMO_CONTROL_TOKEN` for the demo controls.
 
@@ -275,7 +276,7 @@ dashboard/                       Horizon, the board (Next.js)
   scripts/                       bootstrap.ts (admin, demo accounts, API keys), migrate.sh
   tests/                         Vitest
   Dockerfile                     images: runtime, migrate, dev
-ai-applications/                 HIRO, HIPPO, HORSE and the mail handler (Python)
+ai-applications/                 HIRO, HIPPO, HORSE, HARE and the mail handler (Python)
 deploy/
   docker/                        Docker Compose (make up / make dev), .env with the secrets, stack.sh
   k8s/                           Kubernetes manifests (Kustomize)

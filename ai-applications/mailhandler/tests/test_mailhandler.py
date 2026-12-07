@@ -23,7 +23,7 @@ RULES = Rules.load(Path(__file__).parent.parent / "routing.toml")
 def settings(tmp_path: Path, **extra: str) -> Settings:
     s = Settings.from_env({
         "MAILBOX_DIR": str(tmp_path / "mailbox"),
-        "HIRO_INBOX": str(tmp_path / "hiro"), "HIPPO_INBOX": str(tmp_path / "hippo"), "HORSE_INBOX": str(tmp_path / "horse"),
+        "HIRO_INBOX": str(tmp_path / "hiro"), "HIPPO_INBOX": str(tmp_path / "hippo"), "HORSE_INBOX": str(tmp_path / "horse"), "HARE_INBOX": str(tmp_path / "hare"),
         "PUBLIC_URL": "http://mail.test", "HORIZON_URL": "http://horizon.test", "HORIZON_API_KEY": "hz_mail",
         "APP_USERS": "anna@horizon.demo|Anna Jensen|demo", "SESSION_SECRET": "x",
         "MAIL_PROCESSING_SECONDS": "0", **extra,
@@ -51,7 +51,7 @@ def mail(sender: str, to: str, subject: str, files: list[str]) -> EmailMessage:
 def test_fake_mails_are_routed_as_planned(seed: int):
     rand = random.Random(seed)
     expected = {"invoice": ("routed", {"HIRO"}), "policy": ("routed", {"HIPPO"}), "renewal": ("routed", {"HORSE"}),
-                "unclear": ("needs-routing", set()), "unknown_sender": ("rejected", set())}
+                "question": ("routed", {"HARE"}), "unclear": ("needs-routing", set()), "unknown_sender": ("rejected", set())}
     for kind in MIX:
         d = route(make_mail(kind, rand), RULES)
         assert (d.outcome, {x.app for x in d.deliveries}) == expected[kind], kind
@@ -112,18 +112,18 @@ def test_mailbox_to_the_apps_inboxes(tmp_path: Path):
         deliver_fake_mail(s.new_dir, rand, kind=kind)
     handled = handle_mailbox(s, RULES)
     assert sorted(h.status for h in handled) == sorted(
-        ["routed", "routed", "routed", "needs-routing", "rejected"])
+        ["routed", "routed", "routed", "routed", "needs-routing", "rejected"])
 
     # The mails are filed, and nothing is left in new/
     assert list(s.new_dir.glob("*.eml")) == []
-    assert len(list((s.mailbox_dir / "processed").glob("*.eml"))) == 3
+    assert len(list((s.mailbox_dir / "processed").glob("*.eml"))) == 4
     assert len(list((s.mailbox_dir / "needs-routing").glob("*.eml"))) == 1
     assert len(list((s.mailbox_dir / "rejected").glob("*.eml"))) == 1
     log = [json.loads(line) for line in (s.mailbox_dir / "routing-log.jsonl").read_text().splitlines()]
-    assert len(log) == 5 and {e["outcome"] for e in log} == {"routed", "needs-routing", "rejected"}
+    assert len(log) == 6 and {e["outcome"] for e in log} == {"routed", "needs-routing", "rejected"}
 
     # The AI apps' own inbox scanner picks the PDFs up (once they have settled)
-    for app, per_job in (("hiro", 1), ("hippo", 1), ("horse", 2)):
+    for app, per_job in (("hiro", 1), ("hippo", 1), ("horse", 2), ("hare", 1)):
         for p in (tmp_path / app).rglob("*.pdf"):
             settle(p)
         items, rejected = inbox.scan(tmp_path / app, per_job)
@@ -383,7 +383,7 @@ def test_the_starting_mails_are_30_examples_of_every_kind():
     from collections import Counter
     from mailhandler.web import Loop
 
-    assert Counter(Loop.STARTING_MAILS) == {"invoice": 12, "policy": 8, "renewal": 5, "unclear": 3, "unknown_sender": 2}
+    assert Counter(Loop.STARTING_MAILS) == {"invoice": 10, "policy": 7, "renewal": 4, "question": 5, "unclear": 2, "unknown_sender": 2}
     assert len(set(Loop.STARTING_MAILS[:5])) >= 4  # varied from the start
 
 
@@ -394,3 +394,24 @@ def test_the_starting_mails_can_arrive_faster_than_the_handler_keeps_up(tmp_path
     assert keeps_up.gap_seconds == 5
     faster = Loop(MailHandler(settings(tmp_path / "b", MAIL_ARRIVAL_SECONDS="2", MAIL_PROCESSING_SECONDS="3"), RULES, FakeHorizon()), generate=False)
     assert faster.gap_seconds == 2
+
+
+def test_a_customer_question_becomes_a_pdf_for_hare(tmp_path: Path):
+    """No attachment: the mail itself is the question. HARE reads it as a PDF whose title names the sender."""
+    from mailhandler.fakemail import QUESTIONS
+
+    msg = make_mail("question", random.Random(3))
+    d = route(msg, RULES)
+    assert d.outcome == "routed" and [x.app for x in d.deliveries] == ["HARE"]
+    pdf = d.deliveries[0].files[0]
+    assert pdf.name.startswith("question_") and pdf.data.startswith(b"%PDF")
+    path = tmp_path / pdf.name
+    path.write_bytes(pdf.data)
+    assert pdf_title(path) == f"Question from {msg['From']}: {msg['Subject']}"
+    assert msg["Subject"] in {q[0] for q in QUESTIONS}
+    # Routing it by hand to HARE works too, although the mail has no PDF attachment.
+    s = settings(tmp_path / "mh")
+    mh = MailHandler(s, RULES, FakeHorizon())
+    deliver_fake_mail(s.new_dir, random.Random(4), kind="unclear")
+    mail = mh.handle_mailbox()[0]
+    assert mh.route_by_hand(mail.id, "HARE", "anna@horizon.demo").apps == ["HARE"]

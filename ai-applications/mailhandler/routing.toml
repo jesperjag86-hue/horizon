@@ -5,16 +5,19 @@
 #
 # "POLICY" means: HORSE if the mail is a comparison (two policy PDFs, or a
 # comparison word in the subject), otherwise HIPPO.
+# "HARE" (customer questions): mails without attachments from customers or to
+# the questions address. The mail itself is turned into a PDF for HARE.
 
 # Only mail from these domains is processed; anything else is rejected.
 allowed_sender_domains = [
   "fjordtech.test", "nordlys.test", "mortensen-el.test", "bakken.test",
-  "broker.test", "insurer.test", "company.test",
+  "broker.test", "insurer.test", "company.test", "kunde.test",
 ]
 
 [addresses]
 "invoices@company.test" = "HIRO"
 "policies@company.test" = "POLICY"
+"questions@company.test" = "HARE"
 # ai@company.test is the shared catch-all: routed by the rules below.
 
 [senders]
@@ -24,8 +27,10 @@ allowed_sender_domains = [
 "bakken.test" = "HIRO"
 "broker.test" = "POLICY"
 "insurer.test" = "POLICY"
+"kunde.test" = "HARE"
 
 [keywords]
 HIRO = ["invoice", "faktura", "credit note", "kreditnota", "creditnote"]
 POLICY = ["policy", "police", "forsikring", "insurance"]
 COMPARISON = ["renewal", "fornyelse", "comparison", "compare", "old vs new"]
+QUESTION = ["am i covered", "covered", "coverage", "dækket", "dækning", "spørgsmål"]

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from aiapp_core.config import User, _parse_users
 
-APPS = ("HIRO", "HIPPO", "HORSE")
+APPS = ("HIRO", "HIPPO", "HORSE", "HARE")
 
 
 @dataclass(frozen=True)
@@ -18,7 +18,7 @@ class Rules:
     allowed_sender_domains: tuple[str, ...] = ()
     addresses: dict[str, str] = field(default_factory=dict)  # recipient -> HIRO | POLICY
     senders: dict[str, str] = field(default_factory=dict)  # sender domain -> HIRO | POLICY
-    keywords: dict[str, tuple[str, ...]] = field(default_factory=dict)  # HIRO | POLICY | COMPARISON -> words
+    keywords: dict[str, tuple[str, ...]] = field(default_factory=dict)  # HIRO | POLICY | COMPARISON | QUESTION -> words
 
     @classmethod
     def load(cls, path: Path) -> "Rules":

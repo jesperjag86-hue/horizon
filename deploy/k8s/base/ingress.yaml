@@ -17,5 +17,7 @@ spec:
       http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: hippo, port: { number: 8002 } } } }] }
     - host: horse.example.com
       http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: horse, port: { number: 8003 } } } }] }
+    - host: hare.example.com
+      http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: hare, port: { number: 8005 } } } }] }
     - host: mail.example.com
       http: { paths: [{ path: /, pathType: Prefix, backend: { service: { name: mailhandler, port: { number: 8004 } } } }] }

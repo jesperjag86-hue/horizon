@@ -178,13 +178,18 @@ def create_app(
         return FileResponse(job.files[index], media_type="application/pdf", filename=Path(job.files[index]).name)
 
     @app.post("/results/{external_id}/store")
-    def store(request: Request, external_id: str):
+    def store(request: Request, external_id: str, edited: str | None = Form(None)):
         user = require_login(request)
         if isinstance(user, RedirectResponse):
             return user
         job = db.get_job(external_id)
         if not job:
             raise HTTPException(404)
+        if job.status == "READY" and edited is not None and spec.editable_field and job.data is not None and job.error is None:
+            # The employee changed the editable field (HARE: the reply) before storing it.
+            data = {**job.data, spec.editable_field: edited.strip()}
+            db.update_data(job.external_id, data, spec.summarize(spec.output_model.model_validate(data)))
+            job = db.get_job(external_id) or job
         if job.status == "READY":
             # A failed read has nothing to store: the employee confirms it is handled.
             target = spec.store_target if job.error is None else "handled-manually"

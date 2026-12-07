@@ -21,6 +21,7 @@ const APP_COLOR: Record<string, string> = {
   HIRO: "bg-blue-700",
   HIPPO: "bg-violet-600",
   HORSE: "bg-teal-700",
+  HARE: "bg-rose-600",
   MAIL: "bg-sky-600",
 };
 

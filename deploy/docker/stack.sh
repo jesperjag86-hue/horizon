@@ -10,7 +10,7 @@ BASE=(docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docke
 # Both files: describes every container and volume of either mode (for down, logs, reset).
 ALL=(docker compose -f deploy/docker/docker-compose.yml -f deploy/docker/docker-compose.dev.yml --env-file deploy/docker/.env)
 ENV_FILE=deploy/docker/.env
-PORTS=(3000 8001 8002 8003 8004)
+PORTS=(3000 8001 8002 8003 8004 8005)
 
 need_docker() {
   if ! docker info >/dev/null 2>&1; then
@@ -30,6 +30,7 @@ setup_env() {
     -e "s|^HIRO_API_KEY=.*|HIRO_API_KEY=hz_hiro_$(random)|" \
     -e "s|^HIPPO_API_KEY=.*|HIPPO_API_KEY=hz_hippo_$(random)|" \
     -e "s|^HORSE_API_KEY=.*|HORSE_API_KEY=hz_horse_$(random)|" \
+    -e "s|^HARE_API_KEY=.*|HARE_API_KEY=hz_hare_$(random)|" \
     -e "s|^MAIL_API_KEY=.*|MAIL_API_KEY=hz_mail_$(random)|" \
     -e "s|^SESSION_SECRET=.*|SESSION_SECRET=$(random)|" \
     -e "s|^INBOX_TOKEN=.*|INBOX_TOKEN=$(random)|" \
@@ -58,7 +59,8 @@ check_ports() {
 fix_volume_owners() {
   local spec vol image uid
   for spec in "horizon-data:horizon-dashboard-migrate:1000" "hiro-data:horizon-hiro:10001" \
-              "hippo-data:horizon-hippo:10001" "horse-data:horizon-horse:10001" "mail-data:horizon-mailhandler:10001"; do
+              "hippo-data:horizon-hippo:10001" "horse-data:horizon-horse:10001" "hare-data:horizon-hare:10001" \
+              "mail-data:horizon-mailhandler:10001"; do
     vol="horizon_${spec%%:*}"; image=$(echo "$spec" | cut -d: -f2); uid=${spec##*:}
     docker volume inspect "$vol" >/dev/null 2>&1 || continue
     docker run --rm --user root --entrypoint chown -v "$vol:/data" "$image" -R "$uid:$uid" /data
@@ -69,7 +71,7 @@ wait_healthy() {  # compose command...
   echo "Waiting for the containers to be healthy (the first start takes a little longer)..."
   for _ in $(seq 1 150); do
     local healthy; healthy=$("$@" ps --format '{{.Service}}={{.Health}}' 2>/dev/null | grep -c "=healthy")
-    if [ "$healthy" -ge 5 ]; then return 0; fi  # horizon-migrate runs once and exits
+    if [ "$healthy" -ge 6 ]; then return 0; fi  # horizon-migrate runs once and exits
     sleep 2
   done
   echo "Not all containers became healthy in time:"; "$@" ps; return 1
@@ -86,6 +88,7 @@ report() {  # mode
     HIRO      http://localhost:8001
     HIPPO     http://localhost:8002
     HORSE     http://localhost:8003
+    HARE      http://localhost:8005   (customer questions)
     MAIL      http://localhost:8004   (mail handler)
 MSG
   [ "$1" = "development" ] && echo "  Code changes reload by themselves (Horizon: next dev; apps: uvicorn --reload)."

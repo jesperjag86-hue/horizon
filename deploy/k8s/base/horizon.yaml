@@ -42,6 +42,7 @@ spec:
             - { name: HIRO_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: HIRO_API_KEY } } }
             - { name: HIPPO_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: HIPPO_API_KEY } } }
             - { name: HORSE_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: HORSE_API_KEY } } }
+            - { name: HARE_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: HARE_API_KEY } } }
             - { name: MAIL_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: MAIL_API_KEY } } }
           volumeMounts:
             - { name: data, mountPath: /data }
@@ -62,7 +63,7 @@ spec:
             - { name: DEMO_MODE, valueFrom: { configMapKeyRef: { name: horizon-config, key: DEMO_MODE } } }
             - { name: DEMO_CONTROL_TOKEN, valueFrom: { secretKeyRef: { name: horizon-secrets, key: DEMO_CONTROL_TOKEN } } }
             # Inside the cluster Horizon reaches the apps by service name...
-            - { name: DEMO_AI_APPS, value: "HIRO=http://hiro:8001,HIPPO=http://hippo:8002,HORSE=http://horse:8003,MAIL=http://mailhandler:8004" }
+            - { name: DEMO_AI_APPS, value: "HIRO=http://hiro:8001,HIPPO=http://hippo:8002,HORSE=http://horse:8003,HARE=http://hare:8005,MAIL=http://mailhandler:8004" }
             # ...and the browser reaches the mail handler through the ingress.
             - { name: DEMO_MAILBOX_URL, valueFrom: { configMapKeyRef: { name: horizon-config, key: MAIL_PUBLIC_URL } } }
           volumeMounts:

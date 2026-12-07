@@ -1,12 +1,15 @@
-# AI applications: HIRO, HIPPO and HORSE
+# AI applications: HIRO, HIPPO, HORSE and HARE
 
-Three AI applications that read PDFs, report their tasks to the Horizon board, and let employees check and store the results. They follow the integration plan in [`../docs/plans/ai-app-integration-plan.md`](../docs/plans/ai-app-integration-plan.md).
+Four AI applications that read PDFs, report their tasks to the Horizon board, and let employees check and store the results. They follow the integration plan in [`../docs/plans/ai-app-integration-plan.md`](../docs/plans/ai-app-integration-plan.md).
 
 | App | Reads | Store means | Port |
 |---|---|---|---|
 | **HIRO** | supplier invoice PDFs | storing the invoice data in the finance system | 8001 |
 | **HIPPO** | insurance policy PDFs (UW lines): extracts the key features | storing the features in the administrative tool | 8002 |
 | **HORSE** | an old and a new policy PDF: finds the differences | storing the comparison on the policy | 8003 |
+| **HARE** | a customer's question ("Am I covered if…?"): looks up their policy and drafts a reply citing the clauses | the employee edits the draft and sends it to the customer | 8005 |
+
+**HARE and customer questions.** A question arrives as a mail without attachments, so the mail handler turns the mail itself into a PDF (sender, subject, text) and hands that to HARE: every task still comes through the mailbox as a PDF. HARE finds the customer's policy by the sender's email (the demo register is `hare/hare/policies.py`; in production, the policy system or what HIPPO stored), and Claude drafts the reply from the policy only, citing the clause numbers. The result page shows the draft in a text box: the employee edits it and presses **Send the reply**. HARE never answers a customer by itself; with no policy found, or a question the policy doesn't settle, the result says "Check the draft reply before sending".
 
 Each app is a **separate service**. It has its own Python project, settings, database, inbox folder, port and Docker image, so it can be deployed, restarted and updated without the others or Horizon.
 
@@ -66,9 +69,10 @@ Never use demo mode in production: anyone can log in without a password.
 
   | Kind of mail | Share | Becomes |
   |---|---|---|
-  | Invoices to `invoices@` | 40% | HIRO tasks, one per PDF |
-  | Policies to `policies@` | 25% | HIPPO tasks |
-  | Renewals with the old and new policy | 20% | one HORSE task, with the old policy first |
+  | Invoices to `invoices@` | 35% | HIRO tasks, one per PDF |
+  | Policies to `policies@` | 20% | HIPPO tasks |
+  | Renewals with the old and new policy | 15% | one HORSE task, with the old policy first |
+  | Customer questions to `questions@` (no attachment) | 15% | one HARE task: the mail as a PDF |
   | Unclear mails to the catch-all `ai@` | 10% | "needs routing" for a person |
   | Mails from unknown senders | 5% | rejected |
 
@@ -163,6 +167,7 @@ ai-applications/
   hiro/   hiro/spec.py    invoice schema, prompt, summary   · Dockerfile · .env.example · tests/
   hippo/  hippo/spec.py   policy features
   horse/  horse/spec.py   policy comparison (two PDFs)
+  hare/   hare/spec.py    coverage answers and the draft reply; hare/policies.py: the demo policy register
   mailhandler/            fake mail handler for development: sample mails → routing → the apps' inboxes
 ```
 

@@ -18,7 +18,7 @@ class Attachment:
 
 @dataclass
 class Delivery:
-    app: str  # HIRO | HIPPO | HORSE
+    app: str  # HIRO | HIPPO | HORSE | HARE
     files: list[Attachment]  # HORSE: [old, new]
 
 
@@ -36,6 +36,30 @@ def pdf_attachments(msg: EmailMessage) -> list[Attachment]:
         if part.get_content_type() == "application/pdf" or name.lower().endswith(".pdf"):
             out.append(Attachment(name or "attachment.pdf", part.get_payload(decode=True) or b""))
     return out
+
+
+def mail_text(msg: EmailMessage) -> str:
+    body = msg.get_body(preferencelist=("plain",))
+    try:
+        return (body.get_content() if body is not None else "").strip()
+    except (LookupError, KeyError):
+        return ""
+
+
+def question_pdf(msg: EmailMessage) -> Attachment:
+    """A customer's question has no attachment: the mail itself becomes the PDF HARE reads.
+    The title (in the PDF's properties) names the sender, so HARE can find the policy."""
+    from hashlib import sha1
+
+    from aiapp_core.pdfgen import pdf_bytes
+
+    sender, subject = msg.get("From", ""), msg.get("Subject", "")
+    text = "\n".join([f"From: {sender}", f"To: {msg.get('To', '')}", f"Date: {msg.get('Date', '')}",
+                      f"Subject: {subject}", "", mail_text(msg)])
+    name = parseaddr(sender)[0] or parseaddr(sender)[1].split("@")[0]
+    tag = sha1(str(msg.get("Message-ID", subject)).encode()).hexdigest()[:6]
+    slug = re.sub(r"[^a-z0-9]+", "_", name.lower()).strip("_") or "customer"
+    return Attachment(f"question_{slug}_{tag}.pdf", pdf_bytes(text, title=f"Question from {sender}: {subject}"))
 
 
 def _domain(address: str) -> str:
@@ -73,12 +97,22 @@ def route(msg: EmailMessage, rules: Rules) -> Decision:
         return Decision("rejected", f"sender domain {sender_domain or '(none)'} is not allowed")
 
     pdfs = pdf_attachments(msg)
+    subject = msg.get("Subject", "")
+    recipients = [parseaddr(a)[1].lower() for a in msg.get_all("To", [])]
+
+    # A customer's question (no attachments): to the questions address, from a
+    # customer, or with question words. The mail itself goes to HARE as a PDF.
     if not pdfs:
+        reason = next((f"sent to {r}" for r in recipients if rules.addresses.get(r) == "HARE"), "")
+        if not reason and rules.senders.get(sender_domain) == "HARE":
+            reason = f"known customer domain {sender_domain}"
+        if not reason and _has_word(f"{subject} {mail_text(msg)}", rules.keywords.get("QUESTION", ())):
+            reason = "a coverage question"
+        if reason:
+            return Decision("routed", f"{reason}; customer question", [Delivery("HARE", [question_pdf(msg)])])
         return Decision("needs-routing", "no PDF attachments")
 
-    subject = msg.get("Subject", "")
     text = " ".join([subject] + [p.name.replace("_", " ") for p in pdfs])
-    recipients = [parseaddr(a)[1].lower() for a in msg.get_all("To", [])]
 
     # 1. receiving address, 2. known sender, 4. keywords (3. comparison is applied below)
     target, reason = None, ""

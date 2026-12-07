@@ -11,13 +11,13 @@ DEV         := docker compose -f deploy/docker/docker-compose.yml -f deploy/dock
 # A one-off container from the development images, with your source mounted
 RUN_HORIZON := $(DEV) run --rm --no-deps horizon
 RUN_PYTHON  := $(DEV) run --rm --no-deps hiro
-PY_PACKAGES := shared hiro hippo horse mailhandler
+PY_PACKAGES := shared hiro hippo horse hare mailhandler
 
 OVERLAY   ?= deploy/k8s/overlays/local
 NAMESPACE := horizon
-IMAGES    := horizon-dashboard horizon-dashboard-migrate horizon-hiro horizon-hippo horizon-horse horizon-mailhandler
+IMAGES    := horizon-dashboard horizon-dashboard-migrate horizon-hiro horizon-hippo horizon-horse horizon-hare horizon-mailhandler
 SECRET_KEYS := AUTH_SECRET SEED_ADMIN_PASSWORD DEMO_CONTROL_TOKEN INBOX_TOKEN SESSION_SECRET \
-               HIRO_API_KEY HIPPO_API_KEY HORSE_API_KEY MAIL_API_KEY APP_USERS ANTHROPIC_API_KEY
+               HIRO_API_KEY HIPPO_API_KEY HORSE_API_KEY HARE_API_KEY MAIL_API_KEY APP_USERS ANTHROPIC_API_KEY
 
 .DEFAULT_GOAL := help
 .PHONY: help up dev down logs ps reset shell \
@@ -35,14 +35,14 @@ dev: ## Start everything for development: source mounted, code changes reload
 	@bash deploy/docker/stack.sh dev
 down: ## Stop everything (data is kept)
 	@bash deploy/docker/stack.sh down
-logs: ## Follow the logs (one service: make logs s=hiro)
+logs: ## Follow the logs (one service: make logs s=hare)
 	@bash deploy/docker/stack.sh logs $(s)
 ps: ## Show the containers and their health
 	@bash deploy/docker/stack.sh ps
 reset: ## Stop everything and DELETE all data (asks first)
 	@bash deploy/docker/stack.sh reset
 shell: ## Open a shell in a running container: make shell s=horizon
-	@test -n "$(s)" || { echo "Which container? make shell s=horizon|hiro|hippo|horse|mailhandler"; exit 1; }
+	@test -n "$(s)" || { echo "Which container? make shell s=horizon|hiro|hippo|horse|hare|mailhandler"; exit 1; }
 	$(DEV) exec $(s) sh
 
 ## Develop (in Docker)
@@ -65,7 +65,7 @@ studio: env ## Browse Horizon's database in Prisma Studio (http://localhost:5555
 	$(DEV) run --rm --no-deps -p 5555:5555 horizon node_modules/.bin/prisma studio --port 5555 --browser none
 
 ## Build images
-images: env ## Build the six production images
+images: env ## Build the seven production images
 	$(COMPOSE) build
 
 ## Kubernetes

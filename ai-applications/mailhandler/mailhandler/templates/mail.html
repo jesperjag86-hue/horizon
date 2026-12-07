@@ -25,7 +25,7 @@
     <form method="post" action="/mails/{{ mail.id }}/route" style="margin:0">
       <input type="hidden" name="app_name" value="{{ a }}">
       <button class="btn {{ a }}" {% if a == 'HORSE' and mail.attachments|length != 2 %}disabled title="HORSE compares two PDFs" style="opacity:.45;cursor:not-allowed"{% endif %}>
-        {{ a }}{% if a == 'HIRO' %} · invoice{% elif a == 'HIPPO' %} · policy{% else %} · compare 2 policies{% endif %}
+        {{ a }}{% if a == 'HIRO' %} · invoice{% elif a == 'HIPPO' %} · policy{% elif a == 'HARE' %} · customer question{% else %} · compare 2 policies{% endif %}
       </button>
     </form>
     {% endfor %}

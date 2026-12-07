@@ -32,9 +32,32 @@ POLICYHOLDERS = [
     ("Vestkyst Logistik", "cargo"),
 ]
 BROKERS = [("Nordic Broker", "broker.test"), ("Dansk Forsikring", "insurer.test")]
+# Private customers asking about their coverage (HARE). Karl has no policy with us.
+CUSTOMERS = [
+    ("Mette Larsen", "mette.larsen@kunde.test"),
+    ("Jonas Berg", "jonas.berg@kunde.test"),
+    ("Sofie Nielsen", "sofie.nielsen@kunde.test"),
+    ("Lars Poulsen", "lars.poulsen@kunde.test"),
+    ("Ida Krogh", "ida.krogh@kunde.test"),
+    ("Karl Ukendt", "karl.ukendt@kunde.test"),
+]
+QUESTIONS = [
+    ("Am I covered? Water damage from my washing machine",
+     "Hi,\n\nMy washing machine leaked last night and the kitchen floor is soaked. Am I covered?\n\nBest regards"),
+    ("My bike was stolen - am I covered?",
+     "Hello,\n\nMy bicycle was stolen outside the train station today. It was locked. Is that covered by my insurance?"),
+    ("Storm damage to the roof",
+     "Hi,\n\nThe storm last night tore off part of our roof. Am I covered for the repair?"),
+    ("Cancelled trip - is it covered?",
+     "Hello,\n\nI have to cancel our trip to Spain because my mother is in hospital. Am I covered?"),
+    ("Dropped my laptop",
+     "Hi,\n\nI dropped my laptop on the floor and the screen broke. Is this covered?"),
+    ("Er jeg dækket? Vandskade",
+     "Hej,\n\nVores vaskemaskine er gået i stykker og har lavet vandskade i bryggerset. Er jeg dækket?\n\nVenlig hilsen"),
+]
 
 # Kind of mail -> weight (how often it occurs).
-MIX = {"invoice": 40, "policy": 25, "renewal": 20, "unclear": 10, "unknown_sender": 5}
+MIX = {"invoice": 35, "policy": 20, "renewal": 15, "question": 15, "unclear": 10, "unknown_sender": 5}
 
 
 @dataclass
@@ -105,6 +128,11 @@ def make_mail(kind: str, rand: random.Random) -> EmailMessage:
         rand.shuffle(files)  # the handler must not depend on the order
         return _message(f"{broker} <renewals@{domain}>", "policies@company.test",
                         f"Renewal: {holder} {line}, 2025 vs 2026", "Old and new policy attached.\n\nKind regards", files)
+
+    if kind == "question":
+        name, email = rand.choice(CUSTOMERS)
+        subject, body = rand.choice(QUESTIONS)
+        return _message(f"{name} <{email}>", "questions@company.test", subject, f"{body}\n{name}", [])
 
     if kind == "unclear":
         # Sent to the catch-all with no hint of what it is: a person must route it.

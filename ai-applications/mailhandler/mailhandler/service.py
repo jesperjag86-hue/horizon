@@ -23,7 +23,7 @@ from aiapp_core.horizon import Horizon, Sender, urllib_sender
 
 from .config import Rules, Settings
 from .handler import DeliveryError, _unique, is_url, reachable, store
-from .router import Decision, Delivery, old_first, pdf_attachments, route
+from .router import Decision, Delivery, old_first, pdf_attachments, question_pdf, route
 
 log = logging.getLogger("mailhandler")
 
@@ -255,6 +255,10 @@ class MailHandler:
         if app is None:
             status, deliveries = "dismissed", []
             dest = _unique(self.settings.mailbox_dir / "rejected" / Path(mail.file).name)
+        elif app == "HARE":
+            deliveries = [Delivery("HARE", [question_pdf(msg)])]  # the mail itself is the question
+            status = "routed-by-hand"
+            dest = _unique(self.settings.mailbox_dir / "processed" / Path(mail.file).name)
         else:
             if not pdfs:
                 raise ValueError("The mail has no PDF attachments to hand over")

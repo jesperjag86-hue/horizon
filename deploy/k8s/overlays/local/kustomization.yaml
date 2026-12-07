@@ -23,6 +23,7 @@ configMapGenerator:
       - HIRO_PUBLIC_URL=http://hiro.localtest.me
       - HIPPO_PUBLIC_URL=http://hippo.localtest.me
       - HORSE_PUBLIC_URL=http://horse.localtest.me
+      - HARE_PUBLIC_URL=http://hare.localtest.me
       - MAIL_PUBLIC_URL=http://mail.localtest.me
 
 secretGenerator:
@@ -37,6 +38,7 @@ images:
   - { name: horizon-hiro, newTag: local }
   - { name: horizon-hippo, newTag: local }
   - { name: horizon-horse, newTag: local }
+  - { name: horizon-hare, newTag: local }
   - { name: horizon-mailhandler, newTag: local }
 
 patches:
@@ -51,4 +53,5 @@ patches:
       - { op: replace, path: /spec/rules/1/host, value: hiro.localtest.me }
       - { op: replace, path: /spec/rules/2/host, value: hippo.localtest.me }
       - { op: replace, path: /spec/rules/3/host, value: horse.localtest.me }
-      - { op: replace, path: /spec/rules/4/host, value: mail.localtest.me }
+      - { op: replace, path: /spec/rules/4/host, value: hare.localtest.me }
+      - { op: replace, path: /spec/rules/5/host, value: mail.localtest.me }

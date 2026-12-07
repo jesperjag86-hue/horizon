@@ -1,4 +1,4 @@
-export const AI_APPS = ["HIRO", "HIPPO", "HORSE"] as const;
+export const AI_APPS = ["HIRO", "HIPPO", "HORSE", "HARE"] as const;
 export type AiAppName = (typeof AI_APPS)[number];
 
 /**

@@ -92,6 +92,9 @@ class ClaudeReader:
                     },
                 }
             )
+        extra = spec.context(files) if spec.context else ""
+        if extra:
+            content.append({"type": "text", "text": extra})
         content.append({"type": "text", "text": spec.user_prompt})
         return content
 

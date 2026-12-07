@@ -169,6 +169,12 @@ class Database:
             )
             return cur.rowcount > 0
 
+    def update_data(self, external_id: str, data: dict[str, Any], result: str) -> None:
+        """The employee edited the result (e.g. HARE's draft reply) before storing it."""
+        with self.conn() as c:
+            c.execute("UPDATE jobs SET data=?, result=? WHERE external_id=? AND status='READY'",
+                      (json.dumps(data), result, external_id))
+
     def store(self, job: Job, target: str, email: str, name: str) -> bool:
         """Saves the result in the target and marks the job STORED. False if it was not READY."""
         with self.conn() as c:

@@ -9,6 +9,7 @@ resources:
   - hiro.yaml
   - hippo.yaml
   - horse.yaml
+  - hare.yaml
   - mailhandler.yaml
   - ingress.yaml
 labels:

@@ -1,4 +1,4 @@
-"""Shared building blocks for the Horizon AI applications (HIRO, HIPPO, HORSE).
+"""Shared building blocks for the Horizon AI applications (HIRO, HIPPO, HORSE, HARE).
 
 Each AI application is its own deployable service. It describes what it
 reads and stores with an `AppSpec`; this package supplies the rest:

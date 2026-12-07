@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Callable, Generic, TypeVar
 
 from pydantic import BaseModel
@@ -49,6 +50,14 @@ class AppSpec(Generic[DataT]):
     store_target: str
     store_label: str
     stored_text: str
+
+    # Optional: more for Claude to read with the PDF, e.g. HARE adds the customer's
+    # policy. Gets the PDF files; returns plain text (or "" for nothing).
+    context: Callable[[list[Path]], str] | None = None
+    # Optional: a text field of the data the employee may edit before storing
+    # (HARE: the draft reply). Shown as a text box on the result page.
+    editable_field: str | None = None
+    editable_label: str = ""
 
     def parse_data(self, raw: str) -> DataT:
         return self.output_model.model_validate_json(raw)

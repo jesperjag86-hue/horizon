@@ -49,6 +49,11 @@ services:
     command: in-package horse uvicorn horse.main:app --host 0.0.0.0 --port 8003 --reload --reload-dir /src/horse --reload-dir /src/shared
     volumes: [../../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, horse-data:/data]
 
+  hare:
+    <<: *python-dev
+    command: in-package hare uvicorn hare.main:app --host 0.0.0.0 --port 8005 --reload --reload-dir /src/hare --reload-dir /src/shared
+    volumes: [../../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, hare-data:/data]
+
   mailhandler:
     <<: *python-dev
     command: in-package mailhandler uvicorn --factory mailhandler.main:create --host 0.0.0.0 --port 8004 --reload --reload-dir /src/mailhandler --reload-dir /src/shared

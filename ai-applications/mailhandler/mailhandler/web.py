@@ -52,8 +52,8 @@ def _when(value: str | None) -> str:
 TEMPLATES.env.filters["when"] = _when
 
 
-_MIX = "IPRIUIPIRXIPIRPIUIPRIPXIRPIUIP"  # mixed, so every column gets work early on
-_KINDS = {"I": "invoice", "P": "policy", "R": "renewal", "U": "unclear", "X": "unknown_sender"}
+_MIX = "IPQRIUIPQIRXIPQIRPIUQIPRIXIQPP"  # mixed, so every column gets work early on
+_KINDS = {"I": "invoice", "P": "policy", "R": "renewal", "Q": "question", "U": "unclear", "X": "unknown_sender"}
 STARTING_MAILS = tuple(_KINDS[c] for c in _MIX)
 
 
@@ -80,8 +80,9 @@ class Loop:
         return mail.subject
 
     # What a "Reset demo" starts with: 30 example mails, arriving one by one. Work for
-    # every AI app (12 invoices for HIRO, 8 policies for HIPPO, 5 renewals for HORSE),
-    # and 5 for the Failure column (3 unclear mails to route, 2 from unknown senders).
+    # every AI app (10 invoices for HIRO, 7 policies for HIPPO, 4 renewals for HORSE,
+    # 5 customer questions for HARE), and 4 for the Failure column (2 unclear mails
+    # to route, 2 from unknown senders).
     STARTING_MAILS = STARTING_MAILS
 
     @property

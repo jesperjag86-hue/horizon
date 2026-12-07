@@ -46,6 +46,10 @@
     <p>Reading failed, so there is nothing to store. Handle the PDF by hand, then confirm here.</p>
     <button class="btn">Mark as handled</button>
   {% else %}
+    {% if spec.editable_field and job.data %}
+    <label style="display:block;margin:0 0 6px;font-weight:600">{{ spec.editable_label or "Edit before storing" }}</label>
+    <textarea name="edited" rows="8" style="width:100%;box-sizing:border-box;padding:10px;font:inherit;border:1px solid #cbd5e1;border-radius:8px;margin-bottom:10px">{{ job.data.get(spec.editable_field, "") }}</textarea>
+    {% endif %}
     <button class="btn">{{ spec.store_label }}</button>
   {% endif %}
   <p class="muted" style="font-size:13px">This moves the task to Completed in Horizon.</p>

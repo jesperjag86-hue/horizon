@@ -13,9 +13,35 @@ def _pdf_string(value: str) -> bytes:
     return escaped.encode("latin-1", errors="replace")
 
 
+def _wrap(text: str, width: int = 88) -> list[str]:
+    lines: list[str] = []
+    for para in text.splitlines() or [""]:
+        words, line = para.split(), ""
+        for w in words:
+            if line and len(line) + 1 + len(w) > width:
+                lines.append(line)
+                line = w
+            else:
+                line = f"{line} {w}".strip()
+        lines.append(line)
+    return lines
+
+
 def write_pdf(path: Path, text: str, title: str | None = None) -> Path:
-    """Writes a minimal one-page PDF showing `text`, with `title` in its document properties."""
-    stream = b"BT /F1 18 Tf 72 720 Td (" + _pdf_string(text) + b") Tj ET"
+    """Writes a minimal one-page PDF showing `text`, with `title` in its document properties.
+    A one-line text is shown large; a longer one (e.g. a mail) is wrapped in a smaller font."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(pdf_bytes(text, title))
+    return path
+
+
+def pdf_bytes(text: str, title: str | None = None) -> bytes:
+    """The PDF write_pdf writes, as bytes."""
+    if "\n" not in text and len(text) <= 60:
+        stream = b"BT /F1 18 Tf 72 720 Td (" + _pdf_string(text) + b") Tj ET"
+    else:
+        body = b"".join(b"(" + _pdf_string(line) + b") Tj T* " for line in _wrap(text)[:55])
+        stream = b"BT /F1 11 Tf 14 TL 60 740 Td " + body + b"ET"
     objects = [
         b"<< /Type /Catalog /Pages 2 0 R >>",
         b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
@@ -36,9 +62,7 @@ def write_pdf(path: Path, text: str, title: str | None = None) -> Path:
     out += b"".join(f"{o:010d} 00000 n \n".encode() for o in offsets)
     info = f" /Info {len(objects)} 0 R" if title is not None else ""
     out += f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R{info} >>\nstartxref\n{xref}\n%%EOF\n".encode()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(out)
-    return path
+    return out
 
 
 
