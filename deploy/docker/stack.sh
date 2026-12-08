@@ -58,7 +58,7 @@ check_ports() {
 # back to the user each production container runs as (safe to repeat).
 fix_volume_owners() {
   local spec vol image uid
-  for spec in "horizon-data:horizon-dashboard-migrate:1000" "hiro-data:horizon-hiro:10001" \
+  for spec in "horizon-data:horizon-dashboard-migrate:1000" "hiro-runs-data:horizon-hiro:1000" \
               "hippo-data:horizon-hippo:10001" "horse-data:horizon-horse:10001" "hare-data:horizon-hare:10001" \
               "mail-data:horizon-mailhandler:10001"; do
     vol="horizon_${spec%%:*}"; image=$(echo "$spec" | cut -d: -f2); uid=${spec##*:}
@@ -71,7 +71,7 @@ wait_healthy() {  # compose command...
   echo "Waiting for the containers to be healthy (the first start takes a little longer)..."
   for _ in $(seq 1 150); do
     local healthy; healthy=$("$@" ps --format '{{.Service}}={{.Health}}' 2>/dev/null | grep -c "=healthy")
-    if [ "$healthy" -ge 6 ]; then return 0; fi  # horizon-migrate runs once and exits
+    if [ "$healthy" -ge 8 ]; then return 0; fi  # horizon-migrate runs once and exits
     sleep 2
   done
   echo "Not all containers became healthy in time:"; "$@" ps; return 1
@@ -85,7 +85,7 @@ report() {  # mode
 
   Everything is running in Docker ($1):
     Horizon   http://localhost:3000   admin: admin@horizon.local / $admin_pw
-    HIRO      http://localhost:8001
+    HIRO      http://localhost:8001   (the hiro project; a card opens /runs/<run id>)
     HIPPO     http://localhost:8002
     HORSE     http://localhost:8003
     HARE      http://localhost:8005   (customer questions)

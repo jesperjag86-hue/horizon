@@ -57,6 +57,21 @@ def test_fake_mails_are_routed_as_planned(seed: int):
         assert (d.outcome, {x.app for x in d.deliveries}) == expected[kind], kind
 
 
+def test_invoice_mails_attach_the_real_sample_invoices_with_their_answers():
+    from mailhandler.fakemail import SAMPLE_INVOICE_DIR, SAMPLE_INVOICES
+
+    seen = set()
+    for seed in range(30):
+        d = route(make_mail("invoice", random.Random(seed)), RULES)
+        assert d.outcome == "routed" and [x.app for x in d.deliveries] == ["HIRO"]
+        (attached,) = d.deliveries[0].files
+        sample = SAMPLE_INVOICE_DIR / attached.name
+        assert attached.data == sample.read_bytes()  # the real PDF, not a one-line one
+        assert set(json.loads(sample.with_suffix(".json").read_text())) >= {"invoice_date", "due_date", "total"}
+        seen.add(attached.name)
+    assert seen == {f for _, _, f in SAMPLE_INVOICES}  # all three are used
+
+
 def test_renewal_goes_to_horse_as_one_task_with_the_old_policy_first():
     d = route(make_mail("renewal", random.Random(3)), RULES)
     assert len(d.deliveries) == 1
@@ -160,7 +175,7 @@ def test_every_mail_is_a_task_in_horizon_from_its_arrival(tmp_path: Path):
     fake = FakeHorizon()
     mh = MailHandler(s, RULES, fake)
     deliver_fake_mail(s.new_dir, random.Random(2), kind="unclear")
-    deliver_fake_mail(s.new_dir, random.Random(2), kind="invoice")
+    deliver_fake_mail(s.new_dir, random.Random(3), kind="invoice")
     mails = mh.handle_mailbox()
 
     unclear = next(m for m in mails if m.status == "needs-routing")

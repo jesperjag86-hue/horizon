@@ -2,6 +2,7 @@
 # Your source is mounted into the containers and code changes reload by themselves:
 #   Horizon        next dev (hot reload)
 #   the AI apps    uvicorn --reload
+#   HIRO           not here: the hiro project's images, rebuilt by every `make dev`
 # Data lives in the same volumes as `make up`. Used on top of docker-compose.yml:
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml ...
 
@@ -33,11 +34,6 @@ services:
       - /app/node_modules          # the image's own (Linux) node_modules, not the host's
       - horizon-next:/app/.next    # dev build cache, kept out of your working folder
       - horizon-data:/data
-
-  hiro:
-    <<: *python-dev
-    command: in-package hiro uvicorn hiro.main:app --host 0.0.0.0 --port 8001 --reload --reload-dir /src/hiro --reload-dir /src/shared
-    volumes: [../../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, hiro-data:/data]
 
   hippo:
     <<: *python-dev

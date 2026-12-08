@@ -64,7 +64,8 @@ Results are checked and stored in the AI app that made them, not in Horizon. Cli
 | Part | Where | Status |
 |---|---|---|
 | Horizon (the board) | this folder | ✅ built |
-| HIRO, HIPPO, HORSE, HARE (the AI apps) | [`ai-applications/`](ai-applications/README.md) | ✅ built (Claude reading, or dummy data) |
+| HIPPO, HORSE, HARE (the AI apps) | [`ai-applications/`](ai-applications/README.md) | ✅ built (Claude reading, or dummy data) |
+| HIRO (invoices) | the separate hiro project (`HIRO_PROJECT_DIR`) | ✅ built (its own pipeline) |
 | Integration plan for the AI app teams | [`docs/plans/ai-app-integration-plan.md`](docs/plans/ai-app-integration-plan.md) | ✅ written |
 | Mail handler: fake version for development (sample mails, routing rules, hand-over to the apps, mailbox page, "Needs routing" in Horizon) | [`ai-applications/mailhandler/`](ai-applications/README.md#fake-mail-handler-development) | ✅ built |
 | Mail handler: real mailboxes, AI classification, virus scan | [`docs/plans/mail-handler-plan.md`](docs/plans/mail-handler-plan.md) | 📝 to do |
@@ -107,7 +108,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 | `make up` | Start everything with the production images |
 | `make dev` | Start everything for development (Horizon: `next dev`; apps: `uvicorn --reload`) |
 | `make down` | Stop everything; the data is kept |
-| `make logs` | Follow the logs (`make logs s=hiro` for one service) |
+| `make logs` | Follow the logs (`make logs s=hippo` for one service) |
 | `make ps` | Containers and their health |
 | `make shell s=horizon` | A shell inside a running container |
 | `make reset` | Stop everything and **delete all data** (asks first) |
@@ -115,7 +116,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 | `make typecheck` | Type-check Horizon |
 | `make migration name=add_x` | Create a database migration after changing `dashboard/prisma/schema.prisma` (applied by the next `make up` / `make dev`) |
 | `make studio` | Browse Horizon's database at http://localhost:5555 |
-| `make images` | Build the six production images |
+| `make images` | Build the nine production images |
 | `make k8s-deploy` … | Kubernetes, see below |
 
 `make up` and `make dev` use the same data, so you can switch between them. `make test` and the other development commands run in throwaway containers; they work whether or not the services are running.
@@ -132,7 +133,8 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 |---|---|---|
 | `horizon-migrate` | once, before Horizon: `prisma migrate deploy` + first-start data (admin, demo accounts, the apps' API keys) | `horizon-data` |
 | `horizon` | `node server.js` (Next.js standalone) | `horizon-data` (database) |
-| `hiro`, `hippo`, `horse` | the Python app | `hiro-data`, `hippo-data`, `horse-data` |
+| `hippo`, `horse`, `hare` | the Python app | `hippo-data`, `horse-data`, `hare-data` |
+| `hiro-runs`, `hiro-pipeline`, `hiro-web` | HIRO, from the separate hiro project (see below) | `hiro-runs-data` |
 | `mailhandler` | the Python app | `mail-data` (mailbox) |
 
 - **Hand-over over HTTP:** the mail handler sends each PDF, with its mail note, to the app's `POST /inbox`, protected by `INBOX_TOKEN`. No volumes are shared between containers, exactly as in Kubernetes.
@@ -147,7 +149,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 
 ## Run on Kubernetes
 
-The same six images deploy to Kubernetes with the Kustomize manifests in [`deploy/k8s/`](deploy/k8s/README.md): a Deployment, Service and volume per service, an init container for Horizon's database step, a ConfigMap, Secrets, an Ingress, and health checks.
+The same nine images deploy to Kubernetes with the Kustomize manifests in [`deploy/k8s/`](deploy/k8s/README.md): a Deployment, Service and volume per service, an init container for Horizon's database step, a ConfigMap, Secrets, an Ingress, and health checks.
 
 ```bash
 make k8s-deploy   # local cluster: build the images, create the secrets, apply deploy/k8s/overlays/local
@@ -159,17 +161,24 @@ Then open http://horizon.localtest.me. For a real cluster, see [`deploy/k8s/READ
 
 ## The AI applications
 
-HIRO, HIPPO, HORSE and HARE are in **[ai-applications/](ai-applications/README.md)**. Each is its own Python (FastAPI) service, deployed separately from each other and from Horizon. Each one:
+HIPPO, HORSE and HARE are in **[ai-applications/](ai-applications/README.md)**; HIRO is the separate hiro project (below). Each is its own Python (FastAPI) service, deployed separately from each other and from Horizon. Each one:
 - picks up PDFs from an inbox folder
 - reads them with Claude, or with a dummy reader (it reads only the PDF title and makes up a result) when no API key is set
 - reports each task to Horizon
 - lets employees check and store the result, which moves the task to Completed in Horizon
 
+**HIRO is the separate hiro project.** Horizon holds no HIRO code: HIRO reads, keeps and shows its own results, and Horizon only gets each result's card (status, one line of text, link). The hiro project is found at `HIRO_PROJECT_DIR` in `deploy/docker/.env` (default: `../hiro`, next to this folder); `make up` and `make dev` build its images and start three containers:
+- **`hiro-runs`:** keeps the runs in its own database. It takes invoice PDFs from the mail handler (`POST /inbox`, like the other apps), reads each with the pipeline and reports it to Horizon.
+- **`hiro-pipeline`:** reads one PDF with the project's own settings (`hyperparams.py`), **in demo mode too**: HIRO has no dummy reader. Its keys (`LLAMA_CLOUD_API_KEY`, `GEMINI_API_KEY`) are read from the hiro project's own `.env`; without them every invoice ends as "Could not read the PDF … Needs a manual check".
+- **`hiro-web`:** the project's web page at http://localhost:8001.
+
+**One PDF, one run, one link.** Every PDF is its own run, also when one mail brings several, and its card links to `http://localhost:8001/runs/<run id>`. That page shows that one invoice (the values, the pipeline's problems and steps, the PDF, the mail it came from), with **Store the result** (the card moves to Completed) and **Read again** (with the settings in `hyperparams.py` now). There is no login on HIRO's page. Changes to the hiro project take effect with the next `make up` or `make dev`; its tests run there (`make test`).
+
 ## Demo mode
 
 Demo mode uses **the same flow as production, with dummy data**. **Every PDF comes through the mailbox:**
 1. The fake mail handler (MAIL) receives a sample mail now and then and routes its PDFs to the right AI app.
-2. The AI app (HIRO, HIPPO, HORSE or HARE in `ai-applications/`, also in demo mode) reads them with the dummy reader. That reader reads only the PDF title and makes up a result, taking 8–22 seconds like a real read.
+2. The AI app (HIPPO, HORSE or HARE in `ai-applications/`, also in demo mode) reads them with the dummy reader; HIRO reads invoices with its own pipeline. That reader reads only the PDF title and makes up a result, taking 8–22 seconds like a real read.
 3. The app reports the task to Horizon through the normal API, including the mail it came from.
 
 The AI apps accept no PDF that didn't come through the mailbox.
@@ -276,7 +285,7 @@ dashboard/                       Horizon, the board (Next.js)
   scripts/                       bootstrap.ts (admin, demo accounts, API keys), migrate.sh
   tests/                         Vitest
   Dockerfile                     images: runtime, migrate, dev
-ai-applications/                 HIRO, HIPPO, HORSE, HARE and the mail handler (Python)
+ai-applications/                 HIPPO, HORSE, HARE and the mail handler (Python); HIRO is the hiro project
 deploy/
   docker/                        Docker Compose (make up / make dev), .env with the secrets, stack.sh
   k8s/                           Kubernetes manifests (Kustomize)

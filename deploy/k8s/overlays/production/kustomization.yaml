@@ -36,6 +36,7 @@ images:
   - { name: horizon-dashboard, newName: registry.example.com/horizon/dashboard, newTag: "0.1.0" }
   - { name: horizon-dashboard-migrate, newName: registry.example.com/horizon/dashboard-migrate, newTag: "0.1.0" }
   - { name: horizon-hiro, newName: registry.example.com/horizon/hiro, newTag: "0.1.0" }
+  - { name: horizon-hiro-web, newName: registry.example.com/horizon/hiro-web, newTag: "0.1.0" }
   - { name: horizon-hippo, newName: registry.example.com/horizon/hippo, newTag: "0.1.0" }
   - { name: horizon-horse, newName: registry.example.com/horizon/horse, newTag: "0.1.0" }
   - { name: horizon-hare, newName: registry.example.com/horizon/hare, newTag: "0.1.0" }

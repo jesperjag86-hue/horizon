@@ -17,11 +17,14 @@ from pathlib import Path
 
 from aiapp_core.pdfgen import write_pdf
 
-SUPPLIERS = [
-    ("Fjordtech ApS", "fjordtech.test"),
-    ("Nordlys Office Supplies", "nordlys.test"),
-    ("Mortensen El", "mortensen-el.test"),
-    ("Bakken Transport", "bakken.test"),
+# Invoices: three realistic (fictional) invoices from the hiro project's samples
+# (its dummy_data package), so HIRO's pipeline has real dates and amounts to read.
+# Next to each PDF, <name>.json holds the correct answer. (supplier, mail domain, file)
+SAMPLE_INVOICE_DIR = Path(__file__).parent / "sample_invoices"
+SAMPLE_INVOICES = [
+    ("Kobberkilde ApS", "kobberkilde.test", "faktura_10427.pdf"),
+    ("Fjällgren Konsult AB", "fjallgren.test", "faktura_2026-0318.pdf"),
+    ("Halcyon Data GmbH", "halcyon-data.test", "INV-HD-26-1187.pdf"),
 ]
 POLICYHOLDERS = [
     ("Hansen Byg A/S", "commercial property"),
@@ -77,8 +80,8 @@ def _pdf_bytes(title: str) -> bytes:
         return write_pdf(Path(d) / "x.pdf", text=title, title=title).read_bytes()
 
 
-def _message(sender: str, to: str, subject: str, body: str, attachments: list[tuple[str, str]]) -> EmailMessage:
-    """attachments: (file name, PDF title)."""
+def _message(sender: str, to: str, subject: str, body: str, attachments: list[tuple[str, str | bytes]]) -> EmailMessage:
+    """attachments: (file name, PDF title: a one-line PDF is made) or (file name, the PDF itself)."""
     msg = EmailMessage()
     msg["From"] = sender
     msg["To"] = to
@@ -86,25 +89,18 @@ def _message(sender: str, to: str, subject: str, body: str, attachments: list[tu
     msg["Date"] = formatdate(localtime=True)
     msg["Message-ID"] = make_msgid(domain=sender.split("@")[-1].rstrip(">"))
     msg.set_content(body)
-    for name, title in attachments:
-        msg.add_attachment(_pdf_bytes(title), maintype="application", subtype="pdf", filename=name)
+    for name, content in attachments:
+        pdf = content if isinstance(content, bytes) else _pdf_bytes(content)
+        msg.add_attachment(pdf, maintype="application", subtype="pdf", filename=name)
     return msg
 
 
 def make_mail(kind: str, rand: random.Random) -> EmailMessage:
     if kind == "invoice":
-        name, domain = rand.choice(SUPPLIERS)
-        credit = name == "Bakken Transport" and rand.random() < 0.5
-        count = 2 if rand.random() < 0.2 else 1
-        files = []
-        for _ in range(count):
-            number = f"CN-{rand.randint(100, 999)}" if credit else str(rand.randint(1000, 99999))
-            kind_word = "creditnote" if credit else "invoice"
-            title = f"{'Credit note' if credit else 'Invoice'} {number} from {name}"
-            files.append((f"{slug(name)}_{kind_word}_{number}.pdf", title))
-        subject = f"{'Credit note' if credit else 'Invoice'}{'s' if count > 1 else ''} from {name}"
-        return _message(f"{name} <billing@{domain}>", "invoices@company.test", subject,
-                        "Please find the attached document(s).\n\nKind regards", files)
+        name, domain, file_name = rand.choice(SAMPLE_INVOICES)
+        pdf = (SAMPLE_INVOICE_DIR / file_name).read_bytes()
+        return _message(f"{name} <billing@{domain}>", "invoices@company.test", f"Invoice from {name}",
+                        "Please find the attached invoice.\n\nKind regards", [(file_name, pdf)])
 
     if kind == "policy":
         holder, line = rand.choice(POLICYHOLDERS)

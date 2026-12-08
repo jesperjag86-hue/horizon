@@ -10,6 +10,7 @@
 
 # Only mail from these domains is processed; anything else is rejected.
 allowed_sender_domains = [
+  "kobberkilde.test", "fjallgren.test", "halcyon-data.test",
   "fjordtech.test", "nordlys.test", "mortensen-el.test", "bakken.test",
   "broker.test", "insurer.test", "company.test", "kunde.test",
 ]
@@ -21,6 +22,9 @@ allowed_sender_domains = [
 # ai@company.test is the shared catch-all: routed by the rules below.
 
 [senders]
+"kobberkilde.test" = "HIRO"
+"fjallgren.test" = "HIRO"
+"halcyon-data.test" = "HIRO"
 "fjordtech.test" = "HIRO"
 "nordlys.test" = "HIRO"
 "mortensen-el.test" = "HIRO"

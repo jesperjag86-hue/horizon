@@ -1,0 +1,52 @@
+# HIRO's pipeline (the hiro project, image horizon-hiro, its default command): POST /invoices reads one PDF and returns
+# the extracted invoice, with the project's own settings (hyperparams.py). Stateless (no
+# volume) and read-only. Called by hiro-runs and hiro-web (the upload page); not exposed by the ingress.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hiro-pipeline
+  labels: { app.kubernetes.io/name: hiro-pipeline }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: hiro-pipeline }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: hiro-pipeline }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: hiro-pipeline
+          image: horizon-hiro
+          ports: [{ name: http, containerPort: 8000 }]
+          env:
+            - { name: LLAMA_CLOUD_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: LLAMA_CLOUD_API_KEY, optional: true } } }
+            - { name: LLAMA_CLOUD_BASE_URL, valueFrom: { secretKeyRef: { name: horizon-secrets, key: LLAMA_CLOUD_BASE_URL, optional: true } } }
+            - { name: GEMINI_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: GEMINI_API_KEY, optional: true } } }
+            - { name: ANTHROPIC_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: ANTHROPIC_API_KEY, optional: true } } }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true   # required: the pipeline refuses to start otherwise
+            capabilities: { drop: [ALL] }
+          readinessProbe:
+            httpGet: { path: /health, port: http }
+            periodSeconds: 10
+          livenessProbe:
+            httpGet: { path: /health, port: http }
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests: { cpu: 50m, memory: 256Mi }
+            limits: { memory: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hiro-pipeline
+spec:
+  selector: { app.kubernetes.io/name: hiro-pipeline }
+  ports: [{ name: http, port: 8000, targetPort: http }]

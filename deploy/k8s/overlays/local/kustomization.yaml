@@ -36,6 +36,7 @@ images:
   - { name: horizon-dashboard, newTag: local }
   - { name: horizon-dashboard-migrate, newTag: local }
   - { name: horizon-hiro, newTag: local }
+  - { name: horizon-hiro-web, newTag: local }
   - { name: horizon-hippo, newTag: local }
   - { name: horizon-horse, newTag: local }
   - { name: horizon-hare, newTag: local }

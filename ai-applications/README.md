@@ -1,10 +1,9 @@
-# AI applications: HIRO, HIPPO, HORSE and HARE
+# AI applications: HIPPO, HORSE and HARE
 
-Four AI applications that read PDFs, report their tasks to the Horizon board, and let employees check and store the results. They follow the integration plan in [`../docs/plans/ai-app-integration-plan.md`](../docs/plans/ai-app-integration-plan.md).
+Three AI applications that read PDFs, report their tasks to the Horizon board, and let employees check and store the results. They follow the integration plan in [`../docs/plans/ai-app-integration-plan.md`](../docs/plans/ai-app-integration-plan.md).
 
 | App | Reads | Store means | Port |
 |---|---|---|---|
-| **HIRO** | supplier invoice PDFs | storing the invoice data in the finance system | 8001 |
 | **HIPPO** | insurance policy PDFs (UW lines): extracts the key features | storing the features in the administrative tool | 8002 |
 | **HORSE** | an old and a new policy PDF: finds the differences | storing the comparison on the policy | 8003 |
 | **HARE** | a customer's question ("Am I covered if…?"): looks up their policy and drafts a reply citing the clauses | the employee edits the draft and sends it to the customer | 8005 |
@@ -37,6 +36,8 @@ Each app is a **separate service**. It has its own Python project, settings, dat
 - **If reading fails** (a damaged or password-protected PDF, or an AI error): the task is still reported as ready, with "Could not read the PDF: … Needs a manual check.". The result page then has a **Mark as handled** button instead of Store.
 - **If Horizon is down:** every call to Horizon goes through an outbox (a queue in the app's database) and is retried with back-off, in order. The app keeps reading and storing; Horizon catches up when it's back. The app's start page shows how many updates are waiting.
 
+**HIRO (invoices) is not here.** It is the separate hiro project, with its own reading (its pipeline and `hyperparams.py`), its own database and its own page; Horizon only builds and starts it (see the main README). It takes PDFs from the mail handler the same way as these apps (`POST /inbox`).
+
 ## Reading with Claude
 
 The apps send the PDF(s) to Claude (`claude-opus-5-5` by default) and get the data back as structured output. That means validated JSON in the app's own schema: invoice fields, policy features, or a list of changes. The short result text shown in Horizon is built from that data.
@@ -48,7 +49,7 @@ The apps send the PDF(s) to Claude (`claude-opus-5-5` by default) and get the da
 - **Not for sensitive personal data in results:** the result text is visible to everyone in Horizon. The prompts ask for business data only.
 - **Tuning:** `CLAUDE_MODEL` and `CLAUDE_EFFORT` (`low`, `medium`, `high`; default `medium`) can be changed per app.
 
-The prompts and data schemas are in each app's `spec.py`, for example [`hiro/hiro/spec.py`](hiro/hiro/spec.py).
+The prompts and data schemas are in each app's `spec.py`, for example [`hippo/hippo/spec.py`](hippo/hippo/spec.py).
 
 ## Demo mode
 
@@ -96,8 +97,8 @@ Everything runs in Docker from the project root; see [How to run](../README.md#h
 
 ```bash
 make dev           # all services; changes in ai-applications/ reload the apps by themselves
-make test-python   # the tests of shared, hiro, hippo, horse and the mail handler
-make logs s=hiro   # one app's logs
+make test-python   # the tests of shared, hippo, horse, hare and the mail handler
+make logs s=hippo  # one app's logs
 ```
 
 In `make dev` the `ai-applications` folder is mounted into the containers, and each app runs with `uvicorn --reload` in its own environment, built by uv from the lock files. Log in to the apps with the users in `APP_USERS` (the demo accounts, `anna@horizon.demo` / `demo`).
@@ -136,12 +137,12 @@ Each app has its own Docker image. Build from the `ai-applications` folder, beca
 
 ```bash
 cd ai-applications
-docker build -f hiro/Dockerfile -t horizon-hiro .
-docker run -d -p 8001:8001 -v hiro-data:/data --env-file hiro/.env \
-  -e PUBLIC_URL=https://hiro.example -e HORIZON_URL=https://horizon.example horizon-hiro
+docker build -f hippo/Dockerfile -t horizon-hippo .
+docker run -d -p 8002:8002 -v hippo-data:/data --env-file hippo/.env \
+  -e PUBLIC_URL=https://hippo.example -e HORIZON_URL=https://horizon.example horizon-hippo
 ```
 
-The same goes for `hippo/Dockerfile` (port 8002) and `horse/Dockerfile` (port 8003).
+The same goes for `horse/Dockerfile` (port 8003) and `hare/Dockerfile` (port 8005).
 
 - **Keep `/data` on a persistent volume.** It holds the database and the PDFs.
 - **Delivering PDFs:** the inbox is `/data/inbox`. Mount a shared folder there, or let a scanner or email robot write into the volume.
@@ -164,8 +165,7 @@ ai-applications/
       web.py, templates/  login, result list, result page with Store, /health
       testing.py, flowtest.py   test helpers and the end-to-end flow test
     tests/
-  hiro/   hiro/spec.py    invoice schema, prompt, summary   · Dockerfile · .env.example · tests/
-  hippo/  hippo/spec.py   policy features
+  hippo/  hippo/spec.py   policy features   · Dockerfile · .env.example · tests/
   horse/  horse/spec.py   policy comparison (two PDFs)
   hare/   hare/spec.py    coverage answers and the draft reply; hare/policies.py: the demo policy register
   mailhandler/            fake mail handler for development: sample mails → routing → the apps' inboxes

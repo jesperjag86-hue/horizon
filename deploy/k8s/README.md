@@ -14,7 +14,10 @@ deploy/k8s/
 | Deployment | Image | Port | Volume | Notes |
 |---|---|---|---|---|
 | `horizon` | `horizon-dashboard` | 3000 | `horizon-data` (SQLite) | init container `horizon-dashboard-migrate`: `prisma migrate deploy`, admin, demo accounts, the apps' API keys |
-| `hiro`, `hippo`, `horse` | `horizon-hiro` … | 8001–8003 | `<app>-data` | receive PDFs at `POST /inbox` |
+| `hippo`, `horse`, `hare` | `horizon-hippo` … | 8002, 8003, 8005 | `<app>-data` | receive PDFs at `POST /inbox` |
+| `hiro-runs` | `horizon-hiro` (from the hiro project) | 8001 | `hiro-runs-data` | HIRO's runs: receives PDFs at `POST /inbox`, reports to Horizon |
+| `hiro-pipeline` | `horizon-hiro` (same image) | 8000 | none (stateless) | reads one PDF with the hiro project's settings |
+| `hiro-web` | `horizon-hiro-web` (from the hiro project) | 8080 | none | HIRO's web page; the hiro host points here |
 | `mailhandler` | `horizon-mailhandler` | 8004 | `mailhandler-data` | sends each PDF to `http://<app>:<port>/inbox` |
 
 - **Inside the cluster:** the services talk by name (`http://horizon:3000`).
@@ -41,7 +44,7 @@ Open http://horizon.localtest.me (`*.localtest.me` always points to 127.0.0.1), 
 ## Real cluster
 
 Copy `overlays/production` and adjust:
-1. **Images:** push the six images to your registry with a version tag (`docker tag horizon-hiro registry.example.com/horizon/hiro:0.1.0`, then `docker push …`) and set them under `images:`.
+1. **Images:** push the eight images to your registry with a version tag (`docker tag horizon-hiro registry.example.com/horizon/hiro:0.1.0`, then `docker push …`) and set them under `images:`.
 2. **Hosts:** your domains in the Ingress patch and the `*_PUBLIC_URL` values (https).
 3. **Secrets:** take them from your secret manager (External Secrets, Sealed Secrets, …) instead of `secrets.env`. The keys are listed in `secrets.env.example`. `ANTHROPIC_API_KEY` is needed for real reading (`AI_READER=claude`).
 4. **Apply:** `kubectl apply -k deploy/k8s/overlays/production` (or `make k8s-deploy OVERLAY=…` for a local build).

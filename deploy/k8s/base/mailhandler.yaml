@@ -39,7 +39,7 @@ spec:
             - { name: HORIZON_URL, value: "http://horizon:3000" }
             - { name: HORIZON_PUBLIC_URL, valueFrom: { configMapKeyRef: { name: horizon-config, key: HORIZON_PUBLIC_URL } } }
             - { name: HORIZON_API_KEY, valueFrom: { secretKeyRef: { name: horizon-secrets, key: MAIL_API_KEY } } }
-            - { name: HIRO_INBOX, value: "http://hiro:8001/inbox" }
+            - { name: HIRO_INBOX, value: "http://hiro-runs:8001/inbox" }
             - { name: HIPPO_INBOX, value: "http://hippo:8002/inbox" }
             - { name: HORSE_INBOX, value: "http://horse:8003/inbox" }
             - { name: HARE_INBOX, value: "http://hare:8005/inbox" }
