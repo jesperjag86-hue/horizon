@@ -64,7 +64,7 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?missing - run make up or make dev, it creates deploy/docker/.env}
       DEMO_MODE: ${DEMO_MODE:-true}
       DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
-      DEMO_AI_APPS: HIRO=http://hiro-runs:8001,HIPPO=http://hippo:8002,HORSE=http://horse:8003,HARE=http://hare:8005,MAIL=http://mailhandler:8004
+      DEMO_AI_APPS: HIRO=http://hiro-runs:8001,HIPPO=http://hippo-runs:8002,HORSE=http://horse:8003,HARE=http://hare:8005,MAIL=http://mailhandler:8004
     volumes: ["horizon-data:/data"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -109,7 +109,7 @@ services:
       DATABASE_URL: postgresql://hiro:${HIRO_DB_PASSWORD}@hiro-db:5432/hiro
       PUBLIC_URL: http://localhost:8001
       PIPELINE_URL: http://hiro-pipeline:8000
-      HIPPO_URL: http://hippo:8002   # HIRO checks invoice lines against the policies HIPPO stored
+      HIPPO_URL: http://hippo-runs:8002   # HIRO checks invoice lines against the policies HIPPO stored
       HORIZON_URL: http://horizon:3000
       HORIZON_PUBLIC_URL: http://localhost:3000
       HORIZON_API_KEY: ${HIRO_API_KEY}
@@ -157,19 +157,84 @@ services:
       <<: *python-health
     restart: unless-stopped
 
-  hippo:
-    build:
-      context: ../../ai-applications
-      dockerfile: hippo/Dockerfile
-    image: horizon-hippo
-    ports: ["8002:8002"]
+  # HIPPO is the hippo project (HIPPO_PROJECT_DIR in .env; default ../hippo next to horizon),
+  # four containers built from it, like HIRO. Horizon holds no HIPPO code; it only gets
+  # each run's card: status, one line of text and the link http://localhost:8002/runs/<run id>.
+  #   hippo-db        HIPPO's database (PostgreSQL): every PDF, run, read and correction;
+  #                   for queries on 127.0.0.1:5434 (make hippo-db)
+  #   hippo-runs      keeps the runs in hippo-db, takes PDFs from the mail handler, reports to
+  #                   Horizon, and answers HIRO's policy lookups (GET /api/records); not published
+  #   hippo-pipeline  reads one PDF with the project's own settings (hyperparams.py); stores nothing
+  #   hippo-web       the project's web page and its nginx (frontend/nginx.conf)
+  hippo-db:
+    image: postgres:17-alpine
     environment:
-      <<: *ai-app-env
-      PUBLIC_URL: http://localhost:8002
-      HORIZON_API_KEY: ${HIPPO_API_KEY}
-    volumes: ["hippo-data:/data"]
+      POSTGRES_DB: hippo
+      POSTGRES_USER: hippo
+      POSTGRES_PASSWORD: ${HIPPO_DB_PASSWORD:?missing - run make up or make dev, it adds it to deploy/docker/.env}
+    ports: ["127.0.0.1:5434:5432"]   # your SQL client: localhost:5434, user hippo, database hippo
+    volumes: ["hippo-db-data:/var/lib/postgresql/data"]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health')"]
+      test: ["CMD", "pg_isready", "-U", "hippo", "-d", "hippo"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  hippo-runs:
+    build:
+      context: ${HIPPO_PROJECT_DIR:-../../../hippo}
+    image: horizon-hippo
+    entrypoint: ["python", "-m", "runs"]
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8002"
+      DATABASE_URL: postgresql://hippo:${HIPPO_DB_PASSWORD}@hippo-db:5432/hippo
+      PUBLIC_URL: http://localhost:8002
+      PIPELINE_URL: http://hippo-pipeline:8000
+      HORIZON_URL: http://horizon:3000
+      HORIZON_PUBLIC_URL: http://localhost:3000
+      HORIZON_API_KEY: ${HIPPO_API_KEY}
+      INBOX_TOKEN: ${INBOX_TOKEN}   # the mail handler's POST /inbox, and HIRO's GET /api/records
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
+      READ_WORKERS: ${READ_WORKERS:-1}
+    read_only: true            # stores nothing itself: everything is in hippo-db
+    depends_on:
+      hippo-pipeline: { condition: service_healthy }
+      hippo-db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"]
+      <<: *python-health
+    restart: unless-stopped
+
+  hippo-pipeline:
+    build:
+      context: ${HIPPO_PROJECT_DIR:-../../../hippo}
+    image: horizon-hippo
+    read_only: true            # required: the pipeline refuses to start on a writable filesystem
+    # The pipeline's keys come from the hippo project's own .env (LLAMA_CLOUD_API_KEY,
+    # LLAMA_CLOUD_BASE_URL, GEMINI_API_KEY, ...). Never baked into the image.
+    env_file:
+      - path: ${HIPPO_PROJECT_DIR:-../../../hippo}/.env
+        required: false        # missing: every policy ends as "Could not read the PDF"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      <<: *python-health
+    restart: unless-stopped
+
+  hippo-web:
+    build:
+      context: ${HIPPO_PROJECT_DIR:-../../../hippo}/frontend
+    image: horizon-hippo-web
+    ports: ["8002:8080"]
+    depends_on:   # restart: nginx keeps the addresses it found at start, so restart it with them
+      hippo-runs: { condition: service_healthy, restart: true }
+      hippo-pipeline: { condition: service_healthy, restart: true }
+    read_only: true
+    tmpfs: [/tmp]              # nginx scratch space, in memory
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       <<: *python-health
     restart: unless-stopped
 
@@ -230,7 +295,7 @@ services:
       HORIZON_API_KEY: ${MAIL_API_KEY}
       INBOX_TOKEN: ${INBOX_TOKEN}
       HIRO_INBOX: http://hiro-runs:8001/inbox
-      HIPPO_INBOX: http://hippo:8002/inbox
+      HIPPO_INBOX: http://hippo-runs:8002/inbox
       HORSE_INBOX: http://horse:8003/inbox
       HARE_INBOX: http://hare:8005/inbox
       # /health, and Horizon's demo controls (pause, new task, reset); not published
@@ -248,7 +313,7 @@ services:
     depends_on:   # it checks every app before a hand over: start it when they are up
       horizon: { condition: service_healthy }
       hiro-runs: { condition: service_healthy }
-      hippo: { condition: service_healthy }
+      hippo-runs: { condition: service_healthy }
       horse: { condition: service_healthy }
       hare: { condition: service_healthy }
     healthcheck:
@@ -259,6 +324,6 @@ services:
 volumes:
   horizon-data:
   hiro-db-data:
-  hippo-data:
+  hippo-db-data:
   horse-data:
   hare-data:

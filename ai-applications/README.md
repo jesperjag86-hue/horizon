@@ -1,10 +1,9 @@
-# AI applications: HIPPO, HORSE and HARE
+# AI applications: HORSE and HARE
 
-Three AI applications that read PDFs, report their tasks to the Horizon board, and let employees check and store the results. They follow the integration plan in [`../docs/plans/ai-app-integration-plan.md`](../docs/plans/ai-app-integration-plan.md).
+Two AI applications that read PDFs, report their tasks to the Horizon board, and let employees check and store the results. They follow the integration plan in [`../docs/plans/ai-app-integration-plan.md`](../docs/plans/ai-app-integration-plan.md).
 
 | App | Reads | Store means | Port |
 |---|---|---|---|
-| **HIPPO** | insurance policy PDFs (UW lines): extracts the key features | storing the features in the administrative tool | 8002 |
 | **HORSE** | an old and a new policy PDF: finds the differences | storing the comparison on the policy | 8003 |
 | **HARE** | a customer's question ("Am I covered if…?"): looks up their policy and drafts a reply citing the clauses | the employee edits the draft and sends it to the customer | 8005 |
 
@@ -36,9 +35,7 @@ Each app is a **separate service**. It has its own Python project, settings, dat
 - **If reading fails** (a damaged or password-protected PDF, or an AI error): the task is still reported as ready, with "Could not read the PDF: … Needs a manual check.". The result page then has a **Mark as handled** button instead of Store.
 - **If Horizon is down:** every call to Horizon goes through an outbox (a queue in the app's database) and is retried with back-off, in order. The app keeps reading and storing; Horizon catches up when it's back. The app's start page shows how many updates are waiting.
 
-**HIPPO's stored policies for HIRO.** HIRO checks each line of a premium invoice against the policy HIPPO stored: `GET /api/records?value=<policy number>` on HIPPO, with the `INBOX_TOKEN` the apps share (`lookup_field` in the app's spec, `aiapp_core/web.py`). In demo mode HIPPO also knows the policies of HIRO's sample premium invoices (`hippo/register.py`, a stand-in for the administrative tool).
-
-**HIRO (invoices) is not here.** It is the separate hiro project, with its own reading (its pipeline and `hyperparams.py`), its own database and its own page; Horizon only builds and starts it (see the main README). It takes PDFs from the mail handler the same way as these apps (`POST /inbox`).
+**HIRO (invoices) and HIPPO (policies) are not here.** They are the separate hiro and hippo projects, each with its own reading (its pipeline and `hyperparams.py`), its own database and its own page; Horizon only builds and starts them (see the main README). They take PDFs from the mail handler the same way as these apps (`POST /inbox`). HIRO checks each line of a premium invoice against the policy HIPPO stored: `GET /api/records?value=<policy number>` on HIPPO, with the `INBOX_TOKEN` the apps share (the same answer as `lookup_field` in `aiapp_core/web.py`).
 
 ## Reading with Claude
 
@@ -51,7 +48,7 @@ The apps send the PDF(s) to Claude (`claude-opus-5-5` by default) and get the da
 - **Not for sensitive personal data in results:** the result text is visible to everyone in Horizon. The prompts ask for business data only.
 - **Tuning:** `CLAUDE_MODEL` and `CLAUDE_EFFORT` (`low`, `medium`, `high`; default `medium`) can be changed per app.
 
-The prompts and data schemas are in each app's `spec.py`, for example [`hippo/hippo/spec.py`](hippo/hippo/spec.py).
+The prompts and data schemas are in each app's `spec.py`, for example [`horse/horse/spec.py`](horse/horse/spec.py).
 
 ## Demo mode
 
@@ -86,8 +83,8 @@ Everything runs in Docker from the project root; see [How to run](../README.md#h
 
 ```bash
 make dev           # all services; changes in ai-applications/ reload the apps by themselves
-make test-python   # the tests of shared, hippo, horse and hare (the mail handler: in its own project)
-make logs s=hippo  # one app's logs
+make test-python   # the tests of shared, horse and hare (HIRO, HIPPO, the mail handler: in their own projects)
+make logs s=horse  # one app's logs
 ```
 
 In `make dev` the `ai-applications` folder is mounted into the containers, and each app runs with `uvicorn --reload` in its own environment, built by uv from the lock files. Log in to the apps with the users in `APP_USERS` (the demo accounts, `anna@horizon.demo` / `demo`).
@@ -126,12 +123,12 @@ Each app has its own Docker image. Build from the `ai-applications` folder, beca
 
 ```bash
 cd ai-applications
-docker build -f hippo/Dockerfile -t horizon-hippo .
-docker run -d -p 8002:8002 -v hippo-data:/data --env-file hippo/.env \
-  -e PUBLIC_URL=https://hippo.example -e HORIZON_URL=https://horizon.example horizon-hippo
+docker build -f horse/Dockerfile -t horizon-horse .
+docker run -d -p 8003:8003 -v horse-data:/data --env-file horse/.env \
+  -e PUBLIC_URL=https://horse.example -e HORIZON_URL=https://horizon.example horizon-horse
 ```
 
-The same goes for `horse/Dockerfile` (port 8003) and `hare/Dockerfile` (port 8005).
+The same goes for `hare/Dockerfile` (port 8005).
 
 - **Keep `/data` on a persistent volume.** It holds the database and the PDFs.
 - **Delivering PDFs:** the inbox is `/data/inbox`. Mount a shared folder there, or let a scanner or email robot write into the volume.
@@ -143,7 +140,7 @@ The same goes for `horse/Dockerfile` (port 8003) and `hare/Dockerfile` (port 800
 
 ```
 ai-applications/
-  shared/                 aiapp-core: code all three apps use
+  shared/                 aiapp-core: code the apps use
     aiapp_core/
       spec.py             AppSpec: what makes an app (schema, prompts, summary, store)
       worker.py           inbox → read → report to Horizon (background thread)
@@ -154,8 +151,7 @@ ai-applications/
       web.py, templates/  login, result list, result page with Store, /health
       testing.py, flowtest.py   test helpers and the end-to-end flow test
     tests/
-  hippo/  hippo/spec.py   policy features   · Dockerfile · .env.example · tests/
-  horse/  horse/spec.py   policy comparison (two PDFs)
+  horse/  horse/spec.py   policy comparison (two PDFs)   · Dockerfile · .env.example · tests/
   hare/   hare/spec.py    coverage answers and the draft reply; hare/policies.py: the demo policy register
 ```
 
