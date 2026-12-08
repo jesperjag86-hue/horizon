@@ -78,10 +78,27 @@ services:
   # HIRO is the hiro project (HIRO_PROJECT_DIR in .env; default ../hiro next to horizon),
   # three containers built from it. Horizon holds no HIRO code; it only gets each run's
   # card: status, one line of text and the link http://localhost:8001/runs/<run id>.
-  #   hiro-runs      keeps the runs (its own database), takes PDFs from the mail handler,
-  #                  reports to Horizon; not published (called as http://hiro-runs:8001)
+  #   hiro-db        HIRO's database (PostgreSQL): every PDF, run and read; for queries on
+  #                  127.0.0.1:5433 (make hiro-db). On Azure: Azure Database for PostgreSQL
+  #   hiro-runs      keeps the runs in hiro-db, takes PDFs from the mail handler, reports
+  #                  to Horizon; not published (called as http://hiro-runs:8001)
   #   hiro-pipeline  reads one PDF with the project's own settings (hyperparams.py); stores nothing
   #   hiro-web       the project's web page and its nginx (frontend/nginx.conf)
+  hiro-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: hiro
+      POSTGRES_USER: hiro
+      POSTGRES_PASSWORD: ${HIRO_DB_PASSWORD:?missing - run make up or make dev, it adds it to deploy/docker/.env}
+    ports: ["127.0.0.1:5433:5432"]   # your SQL client: localhost:5433, user hiro, database hiro
+    volumes: ["hiro-db-data:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "hiro", "-d", "hiro"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
   hiro-runs:
     build:
       context: ${HIRO_PROJECT_DIR:-../../../hiro}
@@ -90,7 +107,7 @@ services:
     environment:
       HOST: 0.0.0.0
       PORT: "8001"
-      DATA_DIR: /data
+      DATABASE_URL: postgresql://hiro:${HIRO_DB_PASSWORD}@hiro-db:5432/hiro
       PUBLIC_URL: http://localhost:8001
       PIPELINE_URL: http://hiro-pipeline:8000
       HORIZON_URL: http://horizon:3000
@@ -100,10 +117,10 @@ services:
       DEMO_MODE: ${DEMO_MODE:-true}
       DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
       READ_WORKERS: ${READ_WORKERS:-1}
-    read_only: true            # writes only to its volume
-    volumes: ["hiro-runs-data:/data"]
+    read_only: true            # stores nothing itself: everything is in hiro-db
     depends_on:
       hiro-pipeline: { condition: service_healthy }
+      hiro-db: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
       <<: *python-health
@@ -216,7 +233,7 @@ services:
 
 volumes:
   horizon-data:
-  hiro-runs-data:
+  hiro-db-data:
   hippo-data:
   horse-data:
   hare-data:

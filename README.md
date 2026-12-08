@@ -116,6 +116,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 | `make typecheck` | Type-check Horizon |
 | `make migration name=add_x` | Create a database migration after changing `dashboard/prisma/schema.prisma` (applied by the next `make up` / `make dev`) |
 | `make studio` | Browse Horizon's database at http://localhost:5555 |
+| `make hiro-db` | A SQL shell on HIRO's database (try `SELECT * FROM run_results;`) |
 | `make images` | Build the production images |
 
 `make up` and `make dev` use the same data, so you can switch between them. `make test` and the other development commands run in throwaway containers; they work whether or not the services are running.
@@ -133,7 +134,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 | `horizon-migrate` | once, before Horizon: `prisma migrate deploy` + first-start data (admin, demo accounts, the apps' API keys) | `horizon-data` |
 | `horizon` | `node server.js` (Next.js standalone) | `horizon-data` (database) |
 | `hippo`, `horse`, `hare` | the Python app | `hippo-data`, `horse-data`, `hare-data` |
-| `hiro-runs`, `hiro-pipeline`, `hiro-web` | HIRO, from the separate hiro project (see below) | `hiro-runs-data` |
+| `hiro-runs`, `hiro-pipeline`, `hiro-web`, `hiro-db` | HIRO, from the separate hiro project (see below); `hiro-db` is its PostgreSQL database | `hiro-db-data` |
 | `mailhandler` | the Python app | `mail-data` (mailbox) |
 
 - **Hand-over over HTTP:** the mail handler sends each PDF, with its mail note, to the app's `POST /inbox`, protected by `INBOX_TOKEN`. No volumes are shared between containers.
@@ -155,7 +156,7 @@ HIPPO, HORSE and HARE are in **[ai-applications/](ai-applications/README.md)**; 
 - lets employees check and store the result, which moves the task to Completed in Horizon
 
 **HIRO is the separate hiro project.** Horizon holds no HIRO code: HIRO reads, keeps and shows its own results, and Horizon only gets each result's card (status, one line of text, link). The hiro project is found at `HIRO_PROJECT_DIR` in `deploy/docker/.env` (default: `../hiro`, next to this folder); `make up` and `make dev` build its images and start three containers:
-- **`hiro-runs`:** keeps the runs in its own database. It takes invoice PDFs from the mail handler (`POST /inbox`, like the other apps), reads each with the pipeline and reports it to Horizon.
+- **`hiro-runs`:** takes invoice PDFs from the mail handler (`POST /inbox`, like the other apps), reads each with the pipeline and reports it to Horizon. It keeps everything in **`hiro-db`**, HIRO's PostgreSQL database: every PDF, every run and every read with its result and settings, never overwritten. Query it with `make hiro-db` or any PostgreSQL client on `localhost:5433` (user `hiro`, database `hiro`, password `HIRO_DB_PASSWORD` in `deploy/docker/.env`); the hiro project's README has the tables, example queries and the Azure setup.
 - **`hiro-pipeline`:** reads one PDF with the project's own settings (`hyperparams.py`), **in demo mode too**: HIRO has no dummy reader. Its keys (`LLAMA_CLOUD_API_KEY`, `GEMINI_API_KEY`) are read from the hiro project's own `.env`; without them every invoice ends as "Could not read the PDF … Needs a manual check".
 - **`hiro-web`:** the project's web page at http://localhost:8001.
 

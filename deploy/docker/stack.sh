@@ -34,7 +34,16 @@ setup_env() {
     -e "s|^MAIL_API_KEY=.*|MAIL_API_KEY=hz_mail_$(random)|" \
     -e "s|^SESSION_SECRET=.*|SESSION_SECRET=$(random)|" \
     -e "s|^INBOX_TOKEN=.*|INBOX_TOKEN=$(random)|" \
+    -e "s|^HIRO_DB_PASSWORD=.*|HIRO_DB_PASSWORD=$(random)|" \
     deploy/docker/.env.example > "$ENV_FILE"
+}
+
+# Settings added after .env was created: appended with a fresh value.
+add_missing_env() {
+  grep -q '^HIRO_DB_PASSWORD=' "$ENV_FILE" || {
+    printf '\n# HIRO database (hiro-db)\nHIRO_DB_PASSWORD=%s\n' "$(random)" >> "$ENV_FILE"
+    echo "Added HIRO_DB_PASSWORD to $ENV_FILE"
+  }
 }
 
 # Our own containers may hold the ports (they are replaced); anything else is reported.
@@ -58,7 +67,7 @@ check_ports() {
 # back to the user each production container runs as (safe to repeat).
 fix_volume_owners() {
   local spec vol image uid
-  for spec in "horizon-data:horizon-dashboard-migrate:1000" "hiro-runs-data:horizon-hiro:1000" \
+  for spec in "horizon-data:horizon-dashboard-migrate:1000" \
               "hippo-data:horizon-hippo:10001" "horse-data:horizon-horse:10001" "hare-data:horizon-hare:10001" \
               "mail-data:horizon-mailhandler:10001"; do
     vol="horizon_${spec%%:*}"; image=$(echo "$spec" | cut -d: -f2); uid=${spec##*:}
@@ -71,7 +80,7 @@ wait_healthy() {  # compose command...
   echo "Waiting for the containers to be healthy (the first start takes a little longer)..."
   for _ in $(seq 1 150); do
     local healthy; healthy=$("$@" ps --format '{{.Service}}={{.Health}}' 2>/dev/null | grep -c "=healthy")
-    if [ "$healthy" -ge 8 ]; then return 0; fi  # horizon-migrate runs once and exits
+    if [ "$healthy" -ge 9 ]; then return 0; fi  # horizon-migrate runs once and exits
     sleep 2
   done
   echo "Not all containers became healthy in time:"; "$@" ps; return 1
@@ -86,6 +95,7 @@ report() {  # mode
   Everything is running in Docker ($1):
     Horizon   http://localhost:3000   admin: admin@horizon.local / $admin_pw
     HIRO      http://localhost:8001   (the hiro project; a card opens /runs/<run id>)
+    HIRO's database   localhost:5433, user hiro, database hiro (make hiro-db; password in deploy/docker/.env)
     HIPPO     http://localhost:8002
     HORSE     http://localhost:8003
     HARE      http://localhost:8005   (customer questions)
@@ -97,15 +107,15 @@ MSG
 }
 
 case "${1:-}" in
-  setup) setup_env ;;
+  setup) setup_env; add_missing_env ;;
   up)
-    need_docker; setup_env; check_ports
+    need_docker; setup_env; add_missing_env; check_ports
     "${BASE[@]}" build || exit 1
     fix_volume_owners
     "${BASE[@]}" up -d --remove-orphans || exit 1
     wait_healthy "${BASE[@]}" && report production ;;
   dev)
-    need_docker; setup_env; check_ports
+    need_docker; setup_env; add_missing_env; check_ports
     # -V: fresh node_modules from the image, so a changed package.json takes effect
     "${ALL[@]}" up -d --build --renew-anon-volumes --remove-orphans || exit 1
     wait_healthy "${ALL[@]}" && report development ;;

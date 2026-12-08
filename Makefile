@@ -15,7 +15,7 @@ PY_PACKAGES := shared hippo horse hare mailhandler
 
 .DEFAULT_GOAL := help
 .PHONY: help up dev down logs ps reset shell \
-        test test-horizon test-python typecheck migration studio env images
+        test test-horizon test-python typecheck migration studio hiro-db env images
 
 help: ## Show all commands
 	@awk 'BEGIN {FS = ":.*## "} /^## / {printf "\n%s\n", substr($$0, 4)} /^[a-z0-9-]+:.*## / {printf "  make %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -54,6 +54,8 @@ migration: env ## Create a database migration after changing dashboard/prisma/sc
 	@# terminal); make up / make dev apply it (horizon-migrate runs prisma migrate deploy).
 	$(RUN_HORIZON) node scripts/new-migration.mjs $(name)
 	@echo "Run 'make dev' (or 'make up') to apply it."
+hiro-db: ## Open a SQL shell on HIRO's database (try: SELECT * FROM run_results;)
+	$(COMPOSE) exec hiro-db psql -U hiro -d hiro
 studio: env ## Browse Horizon's database in Prisma Studio (http://localhost:5555)
 	$(DEV) run --rm --no-deps -p 5555:5555 horizon node_modules/.bin/prisma studio --port 5555 --browser none
 
