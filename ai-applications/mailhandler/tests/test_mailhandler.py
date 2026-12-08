@@ -334,7 +334,7 @@ def test_a_new_mail_shows_as_processing_before_it_is_routed(tmp_path: Path):
     assert mh.stats()["processing"] == 0
 
 
-# ---------- hand-over over HTTP (Kubernetes) ----------
+# ---------- hand-over over HTTP ----------
 
 def test_handing_over_by_http_to_a_real_ai_app(tmp_path: Path, monkeypatch):
     """The mail handler POSTs the PDF + note to HIRO's /inbox; HIRO reads it with its source."""

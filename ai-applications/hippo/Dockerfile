@@ -7,7 +7,7 @@ COPY hippo /src/hippo
 RUN pip install --no-cache-dir /src/shared /src/hippo && rm -rf /src \
  && useradd --uid 10001 --create-home app && mkdir -p /data && chown app:app /data
 ENV DATA_DIR=/data PORT=8002
-# Runs as a non-root user (Kubernetes: runAsNonRoot); /data is the only writable place it needs.
+# Runs as a non-root user; /data is the only writable place it needs.
 USER 10001
 VOLUME /data
 EXPOSE 8002

@@ -13,24 +13,16 @@ RUN_HORIZON := $(DEV) run --rm --no-deps horizon
 RUN_PYTHON  := $(DEV) run --rm --no-deps hippo
 PY_PACKAGES := shared hippo horse hare mailhandler
 
-OVERLAY   ?= deploy/k8s/overlays/local
-NAMESPACE := horizon
-IMAGES    := horizon-dashboard horizon-dashboard-migrate horizon-hiro horizon-hiro-web horizon-hippo horizon-horse horizon-hare horizon-mailhandler
-SECRET_KEYS := AUTH_SECRET SEED_ADMIN_PASSWORD DEMO_CONTROL_TOKEN INBOX_TOKEN SESSION_SECRET \
-               HIRO_API_KEY HIPPO_API_KEY HORSE_API_KEY HARE_API_KEY MAIL_API_KEY APP_USERS ANTHROPIC_API_KEY \
-               LLAMA_CLOUD_API_KEY LLAMA_CLOUD_BASE_URL GEMINI_API_KEY
-
 .DEFAULT_GOAL := help
 .PHONY: help up dev down logs ps reset shell \
-        test test-horizon test-python typecheck migration studio env \
-        images k8s-images k8s-secrets k8s-deploy k8s-status k8s-delete k8s-render
+        test test-horizon test-python typecheck migration studio env images
 
 help: ## Show all commands
 	@awk 'BEGIN {FS = ":.*## "} /^## / {printf "\n%s\n", substr($$0, 4)} /^[a-z0-9-]+:.*## / {printf "  make %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 	@echo
 
 ## Run
-up: ## Start everything with the production images (as in Kubernetes)
+up: ## Start everything with the production images
 	@bash deploy/docker/stack.sh up
 dev: ## Start everything for development: source mounted, code changes reload
 	@bash deploy/docker/stack.sh dev
@@ -68,23 +60,3 @@ studio: env ## Browse Horizon's database in Prisma Studio (http://localhost:5555
 ## Build images
 images: env ## Build the eight production images (HIRO's two from the hiro project)
 	$(COMPOSE) build
-
-## Kubernetes
-k8s-images: images ## Build the images and tag them :local for a local cluster
-	@for i in $(IMAGES); do docker tag $$i:latest $$i:local; done
-	@echo "Tagged: $(IMAGES:%=%:local)"
-	@echo "kind: load them with: for i in $(IMAGES); do kind load docker-image \$$i:local; done"
-k8s-secrets: env ## Write $(OVERLAY)/secrets.env from deploy/docker/.env (not in git)
-	@: > $(OVERLAY)/secrets.env
-	@for k in $(SECRET_KEYS); do grep -E "^$$k=" deploy/docker/.env >> $(OVERLAY)/secrets.env || echo "$$k=" >> $(OVERLAY)/secrets.env; done
-	@echo "Wrote $(OVERLAY)/secrets.env"
-k8s-deploy: k8s-images k8s-secrets ## Build, then deploy the overlay to the current kubectl context
-	kubectl apply -k $(OVERLAY)
-	kubectl -n $(NAMESPACE) rollout status deployment --timeout=180s
-	@echo "Open http://horizon.localtest.me (needs an ingress controller, e.g. ingress-nginx)"
-k8s-status: ## Pods, services and ingress in the horizon namespace
-	kubectl -n $(NAMESPACE) get pods,svc,ingress,pvc
-k8s-delete: ## Remove everything from the cluster (also the volumes, i.e. all data)
-	kubectl delete -k $(OVERLAY)
-k8s-render: ## Print the final manifests without applying them
-	@kubectl kustomize $(OVERLAY)

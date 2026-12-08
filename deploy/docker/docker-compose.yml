@@ -20,7 +20,7 @@ x-ai-app: &ai-app-env
   ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
   POLL_SECONDS: "2"
   READ_WORKERS: ${READ_WORKERS:-1}
-  # The mail handler hands PDFs over by HTTP (POST /inbox), like in Kubernetes.
+  # The mail handler hands PDFs over by HTTP (POST /inbox): no shared folders.
   INBOX_TOKEN: ${INBOX_TOKEN:?missing - run make up or make dev, it creates deploy/docker/.env}
 
 x-python-health: &python-health
@@ -31,7 +31,7 @@ x-python-health: &python-health
 
 services:
   # Runs once before Horizon: database migrations and first-start data (admin,
-  # demo accounts, the apps' API keys). In Kubernetes this is an init container.
+  # demo accounts, the apps' API keys).
   horizon-migrate:
     build:
       context: ../../dashboard
@@ -102,6 +102,8 @@ services:
       READ_WORKERS: ${READ_WORKERS:-1}
     read_only: true            # writes only to its volume
     volumes: ["hiro-runs-data:/data"]
+    depends_on:
+      hiro-pipeline: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
       <<: *python-health
@@ -128,9 +130,9 @@ services:
       context: ${HIRO_PROJECT_DIR:-../../../hiro}/frontend
     image: horizon-hiro-web
     ports: ["8001:8080"]
-    depends_on:
-      hiro-runs: { condition: service_healthy }
-      hiro-pipeline: { condition: service_healthy }
+    depends_on:   # restart: nginx keeps the addresses it found at start, so restart it with them
+      hiro-runs: { condition: service_healthy, restart: true }
+      hiro-pipeline: { condition: service_healthy, restart: true }
     read_only: true
     tmpfs: [/tmp]              # nginx scratch space, in memory
     healthcheck:

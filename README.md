@@ -87,7 +87,7 @@ The result: **humans are needed only in the validation step.** The full plan, wi
 Everything runs in Docker. You need **[Docker Desktop](https://www.docker.com/products/docker-desktop/)** and **`make`** (already on macOS and Linux), nothing else: no Node, npm, Python or uv. Every command goes through the [`Makefile`](Makefile); `make help` lists them all.
 
 ```bash
-make up       # start everything with the production images (as in Kubernetes)
+make up       # start everything with the production images
 make dev      # start everything for development: your code is mounted in, changes reload by themselves
 make down     # stop everything (data is kept)
 ```
@@ -116,8 +116,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 | `make typecheck` | Type-check Horizon |
 | `make migration name=add_x` | Create a database migration after changing `dashboard/prisma/schema.prisma` (applied by the next `make up` / `make dev`) |
 | `make studio` | Browse Horizon's database at http://localhost:5555 |
-| `make images` | Build the nine production images |
-| `make k8s-deploy` … | Kubernetes, see below |
+| `make images` | Build the production images |
 
 `make up` and `make dev` use the same data, so you can switch between them. `make test` and the other development commands run in throwaway containers; they work whether or not the services are running.
 
@@ -137,7 +136,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 | `hiro-runs`, `hiro-pipeline`, `hiro-web` | HIRO, from the separate hiro project (see below) | `hiro-runs-data` |
 | `mailhandler` | the Python app | `mail-data` (mailbox) |
 
-- **Hand-over over HTTP:** the mail handler sends each PDF, with its mail note, to the app's `POST /inbox`, protected by `INBOX_TOKEN`. No volumes are shared between containers, exactly as in Kubernetes.
+- **Hand-over over HTTP:** the mail handler sends each PDF, with its mail note, to the app's `POST /inbox`, protected by `INBOX_TOKEN`. No volumes are shared between containers.
 - **Non-root:** every production container runs as a normal user. `/health` (apps) and `/api/health` (Horizon) are the health checks.
 - **Addresses:** inside Docker the containers use service names (`http://horizon:3000`); the links you click use `localhost`.
 - **Files:** [`dashboard/Dockerfile`](dashboard/Dockerfile) builds Horizon's images (runtime, migrate, dev), `ai-applications/*/Dockerfile` the apps, `ai-applications/Dockerfile.dev` the apps' development image; [`deploy/docker/docker-compose.yml`](deploy/docker/docker-compose.yml) ties them together and [`deploy/docker/docker-compose.dev.yml`](deploy/docker/docker-compose.dev.yml) adds the development setup.
@@ -146,18 +145,6 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 - **A port is in use:** `make up`/`make dev` names the program on 3000 or 8001–8004; stop it and try again.
 - **Something is stuck:** `make logs`, or `make down` then `make dev`.
 - **Start over with empty data:** `make reset`.
-
-## Run on Kubernetes
-
-The same nine images deploy to Kubernetes with the Kustomize manifests in [`deploy/k8s/`](deploy/k8s/README.md): a Deployment, Service and volume per service, an init container for Horizon's database step, a ConfigMap, Secrets, an Ingress, and health checks.
-
-```bash
-make k8s-deploy   # local cluster: build the images, create the secrets, apply deploy/k8s/overlays/local
-make k8s-status   # pods, services, ingress
-make k8s-delete   # remove everything, including the data
-```
-
-Then open http://horizon.localtest.me. For a real cluster, see [`deploy/k8s/README.md`](deploy/k8s/README.md).
 
 ## The AI applications
 
@@ -288,6 +275,5 @@ dashboard/                       Horizon, the board (Next.js)
 ai-applications/                 HIPPO, HORSE, HARE and the mail handler (Python); HIRO is the hiro project
 deploy/
   docker/                        Docker Compose (make up / make dev), .env with the secrets, stack.sh
-  k8s/                           Kubernetes manifests (Kustomize)
 docs/plans/                      plans: AI app integration, mail handler, maintainability
 ```

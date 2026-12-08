@@ -15,5 +15,3 @@ dashboard/prisma/*.db-journal
 # Docker: generated secrets
 deploy/docker/.env
 
-# Kubernetes: generated secrets
-deploy/k8s/overlays/*/secrets.env

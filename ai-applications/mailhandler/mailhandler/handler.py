@@ -1,9 +1,9 @@
 """Hands PDFs over to the AI apps: into the app's inbox folder, or by HTTP.
 
-The target for each app is a folder (one machine, Docker Compose with shared
-volumes) or an http(s) address of the app's POST /inbox (Kubernetes, where pods
-don't share folders). Either way each PDF arrives with its mail note, complete
-or not at all (aiapp_core.mailsource.place_in_inbox).
+The target for each app is a folder (running without Docker) or an http(s)
+address of the app's POST /inbox (Docker Compose: the containers share no
+folders). Either way each PDF arrives with its mail note, complete or not at
+all (aiapp_core.mailsource.place_in_inbox).
 """
 
 from __future__ import annotations

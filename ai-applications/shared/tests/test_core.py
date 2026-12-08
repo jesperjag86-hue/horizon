@@ -304,7 +304,7 @@ def test_the_note_is_not_mistaken_for_a_file_to_read(tmp_path: Path):
     assert rejected == []
 
 
-# ---------- hand-over over HTTP (POST /inbox, for Kubernetes) ----------
+# ---------- hand-over over HTTP (POST /inbox) ----------
 
 def test_post_inbox_accepts_a_pdf_with_its_mail_note(tmp_path: Path):
     import json as _json

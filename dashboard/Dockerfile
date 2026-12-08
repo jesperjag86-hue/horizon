@@ -4,8 +4,8 @@
 #   --target migrate  horizon-dashboard-migrate  the database step, run first
 #   --target dev      horizon-dashboard-dev      `make dev`: next dev, source mounted from the host
 #
-# In Kubernetes the migrate image runs as an init container before the server;
-# in Docker Compose as the one-shot service horizon-migrate. Neither uses npm at runtime.
+# In Docker Compose the migrate image runs as the one-shot service horizon-migrate,
+# before the server. Neither uses npm at runtime.
 
 FROM node:22-bookworm-slim AS base
 RUN apt-get update && apt-get install -y --no-install-recommends openssl ca-certificates \

@@ -41,7 +41,7 @@ class Settings:
     generate_mail: bool
     mail_every_seconds: float
     mailbox_dir: Path
-    # Per app: its inbox folder, or the http address of its POST /inbox (Kubernetes).
+    # Per app: its inbox folder, or the http address of its POST /inbox (Docker Compose).
     inboxes: dict[str, Path | str]
     routing_file: Path
     poll_seconds: float

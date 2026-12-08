@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs Horizon, the AI apps and the mail handler in Docker. Called by the Makefile:
-#   make up     production-like images (what Kubernetes runs)
+#   make up     the production images
 #   make dev    development: your source mounted, code changes reload by themselves
 #   make down / logs / ps / reset
 # Creates deploy/docker/.env (secrets, API keys) the first time.

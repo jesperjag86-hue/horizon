@@ -248,7 +248,7 @@ def create_app(
         worker.demo_reset()
         return {**demo_status(), "started": []}
 
-    # ---- the mail handler's hand-over over HTTP (Kubernetes) ----
+    # ---- the mail handler's hand-over over HTTP ----
     @app.post("/inbox")
     async def receive(request: Request, files: list[UploadFile] = File(...), note: str = Form(...)):
         """The mail handler delivers PDF(s) with their mail note. Same result as the

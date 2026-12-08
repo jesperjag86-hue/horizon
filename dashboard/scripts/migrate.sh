@@ -1,6 +1,6 @@
 #!/bin/sh
-# Horizon's database step, run before the server starts (Kubernetes init
-# container, or the horizon-migrate service in Docker Compose). No npm needed.
+# Horizon's database step, run before the server starts (the horizon-migrate
+# service in Docker Compose). No npm needed.
 set -e
 PRISMA="node node_modules/prisma/build/index.js"
 

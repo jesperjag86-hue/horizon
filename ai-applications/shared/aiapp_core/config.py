@@ -46,7 +46,7 @@ class Settings:
     # uses http://localhost:3000.
     horizon_public_url: str | None = None
     # POST /inbox: the mail handler hands PDFs over by HTTP with this token
-    # (Kubernetes: no shared folders between pods). Empty = endpoint off.
+    # (no shared folders between containers). Empty = endpoint off.
     inbox_token: str | None = None
     # Every PDF must come through the mailbox: PDFs without the mail handler's
     # note are rejected (see mailsource.py).
