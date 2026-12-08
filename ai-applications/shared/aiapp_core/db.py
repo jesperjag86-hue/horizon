@@ -198,6 +198,11 @@ class Database:
             )
         return True
 
+    def all_stored_results(self) -> list[sqlite3.Row]:
+        """Every stored result, newest first."""
+        with self.conn() as c:
+            return c.execute("SELECT * FROM stored_results ORDER BY id DESC").fetchall()
+
     def stored_results(self, external_id: str) -> list[sqlite3.Row]:
         with self.conn() as c:
             return c.execute("SELECT * FROM stored_results WHERE external_id = ?", (external_id,)).fetchall()

@@ -36,6 +36,8 @@ Each app is a **separate service**. It has its own Python project, settings, dat
 - **If reading fails** (a damaged or password-protected PDF, or an AI error): the task is still reported as ready, with "Could not read the PDF: … Needs a manual check.". The result page then has a **Mark as handled** button instead of Store.
 - **If Horizon is down:** every call to Horizon goes through an outbox (a queue in the app's database) and is retried with back-off, in order. The app keeps reading and storing; Horizon catches up when it's back. The app's start page shows how many updates are waiting.
 
+**HIPPO's stored policies for HIRO.** HIRO checks each line of a premium invoice against the policy HIPPO stored: `GET /api/records?value=<policy number>` on HIPPO, with the `INBOX_TOKEN` the apps share (`lookup_field` in the app's spec, `aiapp_core/web.py`). In demo mode HIPPO also knows the policies of HIRO's sample premium invoices (`hippo/register.py`, a stand-in for the administrative tool).
+
 **HIRO (invoices) is not here.** It is the separate hiro project, with its own reading (its pipeline and `hyperparams.py`), its own database and its own page; Horizon only builds and starts it (see the main README). It takes PDFs from the mail handler the same way as these apps (`POST /inbox`).
 
 ## Reading with Claude

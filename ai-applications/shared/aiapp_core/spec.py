@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Generic, TypeVar
+from typing import Any, Callable, Generic, TypeVar
 
 from pydantic import BaseModel
 
@@ -61,6 +61,12 @@ class AppSpec(Generic[DataT]):
     # (HARE: the draft reply). Shown as a text box on the result page.
     editable_field: str | None = None
     editable_label: str = ""
+    # Optional: other apps may look stored results up by this field of the data
+    # (HIPPO: policy_number, so HIRO can check an invoice line against the policy).
+    # GET /api/records?value=..., with the INBOX_TOKEN. In demo mode demo_records
+    # (a stand-in for the system the results are stored in) are searched too.
+    lookup_field: str | None = None
+    demo_records: Callable[[], list[dict[str, Any]]] | None = None
 
     def parse_data(self, raw: str) -> DataT:
         return self.output_model.model_validate_json(raw)

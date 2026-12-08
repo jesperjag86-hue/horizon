@@ -285,6 +285,24 @@ def create_app(
         log.info("Received by HTTP from the mail handler: %s", ", ".join(p.name for p in placed))
         return {"ok": True, "placed": [p.name for p in placed]}
 
+    # ---- other apps look up stored results (HIPPO: a policy, for HIRO) ----
+    @app.get("/api/records")
+    def records(request: Request, value: str):
+        """The stored results whose spec.lookup_field equals value, newest first; in demo mode
+        also the demo records. Container to container, with the INBOX_TOKEN."""
+        if not spec.lookup_field or not settings.inbox_token:
+            raise HTTPException(404, "This app has no lookup")
+        if not hmac.compare_digest(request.headers.get("authorization", ""), f"Bearer {settings.inbox_token}"):
+            raise HTTPException(401, "Wrong token")
+        field, found = spec.lookup_field, []
+        for row in db.all_stored_results():
+            data = json.loads(row["data"] or "{}")
+            if isinstance(data, dict) and str(data.get(field) or "") == value:
+                found.append({**data, "stored_at": row["stored_at"], "source": "stored"})
+        if settings.demo_mode and spec.demo_records:
+            found += [{**r, "source": "demo register"} for r in spec.demo_records() if str(r.get(field) or "") == value]
+        return {"app": spec.name, "field": field, "records": found}
+
     @app.get("/health")
     def health():
         counts = db.outbox_counts()

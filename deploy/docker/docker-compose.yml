@@ -109,6 +109,7 @@ services:
       DATABASE_URL: postgresql://hiro:${HIRO_DB_PASSWORD}@hiro-db:5432/hiro
       PUBLIC_URL: http://localhost:8001
       PIPELINE_URL: http://hiro-pipeline:8000
+      HIPPO_URL: http://hippo:8002   # HIRO checks invoice lines against the policies HIPPO stored
       HORIZON_URL: http://horizon:3000
       HORIZON_PUBLIC_URL: http://localhost:3000
       HORIZON_API_KEY: ${HIRO_API_KEY}

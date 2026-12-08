@@ -6,6 +6,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from aiapp_core import AppSpec, DisplayRow
+from hippo.register import demo_policies
 from aiapp_core.fmt import money, needs_check, seed, text, words_from_name
 
 
@@ -104,4 +105,6 @@ SPEC = AppSpec(
     store_target="administrative_tool",
     store_label="Store in the administrative tool",
     stored_text="The key features are stored in the administrative tool.",
+    lookup_field="policy_number",  # HIRO checks invoice lines against the stored policy
+    demo_records=demo_policies,
 )
