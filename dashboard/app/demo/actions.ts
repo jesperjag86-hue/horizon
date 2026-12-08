@@ -29,7 +29,7 @@ function refreshPages() {
 export type DemoPulse = {
   events: string[];
   apps: DemoAppReply[];
-  /** The mail handler's page as the browser reaches it (DEMO_MAILBOX_URL, else its DEMO_AI_APPS address). */
+  /** The mail handler's page as the browser reaches it (DEMO_MAILBOX_URL); null when it has none. */
   mailboxUrl: string | null;
   configured: boolean;
   paused: boolean;
@@ -49,7 +49,7 @@ export async function demoPulse(since: string | null): Promise<DemoPulse> {
     events,
     apps,
     configured: demoApps().length > 0,
-    mailboxUrl: process.env.DEMO_MAILBOX_URL || apps.find((a) => a.app === "MAIL")?.url || null,
+    mailboxUrl: process.env.DEMO_MAILBOX_URL || null,
     paused: apps.some((a) => a.ok) && apps.filter((a) => a.ok).every((a) => a.paused),
     now: now.toISOString(),
   };
@@ -93,5 +93,7 @@ export async function resetDemoBoard(): Promise<string> {
   const replies = await resetDemo();
   refreshPages();
   const down = replies.filter((r) => !r.ok).map((r) => `${r.app} (${r.error})`);
-  return down.length ? `Board reset. Not reset: ${down.join(", ")}` : "Board reset: the starting mails are arriving in the mailbox";
+  const mail = replies.some((r) => r.app === "MAIL" && r.ok);
+  if (down.length) return `Board reset. Not reset: ${down.join(", ")}`;
+  return mail ? "Board reset: the starting mails are arriving in the mailbox" : "Board reset: new mail in the mail router's Inbox will appear here";
 }

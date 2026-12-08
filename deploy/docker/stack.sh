@@ -10,7 +10,7 @@ BASE=(docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docke
 # Both files: describes every container and volume of either mode (for down, logs, reset).
 ALL=(docker compose -f deploy/docker/docker-compose.yml -f deploy/docker/docker-compose.dev.yml --env-file deploy/docker/.env)
 ENV_FILE=deploy/docker/.env
-PORTS=(3000 8001 8002 8003 8004 8005)
+PORTS=(3000 8001 8002 8003 8005)
 
 need_docker() {
   if ! docker info >/dev/null 2>&1; then
@@ -68,8 +68,7 @@ check_ports() {
 fix_volume_owners() {
   local spec vol image uid
   for spec in "horizon-data:horizon-dashboard-migrate:1000" \
-              "hippo-data:horizon-hippo:10001" "horse-data:horizon-horse:10001" "hare-data:horizon-hare:10001" \
-              "mail-data:horizon-mailhandler:10001"; do
+              "hippo-data:horizon-hippo:10001" "horse-data:horizon-horse:10001" "hare-data:horizon-hare:10001"; do
     vol="horizon_${spec%%:*}"; image=$(echo "$spec" | cut -d: -f2); uid=${spec##*:}
     docker volume inspect "$vol" >/dev/null 2>&1 || continue
     docker run --rm --user root --entrypoint chown -v "$vol:/data" "$image" -R "$uid:$uid" /data
@@ -99,7 +98,7 @@ report() {  # mode
     HIPPO     http://localhost:8002
     HORSE     http://localhost:8003
     HARE      http://localhost:8005   (customer questions)
-    MAIL      http://localhost:8004   (mail handler)
+    MAIL      the mailhandler project: Reset demo sends its data/demo_mails (make logs s=mailhandler)
 MSG
   [ "$1" = "development" ] && echo "  Code changes reload by themselves (Horizon: next dev; apps: uvicorn --reload)."
   [ "$demo" = "true" ] && echo "  Demo mode: log in with one click, then press 'Reset demo' on the board."

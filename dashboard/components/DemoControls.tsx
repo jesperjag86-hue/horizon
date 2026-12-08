@@ -69,6 +69,8 @@ export function DemoControls() {
 
   const btn = `${button} !px-2.5 !text-xs`;
   const anyUp = pulse?.apps.some((a) => a.ok) ?? false;
+  // A demo mail handler (MAIL in DEMO_AI_APPS) makes new mails; the real mail router reads a real mailbox.
+  const demoMail = pulse?.apps.some((a) => a.app === "MAIL") ?? false;
 
   return (
     <>
@@ -82,9 +84,11 @@ export function DemoControls() {
           >
             {paused ? "Resume" : "Pause"}
           </button>
-          <button className={btn} disabled={pending || !anyUp} onClick={() => run(async () => showToast(await newDemoTask()))}>
-            New task now
-          </button>
+          {demoMail && (
+            <button className={btn} disabled={pending || !anyUp} onClick={() => run(async () => showToast(await newDemoTask()))}>
+              New task now
+            </button>
+          )}
           <button
             className={btn}
             disabled={pending}
@@ -101,7 +105,8 @@ export function DemoControls() {
             className={btn}
             disabled={pending}
             onClick={() => {
-              if (!confirm("Reset the demo? This deletes ALL tasks and mails, and the starting mails arrive again.")) return;
+              const what = demoMail ? "ALL tasks and mails, and the starting mails arrive again" : "ALL tasks in Horizon and the AI apps";
+              if (!confirm(`Reset the demo? This deletes ${what}.`)) return;
               run(async () => showToast(await resetDemoBoard()));
             }}
           >

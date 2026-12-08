@@ -58,38 +58,25 @@ With `DEMO_MODE=true` an app runs the normal flow with dummy data. Use it togeth
 - **Dummy reading:** the app always uses the dummy reader, even when a Claude key is set, and takes 8–22 seconds per task, so cards spend a while in Running.
 - **One-click login:** the login page offers a button for each user in `APP_USERS`.
 - **Demo controls:** Horizon's controls reach the app through `/demo/pause`, `/demo/resume`, `/demo/reset` and `/demo/status`. These need the header `x-demo-token` to equal `DEMO_CONTROL_TOKEN`, and exist only in demo mode.
-- **Reset:** clears the app's data. New work arrives through the mailbox; the mail handler's reset sends the starting mails.
+- **Reset:** clears the app's data. New work arrives through the mailbox.
 
 Never use demo mode in production: anyone can log in without a password.
 
-## Fake mail handler (development)
+## The mail handler
 
-[`mailhandler/`](mailhandler/) stands in for the mail handler from [the plan](../docs/plans/mail-handler-plan.md), so the whole chain can run on one machine: **mail in → routed → AI app reads → Horizon → a person validates**.
+The mail handler is the separate **mailhandler** project (`MAILHANDLER_PROJECT_DIR` in `deploy/docker/.env`; default `../mailhandler`, next to Horizon). Its mail router reads Outlook-style `.eml` files from the project's `data/mailbox/Inbox`, sorts each mail with Gemini (or its keyword rules without a key), and hands it to the right app's `POST /inbox`:
 
-- **Fake incoming mail:** about every `MAIL_EVERY_SECONDS` (30 s by default), it writes a realistic `.eml` mail with PDF attachments into its dev mailbox, `mailhandler/data/mailbox/new/`. The mix is:
+| Topic | Goes to | What is sent |
+|---|---|---|
+| Invoice | HIRO | each PDF as its own task |
+| New policy | HIPPO | each PDF as its own task |
+| Compare policy | HORSE | exactly two PDFs as one task, old first |
+| Q&A | HARE | the mail itself as a `.txt` file |
+| Other | a person | nothing; the card goes to **Failure** |
 
-  | Kind of mail | Share | Becomes |
-  |---|---|---|
-  | Invoices to `invoices@` | 35% | HIRO tasks, one per PDF |
-  | Policies to `policies@` | 20% | HIPPO tasks |
-  | Renewals with the old and new policy | 15% | one HORSE task, with the old policy first |
-  | Customer questions to `questions@` (no attachment) | 15% | one HARE task: the mail as plain text |
-  | Unclear mails to the catch-all `ai@` | 10% | "needs routing" for a person |
-  | Mails from unknown senders | 5% | rejected |
+Every mail gets a card `mail-<id>` in Horizon (**Mailbox**, then **Processing**); the app that gets the files takes the card over. Routed mails are filed in `data/mailbox/Inbox/Processed/<Topic>`; a mail that failed stays in the Inbox, flagged `Failed`. Its README has the details and the settings (`hyperparams.py`).
 
-  Supplier, invoice and policy numbers are random, so the files are never the same twice. You can also drop your own `.eml` files into `new/`.
-- **Every mail on the board:** a new mail is reported to Horizon at once and shows in **Mailbox** for `MAIL_PICKUP_SECONDS` (0 = at once; 3 in Docker), then in **Processing** for `MAIL_PROCESSING_SECONDS` (5 in Docker). Then it is routed and moved, and the AI app that gets the PDF takes the mail's card over (its task names the mail: `mailTask`), so the same card moves on to **Staging**. The mail handler works on one mail at a time; after **Reset demo** 30 example mails arrive one by one, every `MAIL_ARRIVAL_SECONDS` (2 in Docker: faster than the handler keeps up with, so they pile up in the Mailbox; 0 = just as fast as it keeps up).
-- **Routing:** the rules in [`mailhandler/routing.toml`](mailhandler/routing.toml), in the plan's order: receiving address, known sender, two versions of a policy, keywords. There is no AI classification in the dev version: what the rules can't decide goes to `needs-routing/`.
-- **Delivery:** each PDF is written into the right app's inbox folder, `hiro/data/inbox` and so on. HORSE gets a folder with both PDFs. Files appear complete or not at all.
-- **Filing:** handled mails move to `processed/`, `needs-routing/` or `rejected/`. Every decision is logged in `routing-log.jsonl`, with time, sender, outcome, reason, app and files.
-- **The mailbox page (http://localhost:8004):**
-  - every mail with sender, subject, attachments, where it went and why
-  - counts, including the share routed automatically
-  - a **Needs routing** tab
-- **Failure in Horizon:** a mail the rules can't route, or a rejected mail, goes to Horizon's **Failure** column, with **Open mail ↗**. That opens the mail on the mail handler's page: for *needs routing*, buttons for **HIRO**, **HIPPO** and **HORSE** (HORSE only for two PDFs) and **Not relevant**; for a rejected mail, **Dismiss**. The task then moves to Completed with who handled it.
-- **Demo mode:** one-click login and the `demo_user` link from Horizon work as in the AI apps. Horizon's demo controls reach the mail handler too: **Pause** stops the fake mail, **New task now** may send a new mail, and **Reset demo** empties the mailbox.
-
-`make up` and `make dev` (project root) start the mail handler with Horizon and the apps. It is the only way PDFs reach the apps: **New task now** on the board makes a new mail arrive, and **Reset demo** makes the starting mails arrive. You can also drop your own `.eml` mail with PDF attachments into its mailbox: `make shell s=mailhandler`, then put it in `/data/mailbox/new/`.
+`make up` and `make dev` (project root) build and start it with Horizon and the apps. It is the only way files reach the apps: drop `.eml` files into the project's `data/mailbox/Inbox` and it routes them within `MAIL_POLL_SECONDS`. In demo mode it answers Horizon's demo controls: **Reset demo** empties the mailbox and puts the mails in the project's `data/demo_mails` back in the Inbox, **New task now** adds one of them, and **Pause** stops it picking up mail.
 
 ## Run and develop
 
@@ -97,7 +84,7 @@ Everything runs in Docker from the project root; see [How to run](../README.md#h
 
 ```bash
 make dev           # all services; changes in ai-applications/ reload the apps by themselves
-make test-python   # the tests of shared, hippo, horse, hare and the mail handler
+make test-python   # the tests of shared, hippo, horse and hare (the mail handler: in its own project)
 make logs s=hippo  # one app's logs
 ```
 
@@ -130,7 +117,7 @@ All settings are environment variables. With `make up` / `make dev` they come fr
 
 **Everything at once:** `make up` in the project root builds and starts Horizon, the AI apps and the mail handler with Docker Compose. See the [main README](../README.md#how-to-run). The rest of this section is about running one app on its own.
 
-**Hand-over by HTTP:** with `INBOX_TOKEN` set, each app accepts PDFs at `POST /inbox` (multipart: `files` = the PDF(s), `note` = the mail note as JSON, header `Authorization: Bearer <INBOX_TOKEN>`). The mail handler uses it when `HIRO_INBOX`, `HIPPO_INBOX` or `HORSE_INBOX` is an `http(s)://…/inbox` address, and writes to the folder otherwise. If an app can't be reached, the mail stays *Running* and is tried again.
+**Hand-over by HTTP:** with `INBOX_TOKEN` set, each app accepts PDFs at `POST /inbox` (multipart: `files` = the PDF(s), `note` = the mail note as JSON, header `Authorization: Bearer <INBOX_TOKEN>`). The mail handler always hands over this way (`HIRO_INBOX`, `HIPPO_INBOX`, `HORSE_INBOX`, `HARE_INBOX`). It checks every target app's `/health` first; if one can't be reached, nothing is sent and the mail stays in its Inbox, flagged `Failed`, until a person clears the flag.
 
 
 Each app has its own Docker image. Build from the `ai-applications` folder, because the image includes the shared code:
@@ -168,7 +155,6 @@ ai-applications/
   hippo/  hippo/spec.py   policy features   · Dockerfile · .env.example · tests/
   horse/  horse/spec.py   policy comparison (two PDFs)
   hare/   hare/spec.py    coverage answers and the draft reply; hare/policies.py: the demo policy register
-  mailhandler/            fake mail handler for development: sample mails → routing → the apps' inboxes
 ```
 
 **Shared code and independent deploys:** a change in `shared/` reaches an app only when that app is rebuilt and redeployed. So the apps can run different versions; keep the Horizon API calls compatible.
@@ -176,7 +162,7 @@ ai-applications/
 ## Tests
 
 ```bash
-make test-python   # from the project root: all five packages, in Docker
+make test-python   # from the project root: all four packages, in Docker
 ```
 
 The tests make no network calls and no Claude API calls. The Claude reader is tested with a fake client that checks what would be sent.

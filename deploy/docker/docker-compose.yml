@@ -65,7 +65,6 @@ services:
       DEMO_MODE: ${DEMO_MODE:-true}
       DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
       DEMO_AI_APPS: HIRO=http://hiro-runs:8001,HIPPO=http://hippo:8002,HORSE=http://horse:8003,HARE=http://hare:8005,MAIL=http://mailhandler:8004
-      DEMO_MAILBOX_URL: http://localhost:8004
     volumes: ["horizon-data:/data"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -189,7 +188,7 @@ services:
       <<: *python-health
     restart: unless-stopped
 
-  # HARE answers customers' coverage questions (the mail handler turns each question mail into a PDF).
+  # HARE answers customers' coverage questions (the mail handler sends each question mail as plain text).
   hare:
     build:
       context: ../../ai-applications
@@ -206,28 +205,53 @@ services:
       <<: *python-health
     restart: unless-stopped
 
+  # The mail handler is the mailhandler project (MAILHANDLER_PROJECT_DIR in .env; default
+  # ../mailhandler next to horizon): its mail router reads the mailbox, sorts each mail
+  # (Gemini, or keyword rules) and hands it to the app's POST /inbox. Horizon holds no
+  # mail handler code. The mailbox is the project's own data folder, mounted here:
+  # drop .eml files into <project>/data/mailbox/Inbox and they are routed. In demo mode,
+  # Reset demo puts every mail in <project>/data/demo_mails back in the Inbox.
   mailhandler:
     build:
-      context: ../../ai-applications
-      dockerfile: mailhandler/Dockerfile
+      context: ${MAILHANDLER_PROJECT_DIR:-../../../mailhandler}
     image: horizon-mailhandler
-    ports: ["8004:8004"]
+    # The router's keys (GEMINI_API_KEY, CLASSIFIER, ...) come from the project's own
+    # .env, the same file it uses on its own. The settings below win over that file.
+    env_file:
+      - path: ${MAILHANDLER_PROJECT_DIR:-../../../mailhandler}/.env
+        required: false        # missing: the keyword rules classify
     environment:
-      <<: *ai-app-env
-      PUBLIC_URL: http://localhost:8004
+      LOCAL_MAILBOX_DIR: /data/mailbox
+      HORIZON_OUTBOX: /data/horizon_outbox.json
+      ATTACHMENT_DIR: /data/attachments
+      POLL_SECONDS: ${MAIL_POLL_SECONDS:-10}
+      HORIZON_URL: http://horizon:3000
       HORIZON_API_KEY: ${MAIL_API_KEY}
-      MAIL_EVERY_SECONDS: ${MAIL_EVERY_SECONDS:-30}
-      MAIL_PICKUP_SECONDS: ${MAIL_PICKUP_SECONDS:-2}
-      MAIL_PROCESSING_SECONDS: ${MAIL_PROCESSING_SECONDS:-3}
-      MAIL_ARRIVAL_SECONDS: ${MAIL_ARRIVAL_SECONDS:-2}
-      # Each PDF (with its mail note) goes to the app's POST /inbox.
+      INBOX_TOKEN: ${INBOX_TOKEN}
       HIRO_INBOX: http://hiro-runs:8001/inbox
       HIPPO_INBOX: http://hippo:8002/inbox
       HORSE_INBOX: http://horse:8003/inbox
       HARE_INBOX: http://hare:8005/inbox
-    volumes: ["mail-data:/data"]
+      # /health, and Horizon's demo controls (pause, new task, reset); not published
+      HTTP_PORT: "8004"
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
+      DEMO_MAILS_DIR: /data/demo_mails
+      # The pace, so each mail can be followed on the board: after Reset demo one demo mail
+      # arrives every MAIL_ARRIVAL_SECONDS; each waits MAIL_PICKUP_SECONDS in Mailbox and
+      # MAIL_PROCESSING_SECONDS in Processing. One mail at a time.
+      DEMO_ARRIVAL_SECONDS: ${MAIL_ARRIVAL_SECONDS:-2}
+      PICKUP_SECONDS: ${MAIL_PICKUP_SECONDS:-2}
+      PROCESSING_SECONDS: ${MAIL_PROCESSING_SECONDS:-3}
+    volumes: ["${MAILHANDLER_PROJECT_DIR:-../../../mailhandler}/data:/data"]
+    depends_on:   # it checks every app before a hand over: start it when they are up
+      horizon: { condition: service_healthy }
+      hiro-runs: { condition: service_healthy }
+      hippo: { condition: service_healthy }
+      horse: { condition: service_healthy }
+      hare: { condition: service_healthy }
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8004/health')"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health')"]
       <<: *python-health
     restart: unless-stopped
 
@@ -237,4 +261,3 @@ volumes:
   hippo-data:
   horse-data:
   hare-data:
-  mail-data:

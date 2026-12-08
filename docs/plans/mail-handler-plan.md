@@ -100,22 +100,20 @@ So humans appear in exactly two places: **validation** (always) and **routing** 
    - the time from mail received to result ready
 10. **Roll out:** HIRO and invoices first, then HIPPO and HORSE.
 
-## 8. Development version (built)
+## 8. Built: the mail router
 
-A fake mail handler for development is in [`ai-applications/mailhandler/`](../../ai-applications/README.md#fake-mail-handler-development). It covers sections 2–4 and part of 6:
-- **Fake mail:** it receives sample `.eml` mails in a mailbox folder.
-- **Routing:** it routes them with the rules in `routing.toml`.
-- **Hand-over:** it hands the PDFs to the apps' inbox folders, so HORSE gets its pair as one task.
-- **Filing:** it files each mail as processed, needs routing or rejected.
-- **Allowed senders:** mail from other senders is rejected.
-- **Log:** every decision is logged in `routing-log.jsonl`. That gives the measurements for to-do step 9.
-
-It also has the "Needs routing" part (step 4): a mailbox page, a `MAIL` task in Horizon for each mail it can't route, and a page where a person picks the app. And it has source tracing (step 5): every PDF carries a note with the mail it came from, and the AI apps accept no PDF without it.
+The mail handler is the separate **mailhandler** project (`MAILHANDLER_PROJECT_DIR`; default `../mailhandler`). `make up` and `make dev` build and start it as the `mailhandler` container. It replaced the fake development handler that was in `ai-applications/mailhandler/`. It covers:
+- **Mailbox:** Outlook-style `.eml` files in the project's `data/mailbox/Inbox`, with flags, categories and read state like Outlook. A mail is flagged while it is in progress and filed in `Inbox/Processed/<Topic>` when it is done.
+- **Classification (step 6):** Gemini reads the mail and its PDFs (parsed locally with LiteParse) and picks Invoice, New policy, Compare policy, Q&A or Other. Below the minimum confidence, the topic is Other. Without a key, keyword rules decide.
+- **Hand-over:** to the apps' `POST /inbox`, with the mail note (source tracing, step 5). Every target app must answer its health check first, so a mail is never half delivered. HORSE gets its two PDFs as one task, old first.
+- **Horizon:** a `MAIL` card per mail (Mailbox, Processing); the app takes the card over. Other, or a failed hand-over, puts the card in **Failure** with the reason.
+- **Demo mode:** Horizon's demo controls reach it: **Reset demo** routes the demo mails in `data/demo_mails` again (section 7, step 8).
 
 Still to do for the real version:
-- real mailboxes (step 1)
-- AI classification (step 6)
-- virus scan and retention (step 7)
+- real mailboxes through Microsoft Graph (step 1)
+- a "Needs routing" page where a person picks the app with one click (step 4). Today the person forwards the mail in Outlook.
+- allowed senders, virus scan and retention (step 7)
+- the routing numbers for step 9
 
 ## 9. Open questions
 
