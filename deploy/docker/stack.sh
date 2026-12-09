@@ -12,6 +12,15 @@ ALL=(docker compose -f deploy/docker/docker-compose.yml -f deploy/docker/docker-
 ENV_FILE=deploy/docker/.env
 PORTS=(3000 8001 8002 8003 8005)
 
+# LOGIN_REQUIRED in .env (default true) is what the containers know as DEMO_MODE, the
+# other way round: LOGIN_REQUIRED=false turns demo mode on (one-click logins and the demo
+# controls). Exported here, so it wins over .env when compose fills in ${DEMO_MODE}.
+demo_mode_from_env() {
+  local login
+  login=$(grep '^LOGIN_REQUIRED=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2 | tr -d ' "' | tr '[:upper:]' '[:lower:]')
+  if [ "$login" = "false" ]; then export DEMO_MODE=true; else export DEMO_MODE=false; fi
+}
+
 need_docker() {
   if ! docker info >/dev/null 2>&1; then
     echo "Docker is not running. Start Docker Desktop and try again."; exit 1
@@ -42,6 +51,18 @@ setup_env() {
 
 # Settings added after .env was created: appended with a fresh value.
 add_missing_env() {
+  # DEMO_MODE was renamed LOGIN_REQUIRED (the other way round): convert an older .env.
+  if grep -q '^DEMO_MODE=' "$ENV_FILE" && ! grep -q '^LOGIN_REQUIRED=' "$ENV_FILE"; then
+    local old login=true
+    old=$(grep '^DEMO_MODE=' "$ENV_FILE" | tail -1 | cut -d= -f2 | tr -d ' "' | tr '[:upper:]' '[:lower:]')
+    [ "$old" = "true" ] && login=false
+    sed -i.bak -e "s|^DEMO_MODE=.*|LOGIN_REQUIRED=$login|" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
+    echo "Renamed DEMO_MODE=$old to LOGIN_REQUIRED=$login in $ENV_FILE"
+  fi
+  grep -q '^LOGIN_REQUIRED=' "$ENV_FILE" || {
+    printf '\n# Login: true = email and password; false = one-click logins and the demo controls\nLOGIN_REQUIRED=true\n' >> "$ENV_FILE"
+    echo "Added LOGIN_REQUIRED=true to $ENV_FILE"
+  }
   grep -q '^HIRO_DB_PASSWORD=' "$ENV_FILE" || {
     printf '\n# HIRO database (hiro-db)\nHIRO_DB_PASSWORD=%s\n' "$(random)" >> "$ENV_FILE"
     echo "Added HIRO_DB_PASSWORD to $ENV_FILE"
@@ -101,7 +122,7 @@ wait_healthy() {  # compose command...
 report() {  # mode
   local admin_pw demo
   admin_pw=$(grep '^SEED_ADMIN_PASSWORD=' "$ENV_FILE" | cut -d= -f2)
-  demo=$(grep '^DEMO_MODE=' "$ENV_FILE" | cut -d= -f2)
+  demo=$DEMO_MODE
   cat <<MSG
 
   Everything is running in Docker ($1):
@@ -125,13 +146,13 @@ MSG
 case "${1:-}" in
   setup) setup_env; add_missing_env ;;
   up)
-    need_docker; setup_env; add_missing_env; check_ports
+    need_docker; setup_env; add_missing_env; demo_mode_from_env; check_ports
     "${BASE[@]}" build || exit 1
     fix_volume_owners
     "${BASE[@]}" up -d --remove-orphans || exit 1
     wait_healthy "${BASE[@]}" && report production ;;
   dev)
-    need_docker; setup_env; add_missing_env; check_ports
+    need_docker; setup_env; add_missing_env; demo_mode_from_env; check_ports
     # -V: fresh node_modules from the image, so a changed package.json takes effect
     "${ALL[@]}" up -d --build --renew-anon-volumes --remove-orphans || exit 1
     wait_healthy "${ALL[@]}" && report development ;;
