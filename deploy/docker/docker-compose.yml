@@ -281,7 +281,7 @@ services:
     build:
       context: ${MAILHANDLER_PROJECT_DIR:-../../../mailhandler}
     image: horizon-mailhandler
-    # The router's keys (GEMINI_API_KEY, CLASSIFIER, ...) come from the project's own
+    # The router's keys (MISTRAL_API_KEY, GEMINI_API_KEY, CLASSIFIER, ...) come from the project's own
     # .env, the same file it uses on its own. The settings below win over that file.
     env_file:
       - path: ${MAILHANDLER_PROJECT_DIR:-../../../mailhandler}/.env

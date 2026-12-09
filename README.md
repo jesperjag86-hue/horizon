@@ -135,7 +135,7 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 | `horse`, `hare` | the Python app | `horse-data`, `hare-data` |
 | `hiro-runs`, `hiro-pipeline`, `hiro-web`, `hiro-db` | HIRO, from the separate hiro project (see below); `hiro-db` is its PostgreSQL database | `hiro-db-data` |
 | `hippo-runs`, `hippo-pipeline`, `hippo-web`, `hippo-db` | HIPPO, from the separate hippo project (see below); `hippo-db` is its PostgreSQL database | `hippo-db-data` |
-| `mailhandler` | the mail router, from the separate mailhandler project (`MAILHANDLER_PROJECT_DIR`, default `../mailhandler`); keys such as `GEMINI_API_KEY` from that project's `.env` | the project's `data/` folder (mounted; the mailbox) |
+| `mailhandler` | the mail router, from the separate mailhandler project (`MAILHANDLER_PROJECT_DIR`, default `../mailhandler`); keys such as `MISTRAL_API_KEY` from that project's `.env` | the project's `data/` folder (mounted; the mailbox) |
 
 - **Hand-over over HTTP:** the mail handler sends each PDF, with its mail note, to the app's `POST /inbox`, protected by `INBOX_TOKEN`. No volumes are shared between containers. Mails reach the mail handler as `.eml` files in its project's `data/mailbox/Inbox`.
 - **Non-root:** every production container runs as a normal user. `/health` (apps) and `/api/health` (Horizon) are the health checks.
