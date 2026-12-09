@@ -74,11 +74,11 @@ services:
   #   hiro-web       the project's web page and its nginx (frontend/nginx.conf)
   hiro-db:
     image: postgres:17-alpine
-    # The password is HIRO_DB_PASSWORD in the hiro project's own .env (make up creates it
+    # The password is HIRO_DB_PASSWORD in the hiro project's deploy/docker/.env (make up creates it
     # there), not in Horizon's .env. It is set when the database is first created.
     env_file:
-      - path: ${HIRO_PROJECT_DIR:-../../../hiro}/.env
-    entrypoint: ["sh", "-c", ': "$${HIRO_DB_PASSWORD:?set HIRO_DB_PASSWORD in the hiro project .env}"; POSTGRES_PASSWORD="$$HIRO_DB_PASSWORD" exec docker-entrypoint.sh postgres']
+      - path: ${HIRO_PROJECT_DIR:-../../../hiro}/deploy/docker/.env
+    entrypoint: ["sh", "-c", ': "$${HIRO_DB_PASSWORD:?set HIRO_DB_PASSWORD in the hiro project deploy/docker/.env}"; POSTGRES_PASSWORD="$$HIRO_DB_PASSWORD" exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_DB: hiro
       POSTGRES_USER: hiro
@@ -94,8 +94,9 @@ services:
   hiro-runs:
     build:
       context: ${HIRO_PROJECT_DIR:-../../../hiro}
+      dockerfile: backend/Dockerfile   # built from the project root (hyperparams.py is there)
     env_file:
-      - path: ${HIRO_PROJECT_DIR:-../../../hiro}/.env   # HIRO_DB_PASSWORD; the settings below win over that file
+      - path: ${HIRO_PROJECT_DIR:-../../../hiro}/deploy/docker/.env   # HIRO_DB_PASSWORD; the settings below win over that file
     image: horizon-hiro
     entrypoint: ["python", "-m", "runs"]
     environment:
@@ -124,13 +125,14 @@ services:
   hiro-pipeline:
     build:
       context: ${HIRO_PROJECT_DIR:-../../../hiro}
+      dockerfile: backend/Dockerfile   # built from the project root (hyperparams.py is there)
     image: horizon-hiro
     read_only: true            # required: the pipeline refuses to start on a writable filesystem
     # The pipeline's keys come from the hiro project's own .env (LLAMA_CLOUD_API_KEY,
     # LLAMA_CLOUD_BASE_URL, GEMINI_API_KEY, ...), the same file it uses on its own.
     # Never baked into the image: the hiro project's .dockerignore excludes .env.
     env_file:
-      - path: ${HIRO_PROJECT_DIR:-../../../hiro}/.env
+      - path: ${HIRO_PROJECT_DIR:-../../../hiro}/deploy/docker/.env
         required: false        # missing: every invoice ends as "Could not read the PDF"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
@@ -163,11 +165,11 @@ services:
   #   hippo-web       the project's web page and its nginx (frontend/nginx.conf)
   hippo-db:
     image: postgres:17-alpine
-    # The password is HIPPO_DB_PASSWORD in the hippo project's own .env (make up creates it
+    # The password is HIPPO_DB_PASSWORD in the hippo project's deploy/docker/.env (make up creates it
     # there), not in Horizon's .env. It is set when the database is first created.
     env_file:
-      - path: ${HIPPO_PROJECT_DIR:-../../../hippo}/.env
-    entrypoint: ["sh", "-c", ': "$${HIPPO_DB_PASSWORD:?set HIPPO_DB_PASSWORD in the hippo project .env}"; POSTGRES_PASSWORD="$$HIPPO_DB_PASSWORD" exec docker-entrypoint.sh postgres']
+      - path: ${HIPPO_PROJECT_DIR:-../../../hippo}/deploy/docker/.env
+    entrypoint: ["sh", "-c", ': "$${HIPPO_DB_PASSWORD:?set HIPPO_DB_PASSWORD in the hippo project deploy/docker/.env}"; POSTGRES_PASSWORD="$$HIPPO_DB_PASSWORD" exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_DB: hippo
       POSTGRES_USER: hippo
@@ -183,8 +185,9 @@ services:
   hippo-runs:
     build:
       context: ${HIPPO_PROJECT_DIR:-../../../hippo}
+      dockerfile: backend/Dockerfile   # built from the project root (hyperparams.py is there)
     env_file:
-      - path: ${HIPPO_PROJECT_DIR:-../../../hippo}/.env   # HIPPO_DB_PASSWORD; the settings below win over that file
+      - path: ${HIPPO_PROJECT_DIR:-../../../hippo}/deploy/docker/.env   # HIPPO_DB_PASSWORD; the settings below win over that file
     image: horizon-hippo
     entrypoint: ["python", "-m", "runs"]
     environment:
@@ -212,12 +215,13 @@ services:
   hippo-pipeline:
     build:
       context: ${HIPPO_PROJECT_DIR:-../../../hippo}
+      dockerfile: backend/Dockerfile   # built from the project root (hyperparams.py is there)
     image: horizon-hippo
     read_only: true            # required: the pipeline refuses to start on a writable filesystem
     # The pipeline's keys come from the hippo project's own .env (LLAMA_CLOUD_API_KEY,
     # LLAMA_CLOUD_BASE_URL, GEMINI_API_KEY, ...). Never baked into the image.
     env_file:
-      - path: ${HIPPO_PROJECT_DIR:-../../../hippo}/.env
+      - path: ${HIPPO_PROJECT_DIR:-../../../hippo}/deploy/docker/.env
         required: false        # missing: every policy ends as "Could not read the PDF"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
@@ -252,11 +256,11 @@ services:
   #   horse-web       the project's web page and its nginx (frontend/nginx.conf)
   horse-db:
     image: postgres:17-alpine
-    # The password is HORSE_DB_PASSWORD in the horse project's own .env (make up creates it
+    # The password is HORSE_DB_PASSWORD in the horse project's deploy/docker/.env (make up creates it
     # there), not in Horizon's .env. It is set when the database is first created.
     env_file:
-      - path: ${HORSE_PROJECT_DIR:-../../../horse}/.env
-    entrypoint: ["sh", "-c", ': "$${HORSE_DB_PASSWORD:?set HORSE_DB_PASSWORD in the horse project .env}"; POSTGRES_PASSWORD="$$HORSE_DB_PASSWORD" exec docker-entrypoint.sh postgres']
+      - path: ${HORSE_PROJECT_DIR:-../../../horse}/deploy/docker/.env
+    entrypoint: ["sh", "-c", ': "$${HORSE_DB_PASSWORD:?set HORSE_DB_PASSWORD in the horse project deploy/docker/.env}"; POSTGRES_PASSWORD="$$HORSE_DB_PASSWORD" exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_DB: horse
       POSTGRES_USER: horse
@@ -272,8 +276,9 @@ services:
   horse-runs:
     build:
       context: ${HORSE_PROJECT_DIR:-../../../horse}
+      dockerfile: backend/Dockerfile   # built from the project root (hyperparams.py is there)
     env_file:
-      - path: ${HORSE_PROJECT_DIR:-../../../horse}/.env   # HORSE_DB_PASSWORD; the settings below win over that file
+      - path: ${HORSE_PROJECT_DIR:-../../../horse}/deploy/docker/.env   # HORSE_DB_PASSWORD; the settings below win over that file
     image: horizon-horse
     entrypoint: ["python", "-m", "runs"]
     environment:
@@ -301,12 +306,13 @@ services:
   horse-pipeline:
     build:
       context: ${HORSE_PROJECT_DIR:-../../../horse}
+      dockerfile: backend/Dockerfile   # built from the project root (hyperparams.py is there)
     image: horizon-horse
     read_only: true            # required: the pipeline refuses to start on a writable filesystem
     # The pipeline's keys come from the horse project's own .env (GROQ_API_KEY, ...).
     # Never baked into the image.
     env_file:
-      - path: ${HORSE_PROJECT_DIR:-../../../horse}/.env
+      - path: ${HORSE_PROJECT_DIR:-../../../horse}/deploy/docker/.env
         required: false        # missing: every pair ends as "Could not compare the policies"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
@@ -341,11 +347,11 @@ services:
   #   hare-web       the project's web page and its nginx (frontend/nginx.conf)
   hare-db:
     image: postgres:17-alpine
-    # The password is HARE_DB_PASSWORD in the hare project's own .env (make up creates it
+    # The password is HARE_DB_PASSWORD in the hare project's deploy/docker/.env (make up creates it
     # there), not in Horizon's .env. It is set when the database is first created.
     env_file:
-      - path: ${HARE_PROJECT_DIR:-../../../hare}/.env
-    entrypoint: ["sh", "-c", ': "$${HARE_DB_PASSWORD:?set HARE_DB_PASSWORD in the hare project .env}"; POSTGRES_PASSWORD="$$HARE_DB_PASSWORD" exec docker-entrypoint.sh postgres']
+      - path: ${HARE_PROJECT_DIR:-../../../hare}/deploy/docker/.env
+    entrypoint: ["sh", "-c", ': "$${HARE_DB_PASSWORD:?set HARE_DB_PASSWORD in the hare project deploy/docker/.env}"; POSTGRES_PASSWORD="$$HARE_DB_PASSWORD" exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_DB: hare
       POSTGRES_USER: hare
@@ -361,8 +367,9 @@ services:
   hare-runs:
     build:
       context: ${HARE_PROJECT_DIR:-../../../hare}
+      dockerfile: backend/Dockerfile   # built from the project root (hyperparams.py is there)
     env_file:
-      - path: ${HARE_PROJECT_DIR:-../../../hare}/.env   # HARE_DB_PASSWORD; the settings below win over that file
+      - path: ${HARE_PROJECT_DIR:-../../../hare}/deploy/docker/.env   # HARE_DB_PASSWORD; the settings below win over that file
     image: horizon-hare
     entrypoint: ["python", "-m", "runs"]
     environment:
@@ -390,12 +397,13 @@ services:
   hare-pipeline:
     build:
       context: ${HARE_PROJECT_DIR:-../../../hare}
+      dockerfile: backend/Dockerfile   # built from the project root (hyperparams.py is there)
     image: horizon-hare
     read_only: true            # required: the pipeline refuses to start on a writable filesystem
     # The pipeline's keys come from the hare project's own .env (GEMINI_API_KEY, or
     # ANTHROPIC_API_KEY). Never baked into the image.
     env_file:
-      - path: ${HARE_PROJECT_DIR:-../../../hare}/.env
+      - path: ${HARE_PROJECT_DIR:-../../../hare}/deploy/docker/.env
         required: false        # missing: every question ends as "Could not answer the question"
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]

@@ -65,7 +65,7 @@ add_missing_env() {
   }
 }
 
-# Each AI app's database password lives in that app's own .env (<APP>_DB_PASSWORD): its
+# Each AI app's database password lives in that app's own deploy/docker/.env (<APP>_DB_PASSWORD): its
 # database and run service read it from there, inside Horizon and when the app runs on its
 # own. An older Horizon .env still holding one: it moves to the app's .env (the existing
 # database was created with it). Missing everywhere: a random one is created.
@@ -78,7 +78,7 @@ app_db_passwords() {
     if [ ! -d "$dir" ]; then
       echo "The $app project is not at $dir: set ${APP}_PROJECT_DIR in $ENV_FILE"; exit 1
     fi
-    project_env="$dir/.env"
+    project_env="$dir/deploy/docker/.env"
     value=$(grep "^${APP}_DB_PASSWORD=" "$project_env" 2>/dev/null | tail -1 | cut -d= -f2-)
     old=$(grep "^${APP}_DB_PASSWORD=" "$ENV_FILE" | tail -1 | cut -d= -f2-)
     if [ -n "$old" ] && [ -n "$value" ] && [ "$old" != "$value" ]; then
