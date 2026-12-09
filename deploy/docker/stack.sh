@@ -19,6 +19,10 @@ demo_mode_from_env() {
   local login
   login=$(grep '^LOGIN_REQUIRED=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2 | tr -d ' "' | tr '[:upper:]' '[:lower:]')
   if [ "$login" = "false" ]; then export DEMO_MODE=true; else export DEMO_MODE=false; fi
+  # The apps answer the demo controls when Horizon offers them: in demo mode, or with DEMO_CONTROLS.
+  local controls
+  controls=$(grep '^DEMO_CONTROLS=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2 | tr -d ' "' | tr '[:upper:]' '[:lower:]')
+  if [ "$DEMO_MODE" = "true" ] || [ "$controls" = "true" ]; then export APPS_DEMO_MODE=true; else export APPS_DEMO_MODE=false; fi
 }
 
 need_docker() {
@@ -156,6 +160,7 @@ report() {  # mode
 MSG
   [ "$1" = "development" ] && echo "  Horizon's code changes reload by themselves (next dev); the AI apps' projects are rebuilt by make dev."
   [ "$demo" = "true" ] && echo "  Demo mode: log in with one click, then press 'Reset demo' on the board."
+  [ "$demo" != "true" ] && [ "$APPS_DEMO_MODE" = "true" ] && echo "  Demo controls: log in as the admin to Reset demo, Pause, New task now, Fast-forward."
   [ "$(grep '^TEST_DATA=' "$ENV_FILE" | cut -d= -f2)" != "false" ] && echo "  TEST DATA: every page says so (TEST_DATA=true in deploy/docker/.env). Mails: drop .eml files in the mailhandler project's data/mailbox/Inbox."
   echo "  Logs: make logs   Stop: make down   All commands: make help"
 }

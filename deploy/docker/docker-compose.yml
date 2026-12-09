@@ -48,10 +48,12 @@ services:
     ports: ["3000:3000"]
     environment:
       AUTH_SECRET: ${AUTH_SECRET:?missing - run make up or make dev, it creates deploy/docker/.env}
-      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_MODE: ${DEMO_MODE:-false}   # one-click logins (make up: LOGIN_REQUIRED=false)
+      DEMO_CONTROLS: ${DEMO_CONTROLS:-false}   # Reset demo, Pause, ... for admins while login is required
       TEST_DATA: ${TEST_DATA:-true}   # the "TEST DATA · not production" banner on every page
       DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
-      DEMO_AI_APPS: HIRO=http://hiro-runs:8001,HIPPO=http://hippo-runs:8002,HORSE=http://horse-runs:8003,HARE=http://hare-runs:8005,MAIL=http://mailhandler:8004
+      # Where Horizon reaches each app (the demo controls, and "Show the flow" on a task's page)
+      AI_APPS: HIRO=http://hiro-runs:8001,HIPPO=http://hippo-runs:8002,HORSE=http://horse-runs:8003,HARE=http://hare-runs:8005,MAIL=http://mailhandler:8004
     volumes: ["horizon-data:/data"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -107,7 +109,7 @@ services:
       HORIZON_PUBLIC_URL: http://localhost:3000
       HORIZON_API_KEY: ${HIRO_API_KEY}
       INBOX_TOKEN: ${INBOX_TOKEN}
-      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_MODE: ${APPS_DEMO_MODE:-false}   # the demo controls (make up: DEMO_CONTROLS or LOGIN_REQUIRED=false)
       DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
       READ_WORKERS: ${READ_WORKERS:-1}
     read_only: true            # stores nothing itself: everything is in hiro-db
@@ -195,7 +197,7 @@ services:
       HORIZON_PUBLIC_URL: http://localhost:3000
       HORIZON_API_KEY: ${HIPPO_API_KEY}
       INBOX_TOKEN: ${INBOX_TOKEN}   # the mail handler's POST /inbox, and HIRO's GET /api/records
-      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_MODE: ${APPS_DEMO_MODE:-false}   # the demo controls (make up: DEMO_CONTROLS or LOGIN_REQUIRED=false)
       DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
       READ_WORKERS: ${READ_WORKERS:-1}
     read_only: true            # stores nothing itself: everything is in hippo-db
@@ -284,7 +286,7 @@ services:
       HORIZON_PUBLIC_URL: http://localhost:3000
       HORIZON_API_KEY: ${HORSE_API_KEY}
       INBOX_TOKEN: ${INBOX_TOKEN}   # the mail handler's POST /inbox
-      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_MODE: ${APPS_DEMO_MODE:-false}   # the demo controls (make up: DEMO_CONTROLS or LOGIN_REQUIRED=false)
       DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
       READ_WORKERS: ${READ_WORKERS:-1}
     read_only: true            # stores nothing itself: everything is in horse-db
@@ -373,7 +375,7 @@ services:
       HORIZON_PUBLIC_URL: http://localhost:3000
       HORIZON_API_KEY: ${HARE_API_KEY}
       INBOX_TOKEN: ${INBOX_TOKEN}   # the mail handler's POST /inbox
-      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_MODE: ${APPS_DEMO_MODE:-false}   # the demo controls (make up: DEMO_CONTROLS or LOGIN_REQUIRED=false)
       DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
       READ_WORKERS: ${READ_WORKERS:-1}
     read_only: true            # stores nothing itself: everything is in hare-db
@@ -444,7 +446,7 @@ services:
       HARE_INBOX: http://hare-runs:8005/inbox
       # /health, and Horizon's demo controls (pause, new task, reset); not published
       HTTP_PORT: "8004"
-      DEMO_MODE: ${DEMO_MODE:-false}
+      DEMO_MODE: ${APPS_DEMO_MODE:-false}   # the demo controls (make up: DEMO_CONTROLS or LOGIN_REQUIRED=false)
       DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
       DEMO_MAILS_DIR: /data/demo_mails
       # The pace, so each mail can be followed on the board: after Reset demo one demo mail

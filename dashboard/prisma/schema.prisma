@@ -46,7 +46,23 @@ model Task {
   completedById String? // set when the person who stored the result is a Horizon user
   completedByName String? // otherwise the name the AI app sent
   completedBy   User?     @relation(fields: [completedById], references: [id])
+  events        TaskEvent[]
 
   @@unique([appId, externalId])
   @@index([status])
+}
+
+/// Every status change of a task, in order: the task's way through the system as Horizon saw
+/// it (Mailbox, Processing, Staging, ...). Shown by "Show the flow" on the task page, together
+/// with what the AI app reports about its own steps.
+model TaskEvent {
+  id     String   @id @default(cuid())
+  taskId String
+  task   Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  at     DateTime @default(now())
+  app    String // which app sent it: MAIL, HIRO, HIPPO, ...
+  status String // the status the task moved to
+  note   String? // the result line, or who completed it
+
+  @@index([taskId, at])
 }

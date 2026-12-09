@@ -195,12 +195,13 @@ export function groupByStage<T extends TaskTimes>(tasks: readonly T[], now: Date
 
 // ---------- Task detail page ----------
 
-/** Placeholder texts for the parts of the task page that are not built yet. */
+/** Texts on the task page. */
 export const DETAIL_TEXT = {
-  comingSoon: "Coming soon",
   working: (app: string) => `${app} is working on this task…`,
   process: (app: string) =>
-    `The steps ${app} takes to solve this task will be shown here when the AI applications are connected.`,
+    app === "MAIL"
+      ? "Every status change of this mail on the board, from the Mailbox on, with the time it took."
+      : `Every step this task took: through the mailbox, into ${app}, each step ${app} ran (which language model it called, how long it took, how many tokens), corrections and storing.`,
   /** Shown in the Result section while there is no result to show. */
   result: (app: string, inFlight: boolean) =>
     inFlight ? `The result will appear here when ${app} has finished.` : `${app} did not send a result for this task.`,

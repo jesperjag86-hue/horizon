@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { appFromRequest } from "@/lib/apiKey";
 import { jsonError, serializeTask, updateTaskSchema } from "@/lib/taskApi";
+import { eventNote, recordTaskEvent } from "@/lib/taskEvents";
 
 type Ctx = { params: Promise<{ externalId: string }> };
 
@@ -64,7 +65,11 @@ export async function PATCH(req: Request, ctx: Ctx) {
   const updated = await db.task.update({
     where: { id: task.id },
     data: { ...fields, ...(status ? { status } : {}), ...statusAt, readyAt, ...completion },
-    include: { completedBy: { select: { name: true } } },
+    include: { completedBy: { select: { name: true } }, app: { select: { name: true } } },
   });
+  if (status && status !== task.status) {
+    const who = updated.completedBy?.name ?? updated.completedByName;
+    await recordTaskEvent(task.id, updated.app.name, status, eventNote(status, fields.result ?? updated.result, who));
+  }
   return Response.json(serializeTask(updated));
 }

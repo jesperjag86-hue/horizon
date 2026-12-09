@@ -26,7 +26,7 @@ function fakeApps(replies: Record<string, { status: number; body?: unknown } | "
 }
 
 beforeEach(async () => {
-  process.env.DEMO_AI_APPS = "HIRO=http://hiro.test, HIPPO=http://hippo.test/ , HORSE=http://horse.test";
+  process.env.AI_APPS = "HIRO=http://hiro.test, HIPPO=http://hippo.test/ , HORSE=http://horse.test";
   process.env.DEMO_CONTROL_TOKEN = "secret";
   await db.task.deleteMany();
   for (const name of ["HIRO", "HIPPO", "HORSE"]) {
@@ -35,12 +35,12 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
-  delete process.env.DEMO_AI_APPS;
+  delete process.env.AI_APPS;
   delete process.env.DEMO_CONTROL_TOKEN;
 });
 
 describe("demo mode: Horizon passes the demo controls on to the AI apps", () => {
-  it("reads DEMO_AI_APPS", () => {
+  it("reads AI_APPS (DEMO_AI_APPS is its old name)", () => {
     expect(demoApps()).toEqual([
       { name: "HIRO", url: "http://hiro.test" },
       { name: "HIPPO", url: "http://hippo.test" },
@@ -66,7 +66,7 @@ describe("demo mode: Horizon passes the demo controls on to the AI apps", () => 
   });
 
   it("new task: always a new mail in the mail handler, never a PDF straight to an AI app", async () => {
-    process.env.DEMO_AI_APPS += ",MAIL=http://mail.test";
+    process.env.AI_APPS += ",MAIL=http://mail.test";
     const { calls, fetchFn } = fakeApps({
       "http://mail.test": { status: 200, body: { started: "Invoice from Fjordtech ApS" } },
       "http://hiro.test": { status: 200, body: {} },

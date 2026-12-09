@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { DETAIL_TEXT, ageText, isInFlight, taskFacts } from "@/lib/board";
 import { loadTask, toBoardTask } from "@/lib/boardTasks";
-import { isDemoMode } from "@/lib/demoMode";
+import { isDemoMode, mayUseDemoControls } from "@/lib/demoMode";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { DemoControls } from "@/components/DemoControls";
 import { Header } from "@/components/Header";
@@ -30,6 +30,7 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
 
   const { id } = await params;
   const demo = isDemoMode();
+  const controls = mayUseDemoControls(session.user.role);
   const now = new Date();
   const row = await loadTask(id);
   const task = row ? toBoardTask(row, now) : null;
@@ -37,10 +38,10 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
 
   return (
     <>
-      {!demo && <AutoRefresh seconds={10} />}
+      {!controls && <AutoRefresh seconds={10} />}
       <Header name={session.user.name ?? session.user.email ?? ""} isAdmin={session.user.role === "ADMIN"} demo={demo} />
       <main className="mx-auto max-w-[1700px] px-4 py-5">
-        {demo && <DemoControls />}
+        {controls && <DemoControls />}
         <div className="mx-auto max-w-3xl">
           <Link href="/" className="mb-4 inline-block text-sm text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white">
             ← Back to board
@@ -79,20 +80,21 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
                 </dl>
               </Panel>
 
-              {task.appName !== "MAIL" && (
-                <Panel title="Process">
-                  {inFlight && (
-                    <div className="mb-3 flex items-center gap-2 text-sm text-orange-700 dark:text-orange-300">
-                      {task.stage === "running" && <Spinner />}
-                      <span>{task.stage === "staging" ? `Waiting for ${task.appName} to start reading…` : DETAIL_TEXT.working(task.appName)}</span>
-                    </div>
-                  )}
-                  <div className={placeholder}>
-                    <strong className="mb-1 block text-slate-900 dark:text-white">{DETAIL_TEXT.comingSoon}</strong>
-                    {DETAIL_TEXT.process(task.appName)}
+              <Panel title="Process">
+                {inFlight && task.appName !== "MAIL" && (
+                  <div className="mb-3 flex items-center gap-2 text-sm text-orange-700 dark:text-orange-300">
+                    {task.stage === "running" && <Spinner />}
+                    <span>{task.stage === "staging" ? `Waiting for ${task.appName} to start reading…` : DETAIL_TEXT.working(task.appName)}</span>
                   </div>
-                </Panel>
-              )}
+                )}
+                <p className="mb-3 text-sm text-slate-600 dark:text-slate-300">{DETAIL_TEXT.process(task.appName)}</p>
+                <Link
+                  href={`/tasks/${task.id}/flow`}
+                  className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
+                >
+                  Show the flow →
+                </Link>
+              </Panel>
 
               <Panel title={task.appName === "MAIL" ? "Outcome" : "Result"}>
                 {task.result ? (

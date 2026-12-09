@@ -2,6 +2,7 @@ import { db } from "@/lib/db";
 import { appFromRequest } from "@/lib/apiKey";
 import { newShortId } from "@/lib/shortId";
 import { createTaskSchema, jsonError, serializeTask } from "@/lib/taskApi";
+import { eventNote, recordTaskEvent } from "@/lib/taskEvents";
 
 /**
  * The mail handler's open task for a mail ("mail-<id>"), if there is one to take over.
@@ -58,6 +59,7 @@ export async function POST(req: Request) {
         readyAt,
       },
     });
+    await recordTaskEvent(task.id, app.name, status, `took over the mail's card${fields.result ? `: ${fields.result}` : ""}`);
     return Response.json(serializeTask(task), { status: 201 });
   }
 
@@ -75,6 +77,7 @@ export async function POST(req: Request) {
     : await db.task.create({
         data: { ...fields, externalId, shortId: await newShortId(), status, statusAt: new Date(), readyAt, appId: app.id },
       });
+  if (!existing || existing.status !== status) await recordTaskEvent(task.id, app.name, status, eventNote(status, fields.result));
 
   return Response.json(serializeTask(task), { status: existing ? 200 : 201 });
 }

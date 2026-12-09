@@ -3,7 +3,7 @@
 import { AuthError } from "next-auth";
 import { revalidatePath } from "next/cache";
 import { auth, signIn } from "@/auth";
-import { isDemoMode } from "@/lib/demoMode";
+import { isDemoMode, mayUseDemoControls } from "@/lib/demoMode";
 import {
   callAllDemoApps,
   demoApps,
@@ -14,11 +14,11 @@ import {
   type DemoAppReply,
 } from "@/lib/demoServer";
 
-/** Every demo action needs demo mode and a logged-in user. */
+/** Every demo action needs the demo controls on, and a logged-in user who may use them. */
 async function requireDemo() {
-  if (!isDemoMode()) throw new Error("Demo mode is off");
   const session = await auth();
   if (!session?.user) throw new Error("Not logged in");
+  if (!mayUseDemoControls(session.user.role)) throw new Error("The demo controls are off for you");
 }
 
 function refreshPages() {

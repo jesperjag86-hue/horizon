@@ -39,8 +39,9 @@ export async function ensureDemoUsers() {
 
 export type DemoApp = { name: string; url: string };
 
-/** Parses DEMO_AI_APPS ("HIRO=http://localhost:8001,HIPPO=..."). */
-export function demoApps(raw: string | undefined = process.env.DEMO_AI_APPS): DemoApp[] {
+/** Parses AI_APPS ("HIRO=http://hiro-runs:8001,HIPPO=..."): where Horizon reaches each app's run
+ * service, for the demo controls and for "Show the flow". DEMO_AI_APPS is its old name. */
+export function demoApps(raw: string | undefined = process.env.AI_APPS ?? process.env.DEMO_AI_APPS): DemoApp[] {
   return (raw ?? "")
     .split(/[,;]/)
     .map((entry) => entry.trim())
@@ -122,10 +123,12 @@ export async function resetDemo(options?: Parameters<typeof callDemoApp>[2]) {
  * running) keep their times: the mail handler and the AI apps move them on.
  */
 export async function fastForwardDemo(ms: number = DAY) {
-  const tasks = await db.task.findMany({ where: { status: { notIn: [...IN_FLIGHT] } } });
+  const tasks = await db.task.findMany({ where: { status: { notIn: [...IN_FLIGHT] } }, include: { events: true } });
   const back = (d: Date | null) => (d ? new Date(d.getTime() - ms) : null);
-  await db.$transaction(
-    tasks.map((t) =>
+  await db.$transaction([
+    // Their flow's events move with them, so "Show the flow" stays in order.
+    ...tasks.flatMap((t) => t.events.map((e) => db.taskEvent.update({ where: { id: e.id }, data: { at: back(e.at)! } }))),
+    ...tasks.map((t) =>
       db.task.update({
         where: { id: t.id },
         data: {
@@ -136,7 +139,7 @@ export async function fastForwardDemo(ms: number = DAY) {
         },
       }),
     ),
-  );
+  ]);
 }
 
 // ---------- Pop-up messages ----------

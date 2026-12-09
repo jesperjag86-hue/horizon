@@ -6,7 +6,7 @@ import { TASK_APPS } from "@/lib/constants";
 import { NEEDS_PERSON, PIPELINE, STAGES, ageText, groupByStage, type Stage } from "@/lib/board";
 import { loadTasks, toBoardTask, type BoardTask } from "@/lib/boardTasks";
 import { parseShortId } from "@/lib/shortId";
-import { isDemoMode } from "@/lib/demoMode";
+import { isDemoMode, mayUseDemoControls } from "@/lib/demoMode";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { DemoControls } from "@/components/DemoControls";
 import { Header } from "@/components/Header";
@@ -55,6 +55,7 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   const completedTab = params.view === "completed";
   const now = new Date();
   const demo = isDemoMode();
+  const controls = mayUseDemoControls(session.user.role);
   const demoUser = demo ? (session.user.email ?? null) : null;
   const query = (params.q ?? "").trim();
 
@@ -113,10 +114,10 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
 
   return (
     <>
-      {!demo && <AutoRefresh seconds={10} />}
+      {!controls && <AutoRefresh seconds={10} />}
       <Header name={session.user.name ?? session.user.email ?? ""} isAdmin={session.user.role === "ADMIN"} demo={demo} />
       <main className="mx-auto max-w-[1700px] px-4 py-5">
-        {demo && <DemoControls />}
+        {controls && <DemoControls />}
 
         <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>

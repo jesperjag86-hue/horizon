@@ -145,6 +145,27 @@ describe("AI app API", () => {
     expect(await db.task.count({ where: { externalId: "mail-77" } })).toBe(0);
   });
 
+  it("records every status change as the task's flow, through the mail card's takeover", async () => {
+    expect((await POST(req("POST", { externalId: "mail-90", title: "Renewal", status: "RECEIVED" }))).status).toBe(201);
+    await PATCH(req("PATCH", { status: "PROCESSING" }), ctx("mail-90"));
+    const mail = await db.task.findFirstOrThrow({ where: { externalId: "mail-90" } });
+    await db.task.update({ where: { id: mail.id }, data: { appId: (await db.aiApp.upsert({ where: { name: "MAIL" }, update: {}, create: { name: "MAIL", apiKeyHash: "y" } })).id } });
+    const run = await (await POST(req("POST", { externalId: "run-90", title: "a.pdf", status: "STAGED", mailTask: "mail-90" }))).json();
+    expect(run.id).toBe(mail.id); // the same card: its flow goes on
+    await PATCH(req("PATCH", { status: "RUNNING" }), ctx("run-90"));
+    await PATCH(req("PATCH", { status: "RUNNING" }), ctx("run-90")); // no change: no event
+    await PATCH(req("PATCH", { status: "READY", result: "3 changes found." }), ctx("run-90"));
+    await PATCH(req("PATCH", { status: "DONE", completedBy: "Anna Jensen" }), ctx("run-90"));
+    const events = await db.taskEvent.findMany({ where: { taskId: mail.id }, orderBy: { at: "asc" } });
+    expect(events.map((e) => e.status)).toEqual(["RECEIVED", "PROCESSING", "STAGED", "RUNNING", "READY", "DONE"]);
+    expect(events.map((e) => e.app)).toEqual(["HIRO", "HIRO", "HIRO", "HIRO", "HIRO", "HIRO"]);
+    expect(events[2].note).toBe("took over the mail's card");
+    expect(events[4].note).toBe("3 changes found.");
+    expect(events[5].note).toBe("by Anna Jensen");
+    await db.task.delete({ where: { id: mail.id } });
+    expect(await db.taskEvent.count({ where: { taskId: mail.id } })).toBe(0); // they go with the task
+  });
+
   it("rejects unknown statuses", async () => {
     expect((await POST(req("POST", { externalId: "x-1", title: "x", status: "WAITING" }))).status).toBe(400);
   });
