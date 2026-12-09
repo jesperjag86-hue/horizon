@@ -42,10 +42,6 @@ setup_env() {
     -e "s|^HARE_API_KEY=.*|HARE_API_KEY=hz_hare_$(random)|" \
     -e "s|^MAIL_API_KEY=.*|MAIL_API_KEY=hz_mail_$(random)|" \
     -e "s|^INBOX_TOKEN=.*|INBOX_TOKEN=$(random)|" \
-    -e "s|^HIRO_DB_PASSWORD=.*|HIRO_DB_PASSWORD=$(random)|" \
-    -e "s|^HIPPO_DB_PASSWORD=.*|HIPPO_DB_PASSWORD=$(random)|" \
-    -e "s|^HARE_DB_PASSWORD=.*|HARE_DB_PASSWORD=$(random)|" \
-    -e "s|^HORSE_DB_PASSWORD=.*|HORSE_DB_PASSWORD=$(random)|" \
     deploy/docker/.env.example > "$ENV_FILE"
 }
 
@@ -63,22 +59,43 @@ add_missing_env() {
     printf '\n# Login: true = email and password; false = one-click logins and the demo controls\nLOGIN_REQUIRED=true\n' >> "$ENV_FILE"
     echo "Added LOGIN_REQUIRED=true to $ENV_FILE"
   }
-  grep -q '^HIRO_DB_PASSWORD=' "$ENV_FILE" || {
-    printf '\n# HIRO database (hiro-db)\nHIRO_DB_PASSWORD=%s\n' "$(random)" >> "$ENV_FILE"
-    echo "Added HIRO_DB_PASSWORD to $ENV_FILE"
-  }
-  grep -q '^HIPPO_DB_PASSWORD=' "$ENV_FILE" || {
-    printf '\n# HIPPO is the hippo project (HIPPO_PROJECT_DIR, default ../hippo); its database (hippo-db)\nHIPPO_DB_PASSWORD=%s\n' "$(random)" >> "$ENV_FILE"
-    echo "Added HIPPO_DB_PASSWORD to $ENV_FILE"
-  }
-  grep -q '^HARE_DB_PASSWORD=' "$ENV_FILE" || {
-    printf '\n# HARE is the hare project (HARE_PROJECT_DIR, default ../hare); its database (hare-db)\nHARE_DB_PASSWORD=%s\n' "$(random)" >> "$ENV_FILE"
-    echo "Added HARE_DB_PASSWORD to $ENV_FILE"
-  }
-  grep -q '^HORSE_DB_PASSWORD=' "$ENV_FILE" || {
-    printf '\n# HORSE is the horse project (HORSE_PROJECT_DIR, default ../horse); its database (horse-db)\nHORSE_DB_PASSWORD=%s\n' "$(random)" >> "$ENV_FILE"
-    echo "Added HORSE_DB_PASSWORD to $ENV_FILE"
-  }
+}
+
+# Each AI app's database password lives in that app's own .env (<APP>_DB_PASSWORD): its
+# database and run service read it from there, inside Horizon and when the app runs on its
+# own. An older Horizon .env still holding one: it moves to the app's .env (the existing
+# database was created with it). Missing everywhere: a random one is created.
+app_db_passwords() {
+  local app APP dir project_env value old
+  for app in hiro hippo hare horse; do
+    APP=$(echo "$app" | tr '[:lower:]' '[:upper:]')
+    dir=$(grep "^${APP}_PROJECT_DIR=" "$ENV_FILE" | tail -1 | cut -d= -f2)
+    dir="deploy/docker/${dir:-../../../$app}"
+    if [ ! -d "$dir" ]; then
+      echo "The $app project is not at $dir: set ${APP}_PROJECT_DIR in $ENV_FILE"; exit 1
+    fi
+    project_env="$dir/.env"
+    value=$(grep "^${APP}_DB_PASSWORD=" "$project_env" 2>/dev/null | tail -1 | cut -d= -f2-)
+    old=$(grep "^${APP}_DB_PASSWORD=" "$ENV_FILE" | tail -1 | cut -d= -f2-)
+    if [ -n "$old" ] && [ -n "$value" ] && [ "$old" != "$value" ]; then
+      echo "${APP}_DB_PASSWORD differs in $ENV_FILE and $project_env. Keep the one ${app}-db was"
+      echo "created with in $project_env, and delete the line from $ENV_FILE."; exit 1
+    fi
+    if [ -z "$value" ]; then
+      value=${old:-$(random)}
+      if grep -q "^${APP}_DB_PASSWORD=" "$project_env" 2>/dev/null; then
+        sed -i.bak -e "s|^${APP}_DB_PASSWORD=.*|${APP}_DB_PASSWORD=$value|" "$project_env" && rm -f "$project_env.bak"
+      else
+        printf '\n# The database password (%s-db), for Horizon and for make up in this project\n%s_DB_PASSWORD=%s\n' \
+          "$app" "$APP" "$value" >> "$project_env"
+      fi
+      echo "Set ${APP}_DB_PASSWORD in $project_env"
+    fi
+    if grep -q "^${APP}_DB_PASSWORD=" "$ENV_FILE"; then
+      sed -i.bak -e "/^${APP}_DB_PASSWORD=/d" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
+      echo "Moved ${APP}_DB_PASSWORD from $ENV_FILE to $project_env"
+    fi
+  done
 }
 
 # Our own containers may hold the ports (they are replaced); anything else is reported.
@@ -144,15 +161,15 @@ MSG
 }
 
 case "${1:-}" in
-  setup) setup_env; add_missing_env ;;
+  setup) setup_env; add_missing_env; app_db_passwords ;;
   up)
-    need_docker; setup_env; add_missing_env; demo_mode_from_env; check_ports
+    need_docker; setup_env; add_missing_env; app_db_passwords; demo_mode_from_env; check_ports
     "${BASE[@]}" build || exit 1
     fix_volume_owners
     "${BASE[@]}" up -d --remove-orphans || exit 1
     wait_healthy "${BASE[@]}" && report production ;;
   dev)
-    need_docker; setup_env; add_missing_env; demo_mode_from_env; check_ports
+    need_docker; setup_env; add_missing_env; app_db_passwords; demo_mode_from_env; check_ports
     # -V: fresh node_modules from the image, so a changed package.json takes effect
     "${ALL[@]}" up -d --build --renew-anon-volumes --remove-orphans || exit 1
     wait_healthy "${ALL[@]}" && report development ;;

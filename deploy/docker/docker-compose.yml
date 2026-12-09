@@ -72,10 +72,14 @@ services:
   #   hiro-web       the project's web page and its nginx (frontend/nginx.conf)
   hiro-db:
     image: postgres:17-alpine
+    # The password is HIRO_DB_PASSWORD in the hiro project's own .env (make up creates it
+    # there), not in Horizon's .env. It is set when the database is first created.
+    env_file:
+      - path: ${HIRO_PROJECT_DIR:-../../../hiro}/.env
+    entrypoint: ["sh", "-c", ': "$${HIRO_DB_PASSWORD:?set HIRO_DB_PASSWORD in the hiro project .env}"; POSTGRES_PASSWORD="$$HIRO_DB_PASSWORD" exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_DB: hiro
       POSTGRES_USER: hiro
-      POSTGRES_PASSWORD: ${HIRO_DB_PASSWORD:?missing - run make up or make dev, it adds it to deploy/docker/.env}
     ports: ["127.0.0.1:5433:5432"]   # your SQL client: localhost:5433, user hiro, database hiro
     volumes: ["hiro-db-data:/var/lib/postgresql/data"]
     healthcheck:
@@ -88,12 +92,14 @@ services:
   hiro-runs:
     build:
       context: ${HIRO_PROJECT_DIR:-../../../hiro}
+    env_file:
+      - path: ${HIRO_PROJECT_DIR:-../../../hiro}/.env   # HIRO_DB_PASSWORD; the settings below win over that file
     image: horizon-hiro
     entrypoint: ["python", "-m", "runs"]
     environment:
       HOST: 0.0.0.0
       PORT: "8001"
-      DATABASE_URL: postgresql://hiro:${HIRO_DB_PASSWORD}@hiro-db:5432/hiro
+      DATABASE_URL: postgresql://hiro@hiro-db:5432/hiro   # the password: HIRO_DB_PASSWORD from the project's .env
       PUBLIC_URL: http://localhost:8001
       PIPELINE_URL: http://hiro-pipeline:8000
       HIPPO_URL: http://hippo-runs:8002   # HIRO checks invoice lines against the policies HIPPO stored
@@ -155,10 +161,14 @@ services:
   #   hippo-web       the project's web page and its nginx (frontend/nginx.conf)
   hippo-db:
     image: postgres:17-alpine
+    # The password is HIPPO_DB_PASSWORD in the hippo project's own .env (make up creates it
+    # there), not in Horizon's .env. It is set when the database is first created.
+    env_file:
+      - path: ${HIPPO_PROJECT_DIR:-../../../hippo}/.env
+    entrypoint: ["sh", "-c", ': "$${HIPPO_DB_PASSWORD:?set HIPPO_DB_PASSWORD in the hippo project .env}"; POSTGRES_PASSWORD="$$HIPPO_DB_PASSWORD" exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_DB: hippo
       POSTGRES_USER: hippo
-      POSTGRES_PASSWORD: ${HIPPO_DB_PASSWORD:?missing - run make up or make dev, it adds it to deploy/docker/.env}
     ports: ["127.0.0.1:5434:5432"]   # your SQL client: localhost:5434, user hippo, database hippo
     volumes: ["hippo-db-data:/var/lib/postgresql/data"]
     healthcheck:
@@ -171,12 +181,14 @@ services:
   hippo-runs:
     build:
       context: ${HIPPO_PROJECT_DIR:-../../../hippo}
+    env_file:
+      - path: ${HIPPO_PROJECT_DIR:-../../../hippo}/.env   # HIPPO_DB_PASSWORD; the settings below win over that file
     image: horizon-hippo
     entrypoint: ["python", "-m", "runs"]
     environment:
       HOST: 0.0.0.0
       PORT: "8002"
-      DATABASE_URL: postgresql://hippo:${HIPPO_DB_PASSWORD}@hippo-db:5432/hippo
+      DATABASE_URL: postgresql://hippo@hippo-db:5432/hippo   # the password: HIPPO_DB_PASSWORD from the project's .env
       PUBLIC_URL: http://localhost:8002
       PIPELINE_URL: http://hippo-pipeline:8000
       HORIZON_URL: http://horizon:3000
@@ -238,10 +250,14 @@ services:
   #   horse-web       the project's web page and its nginx (frontend/nginx.conf)
   horse-db:
     image: postgres:17-alpine
+    # The password is HORSE_DB_PASSWORD in the horse project's own .env (make up creates it
+    # there), not in Horizon's .env. It is set when the database is first created.
+    env_file:
+      - path: ${HORSE_PROJECT_DIR:-../../../horse}/.env
+    entrypoint: ["sh", "-c", ': "$${HORSE_DB_PASSWORD:?set HORSE_DB_PASSWORD in the horse project .env}"; POSTGRES_PASSWORD="$$HORSE_DB_PASSWORD" exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_DB: horse
       POSTGRES_USER: horse
-      POSTGRES_PASSWORD: ${HORSE_DB_PASSWORD:?missing - run make up or make dev, it adds it to deploy/docker/.env}
     ports: ["127.0.0.1:5436:5432"]   # your SQL client: localhost:5436, user horse, database horse
     volumes: ["horse-db-data:/var/lib/postgresql/data"]
     healthcheck:
@@ -254,12 +270,14 @@ services:
   horse-runs:
     build:
       context: ${HORSE_PROJECT_DIR:-../../../horse}
+    env_file:
+      - path: ${HORSE_PROJECT_DIR:-../../../horse}/.env   # HORSE_DB_PASSWORD; the settings below win over that file
     image: horizon-horse
     entrypoint: ["python", "-m", "runs"]
     environment:
       HOST: 0.0.0.0
       PORT: "8003"
-      DATABASE_URL: postgresql://horse:${HORSE_DB_PASSWORD}@horse-db:5432/horse
+      DATABASE_URL: postgresql://horse@horse-db:5432/horse   # the password: HORSE_DB_PASSWORD from the project's .env
       PUBLIC_URL: http://localhost:8003
       PIPELINE_URL: http://horse-pipeline:8000
       HORIZON_URL: http://horizon:3000
@@ -321,10 +339,14 @@ services:
   #   hare-web       the project's web page and its nginx (frontend/nginx.conf)
   hare-db:
     image: postgres:17-alpine
+    # The password is HARE_DB_PASSWORD in the hare project's own .env (make up creates it
+    # there), not in Horizon's .env. It is set when the database is first created.
+    env_file:
+      - path: ${HARE_PROJECT_DIR:-../../../hare}/.env
+    entrypoint: ["sh", "-c", ': "$${HARE_DB_PASSWORD:?set HARE_DB_PASSWORD in the hare project .env}"; POSTGRES_PASSWORD="$$HARE_DB_PASSWORD" exec docker-entrypoint.sh postgres']
     environment:
       POSTGRES_DB: hare
       POSTGRES_USER: hare
-      POSTGRES_PASSWORD: ${HARE_DB_PASSWORD:?missing - run make up or make dev, it adds it to deploy/docker/.env}
     ports: ["127.0.0.1:5435:5432"]   # your SQL client: localhost:5435, user hare, database hare
     volumes: ["hare-db-data:/var/lib/postgresql/data"]
     healthcheck:
@@ -337,12 +359,14 @@ services:
   hare-runs:
     build:
       context: ${HARE_PROJECT_DIR:-../../../hare}
+    env_file:
+      - path: ${HARE_PROJECT_DIR:-../../../hare}/.env   # HARE_DB_PASSWORD; the settings below win over that file
     image: horizon-hare
     entrypoint: ["python", "-m", "runs"]
     environment:
       HOST: 0.0.0.0
       PORT: "8005"
-      DATABASE_URL: postgresql://hare:${HARE_DB_PASSWORD}@hare-db:5432/hare
+      DATABASE_URL: postgresql://hare@hare-db:5432/hare   # the password: HARE_DB_PASSWORD from the project's .env
       PUBLIC_URL: http://localhost:8005
       PIPELINE_URL: http://hare-pipeline:8000
       HORIZON_URL: http://horizon:3000
