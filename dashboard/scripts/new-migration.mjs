@@ -9,11 +9,19 @@ if (!name) {
   console.error("Give it a name: make migration name=add_priority");
   process.exit(1);
 }
+function shadowUrl() {
+  // The database horizon_shadow (owned by Horizon's login; deploy/docker/postgres/init.sh).
+  const u = new URL(process.env.DATABASE_URL ?? "");
+  u.pathname = "/horizon_shadow";
+  return u.toString();
+}
+
 const sql = execFileSync("node_modules/.bin/prisma", [
   "migrate", "diff",
   "--from-migrations", "prisma/migrations",
   "--to-schema-datamodel", "prisma/schema.prisma",
-  "--shadow-database-url", "file:/tmp/shadow.db",
+  // A scratch database Prisma may empty (deploy/docker/postgres/init.sh makes it).
+  "--shadow-database-url", shadowUrl(),
   "--script",
 ]).toString();
 if (/empty migration/i.test(sql)) {

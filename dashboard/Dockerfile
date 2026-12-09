@@ -21,7 +21,8 @@ RUN npm ci
 # ---- dev: `make dev`, `make test`, ... The source is mounted over /app; node_modules
 # stay the image's own (Linux builds of prisma, esbuild, tailwind). ----
 FROM deps AS dev
-ENV DATABASE_URL=file:/data/horizon.db AUTH_TRUST_HOST=true NEXT_TELEMETRY_DISABLED=1
+# DATABASE_URL (Horizon's PostgreSQL database, schema horizon) comes from docker-compose.yml.
+ENV AUTH_TRUST_HOST=true NEXT_TELEMETRY_DISABLED=1
 EXPOSE 3000
 CMD ["node_modules/.bin/next", "dev", "--hostname", "0.0.0.0", "--port", "3000"]
 
@@ -34,14 +35,12 @@ RUN npm run build \
 
 # ---- migrate: prisma migrate deploy + first-start data ----
 FROM base AS migrate
-ENV NODE_ENV=production DATABASE_URL=file:/data/horizon.db
+ENV NODE_ENV=production
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/prisma ./prisma
 COPY --from=build /app/dist ./dist
 COPY scripts/migrate.sh ./
-RUN mkdir -p /data && chown node:node /data
 USER node
-VOLUME /data
 CMD ["sh", "migrate.sh"]
 
 # ---- runtime: only the standalone server ----
@@ -49,13 +48,10 @@ FROM base AS runtime
 ENV NODE_ENV=production \
     PORT=3000 \
     HOSTNAME=0.0.0.0 \
-    DATABASE_URL=file:/data/horizon.db \
     AUTH_TRUST_HOST=true \
     NEXT_TELEMETRY_DISABLED=1
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
-RUN mkdir -p /data && chown node:node /data
 USER node
-VOLUME /data
 EXPOSE 3000
 CMD ["node", "server.js"]

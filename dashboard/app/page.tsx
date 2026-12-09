@@ -67,7 +67,12 @@ export default async function BoardPage({ searchParams }: { searchParams: Search
   }
   // Anything else filters the board by id or title.
   const search = query
-    ? { OR: [{ shortId: { contains: query.replace(/^#/, "").toLowerCase() } }, { title: { contains: query } }] }
+    ? {
+        OR: [
+          { shortId: { contains: query.replace(/^#/, "").toLowerCase() } },
+          { title: { contains: query, mode: "insensitive" as const } }, // upper or lower case: both match
+        ],
+      }
     : {};
   const appWhere = { ...(appFilter ? { app: { name: appFilter } } : {}), ...search };
 

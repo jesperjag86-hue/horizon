@@ -15,3 +15,5 @@ dashboard/prisma/*.db-journal
 # Docker: generated secrets
 deploy/docker/.env
 
+# The apps' data from before the one database (postgres/move-data.sh): customer data
+deploy/docker/backups/

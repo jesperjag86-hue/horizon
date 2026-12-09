@@ -115,15 +115,16 @@ Then open **http://localhost:3000** and log in with the admin account (`SEED_ADM
 | `make typecheck` | Type-check Horizon |
 | `make migration name=add_x` | Create a database migration after changing `dashboard/prisma/schema.prisma` (applied by the next `make up` / `make dev`) |
 | `make studio` | Browse Horizon's database at http://localhost:5555 |
-| `make hiro-db` | A SQL shell on HIRO's database (try `SELECT * FROM run_results;`) |
-| `make hippo-db` | A SQL shell on HIPPO's database (try `SELECT * FROM run_results;`) |
+| `make db` | A SQL shell on the database as the admin: every schema (try `\dn`, then `\dt hiro.*`) |
+| `make hiro-db` … `make horse-db` | A SQL shell as that app's login, in its own schema (try `SELECT * FROM run_results;`) |
+| `make clean-old-dbs` | Delete the apps' old separate databases, once their data is in the one database (asks first) |
 | `make images` | Build the production images |
 
 `make up` and `make dev` use the same data, so you can switch between them. `make test` and the other development commands run in throwaway containers; they work whether or not the services are running.
 
 **Admin:** log in as the admin to create and deactivate employee accounts on the **Admin** page.
 
-**Settings** are in `deploy/docker/.env`. The first `make up` or `make dev` creates it with fresh secrets, an admin password, the tokens and an API key per app; it is not in git. The AI apps' database passwords are **not** in it: each app's `<APP>_DB_PASSWORD` is in that app's own `deploy/docker/.env` (for example `../hippo/deploy/docker/.env`), where its database and run service read it; `make up` creates it there if it is empty, and moves one left in Horizon's `.env` there. A database's password is set when the database is first created, so change it only together with a new database (`make reset`). To change a setting, edit it and run `make up` (or `make dev`) again. For example:
+**Settings** are in `deploy/docker/.env`. The first `make up` or `make dev` creates it with fresh secrets, an admin password, the tokens and an API key per app; it is not in git. The database's admin, Horizon's and the reporting login's passwords are in it (`POSTGRES_PASSWORD`, `HORIZON_DB_PASSWORD`, `REPORTING_DB_PASSWORD`); each AI app's login password (`<APP>_DB_PASSWORD`) is in that app's own `deploy/docker/.env` (for example `../hippo/deploy/docker/.env`), and `make up` creates it there if it is empty. See [The database](#the-database). To change a setting, edit it and run `make up` (or `make dev`) again. For example:
 - **Login** needs an email and a password (`LOGIN_REQUIRED=true`, the default). `LOGIN_REQUIRED=false` turns on demo mode: one-click logins and the demo controls (see [Demo mode](#demo-mode)); **never in production:** anyone could log in without a password. (`make up` passes it to the containers as `DEMO_MODE`, the other way round.)
 - **Test data** (`TEST_DATA=true`, the default) shows a **"TEST DATA · not production"** banner on every page, and the browser tab says "TEST DATA". Set `TEST_DATA=false` only on a Horizon that receives real mail.
 - **Getting work onto the board** without demo mode: put `.eml` files in the mailhandler project's `data/mailbox/Inbox` (for example the sample mails in its `data/demo_mails`).
@@ -132,12 +133,14 @@ Then open **http://localhost:3000** and log in with the admin account (`SEED_ADM
 
 | Container | Production image runs | Data volume |
 |---|---|---|
-| `horizon-migrate` | once, before Horizon: `prisma migrate deploy` + first-start data (admin, demo accounts, the apps' API keys) | `horizon-data` |
-| `horizon` | `node server.js` (Next.js standalone) | `horizon-data` (database) |
-| `hiro-runs`, `hiro-pipeline`, `hiro-web`, `hiro-db` | HIRO, from the separate hiro project (see below); `hiro-db` is its PostgreSQL database | `hiro-db-data` |
-| `hippo-runs`, `hippo-pipeline`, `hippo-web`, `hippo-db` | HIPPO, from the separate hippo project (see below); `hippo-db` is its PostgreSQL database | `hippo-db-data` |
-| `hare-runs`, `hare-pipeline`, `hare-web`, `hare-db` | HARE, from the separate hare project (see below); `hare-db` is its PostgreSQL database | `hare-db-data` |
-| `horse-runs`, `horse-pipeline`, `horse-web`, `horse-db` | HORSE, from the separate horse project (see below); `horse-db` is its PostgreSQL database | `horse-db-data` |
+| `postgres` | the one database for Horizon and the AI apps (see [The database](#the-database)) | `postgres-data` |
+| `postgres-init` | once, on every start: the schemas and logins, then exits | |
+| `horizon-migrate` | once, before Horizon: `prisma migrate deploy` + first-start data (admin, demo accounts, the apps' API keys) | |
+| `horizon` | `node server.js` (Next.js standalone) | |
+| `hiro-runs`, `hiro-pipeline`, `hiro-web` | HIRO, from the separate hiro project (see below); its tables are in the schema `hiro` | |
+| `hippo-runs`, `hippo-pipeline`, `hippo-web` | HIPPO, from the separate hippo project (see below); its tables are in the schema `hippo` | |
+| `hare-runs`, `hare-pipeline`, `hare-web` | HARE, from the separate hare project (see below); its tables are in the schema `hare` | |
+| `horse-runs`, `horse-pipeline`, `horse-web` | HORSE, from the separate horse project (see below); its tables are in the schema `horse` | |
 | `mailhandler` | the mail router, from the separate mailhandler project (`MAILHANDLER_PROJECT_DIR`, default `../mailhandler`); keys such as `MISTRAL_API_KEY` from that project's `.env` | the project's `data/` folder (mounted; the mailbox) |
 
 - **Hand-over over HTTP:** the mail handler sends each PDF, with its mail note, to the app's `POST /inbox`, protected by `INBOX_TOKEN`. No volumes are shared between containers. Mails reach the mail handler as `.eml` files in its project's `data/mailbox/Inbox`.
@@ -150,6 +153,41 @@ Then open **http://localhost:3000** and log in with the admin account (`SEED_ADM
 - **Something is stuck:** `make logs`, or `make down` then `make dev`.
 - **Start over with empty data:** `make reset`.
 
+## The database
+
+Horizon and the AI apps share **one PostgreSQL database**, `horizon` (the `postgres` container; on
+Azure one Azure Database for PostgreSQL server). Each app has its own **schema** in it, a folder for
+its tables, and its own login that owns only that schema:
+
+```
+database "horizon"     (make db; or a SQL client on localhost:5433, database horizon)
+  schema horizon       Task, TaskEvent, User, AiApp: Horizon's board        login: horizon
+  schema hiro          runs, reads, documents, outbox, corrections, …       login: hiro
+  schema hippo         runs, reads, documents, outbox, corrections, …       login: hippo
+  schema hare          runs, reads, documents, outbox, corrections, …       login: hare
+  schema horse         runs, reads, documents, outbox, corrections, …       login: horse
+  schema horizon_test  Horizon's tests (emptied at every test run)          login: horizon
+database "horizon_shadow"   scratch space for make migration               login: horizon
+```
+
+- **Finding a table:** the schema is the app. `make db`, then `\dn` lists the schemas and
+  `\dt hiro.*` HIRO's tables; every app has a view `run_results` with one row per read
+  (`SELECT * FROM hippo.run_results`).
+- **Logins:** each app's login can create and change tables only in its own schema and starts
+  there, so the apps' code says `runs` and gets `hiro.runs`; it cannot see another app's
+  schema. `reporting` (password `REPORTING_DB_PASSWORD`) may read every schema, and change nothing:
+  for dashboards and exports, for example
+  `SELECT t."shortId", r.* FROM horizon."Task" t JOIN hiro.run_results r ON r.run_id = t."externalId"`.
+- **Between apps:** the apps exchange data through their APIs (HIRO asks HIPPO
+  `GET /api/records`; Horizon asks each app `/api/runs/<id>/flow`), never by reading each
+  other's tables: the APIs apply each app's corrections and rules.
+- **Setup:** `postgres-init` (`deploy/docker/postgres/init.sh`) runs on every `make up` and creates
+  the schemas and logins that are missing, and sets their passwords; it never drops anything.
+- **Before the one database** each app had its own database (volumes `horizon_<app>-db-data`).
+  `make up` moved their data into the schemas once (`deploy/docker/postgres/move-data.sh`,
+  with a full backup first in `deploy/docker/backups/`, which is not in git); `make clean-old-dbs`
+  deletes the old volumes once you have checked. Horizon's board, then in SQLite, started empty.
+
 ## The AI applications
 
 Horizon holds no AI app code. HIRO, HIPPO, HORSE and HARE are separate projects next to it (below), all built the same way: a stateless pipeline with its settings in `hyperparams.py`, a run service with its own PostgreSQL database, and a web page. Each is deployed separately from the others and from Horizon. Each one:
@@ -159,15 +197,15 @@ Horizon holds no AI app code. HIRO, HIPPO, HORSE and HARE are separate projects 
 - lets employees check and store the result, which moves the task to Completed in Horizon
 
 **HIRO is the separate hiro project.** Horizon holds no HIRO code: HIRO reads, keeps and shows its own results, and Horizon only gets each result's card (status, one line of text, link). The hiro project is found at `HIRO_PROJECT_DIR` in `deploy/docker/.env` (default: `../hiro`, next to this folder); `make up` and `make dev` build its images and start three containers:
-- **`hiro-runs`:** takes invoice PDFs from the mail handler (`POST /inbox`, like the other apps), reads each with the pipeline and reports it to Horizon. It keeps everything in **`hiro-db`**, HIRO's PostgreSQL database: every PDF, every run and every read with its result and settings, never overwritten. Query it with `make hiro-db` or any PostgreSQL client on `localhost:5433` (user `hiro`, database `hiro`, password `HIRO_DB_PASSWORD` in the hiro project's `deploy/docker/.env`); the hiro project's README has the tables, example queries and the Azure setup.
+- **`hiro-runs`:** takes invoice PDFs from the mail handler (`POST /inbox`, like the other apps), reads each with the pipeline and reports it to Horizon. It keeps everything in the schema **`hiro`** of [the database](#the-database): every PDF, every run and every read with its result and settings, never overwritten. Query it with `make hiro-db`, or `make db` for every schema; the hiro project's README has the tables and example queries.
 - **`hiro-pipeline`:** reads one PDF with the project's own settings (`hyperparams.py`), **in demo mode too**: HIRO has no dummy reader. Its keys (`LLAMA_CLOUD_API_KEY`, `GROQ_API_KEY`) are read from the hiro project's own `.env`; without them every invoice ends as "Could not read the PDF … Needs a manual check".
 - **`hiro-web`:** the project's web page at http://localhost:8001.
 
-**HIPPO is the separate hippo project**, built the same way as HIRO (`HIPPO_PROJECT_DIR`, default `../hippo`): `hippo-runs` (takes policy PDFs from the mail handler, reports to Horizon, and answers HIRO's policy lookups), `hippo-db` (its PostgreSQL database, `make hippo-db`, `localhost:5434`), `hippo-pipeline` (reads one policy with the project's `hyperparams.py`, in demo mode too; keys from the hippo project's own `.env`) and `hippo-web` (its page at http://localhost:8002). HIRO checks each premium invoice line against the policies HIPPO stored (`HIPPO_URL=http://hippo-runs:8002`). The hippo project's README has the details.
+**HIPPO is the separate hippo project**, built the same way as HIRO (`HIPPO_PROJECT_DIR`, default `../hippo`): `hippo-runs` (takes policy PDFs from the mail handler, reports to Horizon, and answers HIRO's policy lookups), its tables in the schema `hippo` (`make hippo-db`), `hippo-pipeline` (reads one policy with the project's `hyperparams.py`, in demo mode too; keys from the hippo project's own `.env`) and `hippo-web` (its page at http://localhost:8002). HIRO checks each premium invoice line against the policies HIPPO stored (`HIPPO_URL=http://hippo-runs:8002`). The hippo project's README has the details.
 
-**HARE is the separate hare project**, built the same way (`HARE_PROJECT_DIR`, default `../hare`): `hare-runs` (takes question mails from the mail handler as plain text and reports to Horizon), `hare-db` (its PostgreSQL database, `make hare-db`, `localhost:5435`), `hare-pipeline` (answers one question with the project's `hyperparams.py`, in demo mode too: it finds the customer's policy by the sender's address, says whether it is covered, cites the clauses and drafts a reply; keys from the hare project's own `.env`) and `hare-web` (its page at http://localhost:8005, where the employee edits the reply and presses **Send the reply**). The hare project's README has the details.
+**HARE is the separate hare project**, built the same way (`HARE_PROJECT_DIR`, default `../hare`): `hare-runs` (takes question mails from the mail handler as plain text and reports to Horizon), its tables in the schema `hare` (`make hare-db`), `hare-pipeline` (answers one question with the project's `hyperparams.py`, in demo mode too: it finds the customer's policy by the sender's address, says whether it is covered, cites the clauses and drafts a reply; keys from the hare project's own `.env`) and `hare-web` (its page at http://localhost:8005, where the employee edits the reply and presses **Send the reply**). The hare project's README has the details.
 
-**HORSE is the separate horse project**, built the same way (`HORSE_PROJECT_DIR`, default `../horse`): `horse-runs` (takes a renewal's two PDFs from the mail handler, old first, as one task, and reports to Horizon), `horse-db` (its PostgreSQL database, `make horse-db`, `localhost:5436`), `horse-pipeline` (compares the pair with the project's `hyperparams.py`, in demo mode too: every change in cover, sums insured, deductibles, premium and exclusions, most important first; keys, `GROQ_API_KEY`, from the horse project's own `.env`) and `horse-web` (its page at http://localhost:8003, where the underwriter corrects and stores the comparison). The horse project's README has the details.
+**HORSE is the separate horse project**, built the same way (`HORSE_PROJECT_DIR`, default `../horse`): `horse-runs` (takes a renewal's two PDFs from the mail handler, old first, as one task, and reports to Horizon), its tables in the schema `horse` (`make horse-db`), `horse-pipeline` (compares the pair with the project's `hyperparams.py`, in demo mode too: every change in cover, sums insured, deductibles, premium and exclusions, most important first; keys, `GROQ_API_KEY`, from the horse project's own `.env`) and `horse-web` (its page at http://localhost:8003, where the underwriter corrects and stores the comparison). The horse project's README has the details.
 
 **One PDF, one run, one link.** Every PDF is its own run, also when one mail brings several, and its card links to `http://localhost:8001/runs/<run id>`. That page shows that one invoice (the values, the pipeline's problems and steps, the PDF, the mail it came from), with **Store the result** (the card moves to Completed) and **Read again** (with the settings in `hyperparams.py` now). There is no login on HIRO's page. Changes to the hiro project take effect with the next `make up` or `make dev`; its tests run there (`make test`).
 
@@ -273,12 +311,12 @@ The 3-day clock starts when the task first becomes `READY`. Updating the task ag
 ```bash
 make test
 ```
-Horizon's tests use a throwaway `dashboard/prisma/test.db`. They cover the stage rules (including the exact 3-day boundary), the API's pipeline and demo mode. The AI apps' and the mail handler's tests are in their own projects (`make test` there).
+Horizon's tests use the database's throwaway schema `horizon_test` (emptied at every run; `make test` starts the database first). They cover the stage rules (including the exact 3-day boundary), the API's pipeline and demo mode. The AI apps' and the mail handler's tests are in their own projects (`make test` there).
 
 ## Production notes
 - `AUTH_SECRET` must be a long random value: `openssl rand -base64 32`.
 - Set `AUTH_TRUST_HOST=true`, or set `AUTH_URL` to the public URL.
-- SQLite is fine for a single server. To move to PostgreSQL, change `provider` in `dashboard/prisma/schema.prisma` and `DATABASE_URL`.
+- The database: one Azure Database for PostgreSQL server with the database `horizon`; run `deploy/docker/postgres/init.sh` against it once (with `PGHOST`, `PGUSER`, `PGPASSWORD` and the logins' passwords set) and point each `DATABASE_URL` at it. Back it up as one.
 
 ## Project layout
 ```

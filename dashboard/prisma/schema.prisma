@@ -2,8 +2,10 @@ generator client {
   provider = "prisma-client-js"
 }
 
+// One PostgreSQL database for Horizon and the AI apps, one schema per app; Horizon's tables
+// are in the schema "horizon" (DATABASE_URL ends in ?schema=horizon). See the README, "The database".
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 

@@ -1,14 +1,17 @@
 import { execSync } from "node:child_process";
-import { rmSync } from "node:fs";
-import path from "node:path";
+import { testDatabaseUrl } from "./testDatabase";
 
-// Fresh throwaway database for every test run (never touches dev.db).
+// Empties the throwaway schema "horizon_test" and creates Horizon's tables in it, for every
+// test run (never touches the schema "horizon", Horizon's own data). The tables are dropped one
+// by one: Horizon's login owns the schema but may not create schemas, so the schema itself stays.
+const EMPTY_TEST_SCHEMA = `DO $$ DECLARE t record; BEGIN
+  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = 'horizon_test' LOOP
+    EXECUTE format('DROP TABLE horizon_test.%I CASCADE', t.tablename);
+  END LOOP;
+END $$;`;
+
 export default function setup() {
-  for (const f of ["test.db", "test.db-journal"]) {
-    rmSync(path.join(__dirname, "..", "prisma", f), { force: true });
-  }
-  execSync("npx prisma db push --skip-generate", {
-    env: { ...process.env, DATABASE_URL: "file:./test.db" },
-    stdio: "ignore",
-  });
+  const env = { ...process.env, DATABASE_URL: testDatabaseUrl() };
+  execSync(`npx prisma db execute --stdin --url "${env.DATABASE_URL}"`, { env, input: EMPTY_TEST_SCHEMA, stdio: ["pipe", "ignore", "inherit"] });
+  execSync("npx prisma db push --skip-generate --accept-data-loss", { env, stdio: ["ignore", "ignore", "inherit"] });
 }

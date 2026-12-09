@@ -46,6 +46,9 @@ setup_env() {
     -e "s|^HARE_API_KEY=.*|HARE_API_KEY=hz_hare_$(random)|" \
     -e "s|^MAIL_API_KEY=.*|MAIL_API_KEY=hz_mail_$(random)|" \
     -e "s|^INBOX_TOKEN=.*|INBOX_TOKEN=$(random)|" \
+    -e "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(random)|" \
+    -e "s|^HORIZON_DB_PASSWORD=.*|HORIZON_DB_PASSWORD=$(random)|" \
+    -e "s|^REPORTING_DB_PASSWORD=.*|REPORTING_DB_PASSWORD=$(random)|" \
     deploy/docker/.env.example > "$ENV_FILE"
 }
 
@@ -63,6 +66,15 @@ add_missing_env() {
     printf '\n# Login: true = email and password; false = one-click logins and the demo controls\nLOGIN_REQUIRED=true\n' >> "$ENV_FILE"
     echo "Added LOGIN_REQUIRED=true to $ENV_FILE"
   }
+  # The one database (postgres): its admin, Horizon's and the read-only reporting login.
+  local name
+  for name in POSTGRES_PASSWORD HORIZON_DB_PASSWORD REPORTING_DB_PASSWORD; do
+    if [ -z "$(grep "^$name=" "$ENV_FILE" | tail -1 | cut -d= -f2-)" ]; then
+      grep -q "^$name=" "$ENV_FILE" && sed -i.bak -e "/^$name=/d" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
+      printf '%s=%s\n' "$name" "$(random)" >> "$ENV_FILE"
+      echo "Added $name to $ENV_FILE"
+    fi
+  done
 }
 
 # Each AI app's database password lives in that app's own deploy/docker/.env (<APP>_DB_PASSWORD): its
@@ -82,15 +94,15 @@ app_db_passwords() {
     value=$(grep "^${APP}_DB_PASSWORD=" "$project_env" 2>/dev/null | tail -1 | cut -d= -f2-)
     old=$(grep "^${APP}_DB_PASSWORD=" "$ENV_FILE" | tail -1 | cut -d= -f2-)
     if [ -n "$old" ] && [ -n "$value" ] && [ "$old" != "$value" ]; then
-      echo "${APP}_DB_PASSWORD differs in $ENV_FILE and $project_env. Keep the one ${app}-db was"
-      echo "created with in $project_env, and delete the line from $ENV_FILE."; exit 1
+      echo "${APP}_DB_PASSWORD differs in $ENV_FILE and $project_env. Keep the one ${app}'s database"
+      echo "login has in $project_env, and delete the line from $ENV_FILE."; exit 1
     fi
     if [ -z "$value" ]; then
       value=${old:-$(random)}
       if grep -q "^${APP}_DB_PASSWORD=" "$project_env" 2>/dev/null; then
         sed -i.bak -e "s|^${APP}_DB_PASSWORD=.*|${APP}_DB_PASSWORD=$value|" "$project_env" && rm -f "$project_env.bak"
       else
-        printf '\n# The database password (%s-db), for Horizon and for make up in this project\n%s_DB_PASSWORD=%s\n' \
+        printf '\n# The password of %s login in the database, for Horizon and for make up in this project\n%s_DB_PASSWORD=%s\n' \
           "$app" "$APP" "$value" >> "$project_env"
       fi
       echo "Set ${APP}_DB_PASSWORD in $project_env"
@@ -119,22 +131,26 @@ check_ports() {
   fi
 }
 
-# Volumes created by root-run containers (make dev, or older versions) are handed
-# back to the user each production container runs as (safe to repeat).
-fix_volume_owners() {
-  local spec vol image uid
-  for spec in "horizon-data:horizon-dashboard-migrate:1000"; do
-    vol="horizon_${spec%%:*}"; image=$(echo "$spec" | cut -d: -f2); uid=${spec##*:}
-    docker volume inspect "$vol" >/dev/null 2>&1 || continue
-    docker run --rm --user root --entrypoint chown -v "$vol:/data" "$image" -R "$uid:$uid" /data
+# The one database first: postgres up, its schemas and logins (postgres-init), and the apps'
+# data from their old separate databases moved in (once; postgres/move-data.sh), before the
+# apps start and make empty tables of their own.
+database_first() {  # compose command...
+  # The apps' old database containers (from before the one database) hold its port: stop them.
+  local app old
+  for app in hiro hippo hare horse; do
+    old=$(docker ps -q --filter "volume=horizon_${app}-db-data")
+    [ -z "$old" ] || docker stop $old >/dev/null
   done
+  "$@" up -d --wait postgres || exit 1
+  "$@" run --rm --no-deps postgres-init || exit 1
+  bash deploy/docker/postgres/move-data.sh || exit 1
 }
 
 wait_healthy() {  # compose command...
   echo "Waiting for the containers to be healthy (the first start takes a little longer)..."
   for _ in $(seq 1 150); do
     local healthy; healthy=$("$@" ps --format '{{.Service}}={{.Health}}' 2>/dev/null | grep -c "=healthy")
-    if [ "$healthy" -ge 18 ]; then return 0; fi  # horizon-migrate runs once and exits
+    if [ "$healthy" -ge 15 ]; then return 0; fi  # horizon-migrate and postgres-init run once and exit
     sleep 2
   done
   echo "Not all containers became healthy in time:"; "$@" ps; return 1
@@ -149,13 +165,10 @@ report() {  # mode
   Everything is running in Docker ($1):
     Horizon   http://localhost:3000   admin: admin@horizon.local / $admin_pw
     HIRO      http://localhost:8001   (the hiro project; a card opens /runs/<run id>)
-    HIRO's database   localhost:5433, user hiro, database hiro (make hiro-db; password in deploy/docker/.env)
     HIPPO     http://localhost:8002   (the hippo project; a card opens /runs/<run id>)
-    HIPPO's database  localhost:5434, user hippo, database hippo (make hippo-db)
     HORSE     http://localhost:8003   (the horse project: old vs new policy; a card opens /runs/<run id>)
-    HORSE's database  localhost:5436, user horse, database horse (make horse-db)
     HARE      http://localhost:8005   (the hare project: customer questions; a card opens /runs/<run id>)
-    HARE's database   localhost:5435, user hare, database hare (make hare-db)
+    The database      localhost:5433, database horizon, one schema per app (make db; logins in the README)
     MAIL      the mailhandler project: Reset demo sends its data/demo_mails (make logs s=mailhandler)
 MSG
   [ "$1" = "development" ] && echo "  Horizon's code changes reload by themselves (next dev); the AI apps' projects are rebuilt by make dev."
@@ -170,11 +183,12 @@ case "${1:-}" in
   up)
     need_docker; setup_env; add_missing_env; app_db_passwords; demo_mode_from_env; check_ports
     "${BASE[@]}" build || exit 1
-    fix_volume_owners
+    database_first "${BASE[@]}"
     "${BASE[@]}" up -d --remove-orphans || exit 1
     wait_healthy "${BASE[@]}" && report production ;;
   dev)
     need_docker; setup_env; add_missing_env; app_db_passwords; demo_mode_from_env; check_ports
+    database_first "${ALL[@]}"
     # -V: fresh node_modules from the image, so a changed package.json takes effect
     "${ALL[@]}" up -d --build --renew-anon-volumes --remove-orphans || exit 1
     wait_healthy "${ALL[@]}" && report development ;;

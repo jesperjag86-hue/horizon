@@ -20,7 +20,6 @@ services:
       - ../../dashboard:/app
       - /app/node_modules          # the image's own (Linux) node_modules, not the host's
       - horizon-next:/app/.next    # dev build cache, kept out of your working folder
-      - horizon-data:/data
 
 volumes:
   horizon-next:
