@@ -118,6 +118,7 @@ report() {  # mode
 MSG
   [ "$1" = "development" ] && echo "  Horizon's code changes reload by themselves (next dev); the AI apps' projects are rebuilt by make dev."
   [ "$demo" = "true" ] && echo "  Demo mode: log in with one click, then press 'Reset demo' on the board."
+  [ "$(grep '^TEST_DATA=' "$ENV_FILE" | cut -d= -f2)" != "false" ] && echo "  TEST DATA: every page says so (TEST_DATA=true in deploy/docker/.env). Mails: drop .eml files in the mailhandler project's data/mailbox/Inbox."
   echo "  Logs: make logs   Stop: make down   All commands: make help"
 }
 

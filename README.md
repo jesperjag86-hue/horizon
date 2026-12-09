@@ -91,7 +91,7 @@ make dev      # start everything for development: your code is mounted in, chang
 make down     # stop everything (data is kept)
 ```
 
-Then open **http://localhost:3000**, log in with one click, and press **Reset demo**. Both start Horizon, HIRO (from the hiro project), HIPPO, HORSE and HARE (each from its own project) and the mail handler (from the mailhandler project), and print the addresses and the admin login when everything is healthy:
+Then open **http://localhost:3000** and log in with the admin account (`SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `deploy/docker/.env`; `make up` prints them). Both start Horizon, HIRO (from the hiro project), HIPPO, HORSE and HARE (each from its own project) and the mail handler (from the mailhandler project), and print the addresses and the admin login when everything is healthy:
 
 | Service | Address |
 |---|---|
@@ -124,8 +124,9 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 **Admin:** log in as the admin to create and deactivate employee accounts on the **Admin** page.
 
 **Settings** are in `deploy/docker/.env`. The first `make up` or `make dev` creates it with fresh secrets, an admin password, the tokens and an API key per app; it is not in git. To change a setting, edit it and run `make up` (or `make dev`) again. For example:
-- **Demo mode** is on by default (`DEMO_MODE=true`). **Never use demo mode in production:** anyone could log in without a password.
-- **Reading with Claude:** set `ANTHROPIC_API_KEY=…` and `DEMO_MODE=false`.
+- **Login** needs an email and a password (`DEMO_MODE=false`, the default). `DEMO_MODE=true` adds one-click logins and the demo controls (see [Demo mode](#demo-mode)); **never in production:** anyone could log in without a password.
+- **Test data** (`TEST_DATA=true`, the default) shows a **"TEST DATA · not production"** banner on every page, and the browser tab says "TEST DATA". Set `TEST_DATA=false` only on a Horizon that receives real mail.
+- **Getting work onto the board** without demo mode: put `.eml` files in the mailhandler project's `data/mailbox/Inbox` (for example the sample mails in its `data/demo_mails`).
 
 **How the containers fit together:**
 
@@ -209,12 +210,12 @@ Horizon adds the demo conveniences:
 
 **Start it** with `make up` or `make dev`, log in with one click, and press **Reset demo**. The **17 demo mails** (in `<mailhandler project>/data/demo_mails`: 6 invoices for HIRO, real invoice PDFs from the hiro project including 3 insurance premium invoices that HIRO checks against its premium index and against HIPPO's policies; 3 mails with the 20 policy schedules behind those premium invoices for HIPPO, made by the hippo project's `make demo-mails`; 4 renewals for HORSE; 4 customer questions for HARE) arrive in the mail handler's Inbox **one by one**, every 2 seconds (`MAIL_ARRIVAL_SECONDS`), and each card starts in **Mailbox**. That is faster than the mail handler keeps up with, on purpose: it takes one mail at a time, at least 2 seconds in **Mailbox** (`MAIL_PICKUP_SECONDS`) and 3 in **Processing** (`MAIL_PROCESSING_SECONDS`), so mails pile up in the Mailbox. Then each moves on to its app. Each AI app reads one task at a time (`READ_WORKERS=1`), so tasks pile up in **Staging**, then everything ends in **Ready**. To show other mails, change the `.eml` files in `demo_mails`. To see tasks become overdue, use **Fast-forward 1 day** a few times.
 
-Demo mode is switched on with `DEMO_MODE=true` in `deploy/docker/.env`, for Horizon and all the apps at once; they share `DEMO_CONTROL_TOKEN` for the demo controls.
+Demo mode is off by default. Switch it on with `DEMO_MODE=true` in `deploy/docker/.env`, for Horizon and all the apps at once; they share `DEMO_CONTROL_TOKEN` for the demo controls. It is separate from the test data banner (`TEST_DATA`), which stays on either way until Horizon receives real mail.
 
 Things to know:
 - **Reset demo** deletes **all** tasks in Horizon, all data in the AI apps and the mail handler's mailbox, then the demo mails arrive again. The files in `demo_mails` are never changed.
 - **Fast-forward 1 day** really changes the tasks' dates in Horizon's database.
-- **Turning demo mode off:** without `DEMO_MODE=true` the AI apps read PDFs for real (with Claude, or the dummy reader if no API key is set). They still only accept PDFs that came through the mailbox.
+- **With demo mode off** (the default) everyone logs in with a password, there are no demo controls, and the AI apps work as in production: mails reach them only through the mail handler's Inbox. HIPPO then answers HIRO's policy lookups only with the policies an employee actually stored.
 - **Never use demo mode in production.** Anyone could log in without a password.
 
 ## Connecting an AI app
@@ -291,6 +292,7 @@ dashboard/                       Horizon, the board (Next.js)
   lib/board.ts, stage.ts         the board's rules: stages, columns, labels, sorting, time texts
   components/                    task card, header, demo bar, shared styles (ui.tsx)
   lib/demoMode.ts, demoServer.ts demo mode; passes the demo controls on to the AI apps
+  lib/testData.ts                the TEST DATA banner (TEST_DATA)
   lib/apiKey.ts                  API key generation / hashing / lookup
   auth.ts, middleware.ts         Auth.js (email + password); every page needs login, except /login and the API
   prisma/                        schema.prisma; changes as migrations in prisma/migrations/
