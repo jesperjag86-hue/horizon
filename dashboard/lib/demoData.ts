@@ -1,6 +1,6 @@
 /**
  * The demo accounts for demo mode (DEMO_MODE=true): the one-click logins on
- * Horizon's login page. The AI apps use the same accounts (APP_USERS).
+ * Horizon's login page.
  */
 
 export const DEMO_PASSWORD = "demo";

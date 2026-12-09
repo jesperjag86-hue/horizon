@@ -1,22 +1,9 @@
 # `make dev`: the same services as docker-compose.yml, but built for development.
 # Your source is mounted into the containers and code changes reload by themselves:
 #   Horizon        next dev (hot reload)
-#   the AI apps    uvicorn --reload
-#   HIRO, HIPPO, HARE, the mail handler   not here: their projects' images, rebuilt by every `make dev`
+#   HIRO, HIPPO, HORSE, HARE, the mail handler   not here: their projects' images, rebuilt by every `make dev`
 # Data lives in the same volumes as `make up`. Used on top of docker-compose.yml:
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml ...
-
-x-python-dev: &python-dev
-  build:
-    context: ../../ai-applications
-    dockerfile: Dockerfile.dev
-  image: horizon-python-dev
-  pull_policy: build   # local image: build, never pull
-  user: root
-  volumes:
-    - ../../ai-applications:/src
-    - uv-cache:/uv-cache
-    - python-venvs:/venvs
 
 services:
   horizon:
@@ -35,14 +22,5 @@ services:
       - horizon-next:/app/.next    # dev build cache, kept out of your working folder
       - horizon-data:/data
 
-  horse:
-    <<: *python-dev
-    command: in-package horse uvicorn horse.main:app --host 0.0.0.0 --port 8003 --reload --reload-dir /src/horse --reload-dir /src/shared
-    volumes: [../../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, horse-data:/data]
-
-
-
 volumes:
   horizon-next:
-  uv-cache:
-  python-venvs:

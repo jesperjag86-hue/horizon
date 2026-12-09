@@ -288,9 +288,7 @@ These are **not built yet**. Decide them before or during the rollout:
 
 ## 7. Reference implementation
 
-The repository has a working implementation of this plan for all three apps in [`ai-applications/`](../../ai-applications/README.md):
-- **Integration:** the outbox with retries, the three calls, the result page with Store, and failure reporting.
-- **Reading:** Claude reads the PDFs.
+Every app implements this plan in its own project next to Horizon (hiro, hippo, horse, hare): `runs/horizon.py` there has the outbox with retries and the calls, `runs/service.py` the result page's Store, and `runs/reading.py` the failure reporting.
 
 App teams can use it as a starting point, or as a reference for their own systems.
 

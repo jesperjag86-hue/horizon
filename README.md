@@ -64,12 +64,12 @@ Results are checked and stored in the AI app that made them, not in Horizon. Cli
 | Part | Where | Status |
 |---|---|---|
 | Horizon (the board) | this folder | ✅ built |
-| HORSE (the AI app) | [`ai-applications/`](ai-applications/README.md) | ✅ built (Claude reading, or dummy data) |
 | HARE (customer questions) | the separate hare project (`HARE_PROJECT_DIR`) | ✅ built (its own pipeline) |
+| HORSE (old vs new policy) | the separate horse project (`HORSE_PROJECT_DIR`) | ✅ built (its own pipeline) |
 | HIRO (invoices) | the separate hiro project (`HIRO_PROJECT_DIR`) | ✅ built (its own pipeline) |
 | HIPPO (policies) | the separate hippo project (`HIPPO_PROJECT_DIR`) | ✅ built (its own pipeline) |
 | Integration plan for the AI app teams | [`docs/plans/ai-app-integration-plan.md`](docs/plans/ai-app-integration-plan.md) | ✅ written |
-| Mail handler: mail router (Outlook-style mailbox, Gemini classification, hand-over to the apps, cards in Horizon) | the separate mailhandler project (`MAILHANDLER_PROJECT_DIR`), see [the mail handler](ai-applications/README.md#the-mail-handler) | ✅ built |
+| Mail handler: mail router (Outlook-style mailbox, Gemini classification, hand-over to the apps, cards in Horizon) | the separate mailhandler project (`MAILHANDLER_PROJECT_DIR`), see [the mail handler](#the-mail-handler) | ✅ built |
 | Mail handler: a live Microsoft 365 mailbox, one-click routing page, virus scan | [`docs/plans/mail-handler-plan.md`](docs/plans/mail-handler-plan.md) | 📝 to do |
 
 ## To do
@@ -91,7 +91,7 @@ make dev      # start everything for development: your code is mounted in, chang
 make down     # stop everything (data is kept)
 ```
 
-Then open **http://localhost:3000**, log in with one click, and press **Reset demo**. Both start Horizon, HIRO (from the hiro project), HIPPO (from the hippo project), HORSE, HARE (from the hare project) and the mail handler (from the mailhandler project), and print the addresses and the admin login when everything is healthy:
+Then open **http://localhost:3000**, log in with one click, and press **Reset demo**. Both start Horizon, HIRO (from the hiro project), HIPPO, HORSE and HARE (each from its own project) and the mail handler (from the mailhandler project), and print the addresses and the admin login when everything is healthy:
 
 | Service | Address |
 |---|---|
@@ -133,16 +133,16 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 |---|---|---|
 | `horizon-migrate` | once, before Horizon: `prisma migrate deploy` + first-start data (admin, demo accounts, the apps' API keys) | `horizon-data` |
 | `horizon` | `node server.js` (Next.js standalone) | `horizon-data` (database) |
-| `horse` | the Python app | `horse-data` |
 | `hiro-runs`, `hiro-pipeline`, `hiro-web`, `hiro-db` | HIRO, from the separate hiro project (see below); `hiro-db` is its PostgreSQL database | `hiro-db-data` |
 | `hippo-runs`, `hippo-pipeline`, `hippo-web`, `hippo-db` | HIPPO, from the separate hippo project (see below); `hippo-db` is its PostgreSQL database | `hippo-db-data` |
 | `hare-runs`, `hare-pipeline`, `hare-web`, `hare-db` | HARE, from the separate hare project (see below); `hare-db` is its PostgreSQL database | `hare-db-data` |
+| `horse-runs`, `horse-pipeline`, `horse-web`, `horse-db` | HORSE, from the separate horse project (see below); `horse-db` is its PostgreSQL database | `horse-db-data` |
 | `mailhandler` | the mail router, from the separate mailhandler project (`MAILHANDLER_PROJECT_DIR`, default `../mailhandler`); keys such as `MISTRAL_API_KEY` from that project's `.env` | the project's `data/` folder (mounted; the mailbox) |
 
 - **Hand-over over HTTP:** the mail handler sends each PDF, with its mail note, to the app's `POST /inbox`, protected by `INBOX_TOKEN`. No volumes are shared between containers. Mails reach the mail handler as `.eml` files in its project's `data/mailbox/Inbox`.
 - **Non-root:** every production container runs as a normal user. `/health` (apps) and `/api/health` (Horizon) are the health checks.
 - **Addresses:** inside Docker the containers use service names (`http://horizon:3000`); the links you click use `localhost`.
-- **Files:** [`dashboard/Dockerfile`](dashboard/Dockerfile) builds Horizon's images (runtime, migrate, dev), `ai-applications/*/Dockerfile` the apps, `ai-applications/Dockerfile.dev` the apps' development image; [`deploy/docker/docker-compose.yml`](deploy/docker/docker-compose.yml) ties them together and [`deploy/docker/docker-compose.dev.yml`](deploy/docker/docker-compose.dev.yml) adds the development setup.
+- **Files:** [`dashboard/Dockerfile`](dashboard/Dockerfile) builds Horizon's images (runtime, migrate, dev), each AI app's own project builds its images; [`deploy/docker/docker-compose.yml`](deploy/docker/docker-compose.yml) ties them together and [`deploy/docker/docker-compose.dev.yml`](deploy/docker/docker-compose.dev.yml) adds the development setup.
 
 **Troubleshooting:**
 - **A port is in use:** `make up`/`make dev` names the program on 3000, 8001–8003 or 8005; stop it and try again.
@@ -151,9 +151,9 @@ Then open **http://localhost:3000**, log in with one click, and press **Reset de
 
 ## The AI applications
 
-HORSE is in **[ai-applications/](ai-applications/README.md)**; HIRO, HIPPO and HARE are the separate hiro, hippo and hare projects (below). Each is its own Python (FastAPI) service, deployed separately from each other and from Horizon. Each one:
-- picks up PDFs from an inbox folder
-- reads them with Claude, or with a dummy reader (it reads only the PDF title and makes up a result) when no API key is set
+Horizon holds no AI app code. HIRO, HIPPO, HORSE and HARE are separate projects next to it (below), all built the same way: a stateless pipeline with its settings in `hyperparams.py`, a run service with its own PostgreSQL database, and a web page. Each is deployed separately from the others and from Horizon. Each one:
+- takes its files from the mail handler (`POST /inbox`, see [the mail handler](#the-mail-handler))
+- reads them with its pipeline, with a language model, in demo mode too
 - reports each task to Horizon
 - lets employees check and store the result, which moves the task to Completed in Horizon
 
@@ -166,13 +166,31 @@ HORSE is in **[ai-applications/](ai-applications/README.md)**; HIRO, HIPPO and H
 
 **HARE is the separate hare project**, built the same way (`HARE_PROJECT_DIR`, default `../hare`): `hare-runs` (takes question mails from the mail handler as plain text and reports to Horizon), `hare-db` (its PostgreSQL database, `make hare-db`, `localhost:5435`), `hare-pipeline` (answers one question with the project's `hyperparams.py`, in demo mode too: it finds the customer's policy by the sender's address, says whether it is covered, cites the clauses and drafts a reply; keys from the hare project's own `.env`) and `hare-web` (its page at http://localhost:8005, where the employee edits the reply and presses **Send the reply**). The hare project's README has the details.
 
+**HORSE is the separate horse project**, built the same way (`HORSE_PROJECT_DIR`, default `../horse`): `horse-runs` (takes a renewal's two PDFs from the mail handler, old first, as one task, and reports to Horizon), `horse-db` (its PostgreSQL database, `make horse-db`, `localhost:5436`), `horse-pipeline` (compares the pair with the project's `hyperparams.py`, in demo mode too: every change in cover, sums insured, deductibles, premium and exclusions, most important first; keys, `GROQ_API_KEY`, from the horse project's own `.env`) and `horse-web` (its page at http://localhost:8003, where the underwriter corrects and stores the comparison). The horse project's README has the details.
+
 **One PDF, one run, one link.** Every PDF is its own run, also when one mail brings several, and its card links to `http://localhost:8001/runs/<run id>`. That page shows that one invoice (the values, the pipeline's problems and steps, the PDF, the mail it came from), with **Store the result** (the card moves to Completed) and **Read again** (with the settings in `hyperparams.py` now). There is no login on HIRO's page. Changes to the hiro project take effect with the next `make up` or `make dev`; its tests run there (`make test`).
+
+## The mail handler
+
+The mail handler is the separate **mailhandler** project (`MAILHANDLER_PROJECT_DIR` in `deploy/docker/.env`; default `../mailhandler`, next to Horizon). Its mail router reads Outlook-style `.eml` files from the project's `data/mailbox/Inbox`, sorts each mail with a language model (or its keyword rules without a key), and hands it to the right app's `POST /inbox`, protected by `INBOX_TOKEN`:
+
+| Topic | Goes to | What is sent |
+|---|---|---|
+| Invoice | HIRO (`hiro-runs:8001`) | each PDF as its own task |
+| New policy | HIPPO (`hippo-runs:8002`) | each PDF as its own task |
+| Compare policy | HORSE (`horse-runs:8003`) | exactly two PDFs as one task, old first |
+| Q&A | HARE (`hare-runs:8005`) | the mail itself as a `.txt` file |
+| Other | a person | nothing; the card goes to **Failure** |
+
+The hand-over is multipart: `files` (the PDFs or the mail) and `note` (the mail as JSON, with `mail_id`), header `Authorization: Bearer <INBOX_TOKEN>`. The mail handler checks every target app's `/health` first; if one can't be reached, nothing is sent and the mail stays in its Inbox, flagged `Failed`, until a person clears the flag. Every mail gets a card `mail-<id>` in Horizon (**Mailbox**, then **Processing**); the app that gets the files takes the card over. Routed mails are filed in `data/mailbox/Inbox/Processed/<Topic>`. The mailhandler project's README has the details and the settings (`hyperparams.py`).
+
+`make up` and `make dev` build and start it with Horizon and the apps. It is the only way files reach the apps: drop `.eml` files into the project's `data/mailbox/Inbox` and it routes them within `MAIL_POLL_SECONDS`. In demo mode it answers Horizon's demo controls: **Reset demo** empties the mailbox and puts the mails in the project's `data/demo_mails` back in the Inbox, **New task now** adds one of them, and **Pause** stops it picking up mail.
 
 ## Demo mode
 
 Demo mode uses **the same flow as production, with dummy data**. **Every PDF comes through the mailbox:**
 1. The mail handler (the mailhandler project) picks up each `.eml` file in its Inbox and routes it to the right AI app. **Reset demo** fills the Inbox with the demo mails.
-2. HORSE (in `ai-applications/`, also in demo mode) reads them with the dummy reader; HIRO, HIPPO and HARE read invoices, policies and questions with their own pipelines. That reader reads only the PDF title and makes up a result, taking 8–22 seconds like a real read.
+2. HIRO, HIPPO, HORSE and HARE read invoices, policies, renewal pairs and questions with their own pipelines, as in production (each needs its API key in its project's `.env`).
 3. The app reports the task to Horizon through the normal API, including the mail it came from.
 
 The AI apps accept no PDF that didn't come through the mailbox.
@@ -189,7 +207,7 @@ Horizon adds the demo conveniences:
   - The bar shows whether each AI app is reachable: green when running, amber when paused, red when it can't be reached.
 - The board refreshes every 2 seconds, and a message pops up when an app starts, finishes or stores a task.
 
-**Start it** with `make up` or `make dev`, log in with one click, and press **Reset demo**. The **17 demo mails** (in `<mailhandler project>/data/demo_mails`: 6 invoices for HIRO, real invoice PDFs from the hiro project including 3 insurance premium invoices that HIRO checks against its premium index and against HIPPO's policies; 3 mails with the 20 policy schedules behind those premium invoices for HIPPO, made by the hippo project's `make demo-mails`; 4 renewals for HORSE; 4 customer questions for HARE) arrive in the mail handler's Inbox **one by one**, every 2 seconds (`MAIL_ARRIVAL_SECONDS`), and each card starts in **Mailbox**. That is faster than the mail handler keeps up with, on purpose: it takes one mail at a time, at least 2 seconds in **Mailbox** (`MAIL_PICKUP_SECONDS`) and 3 in **Processing** (`MAIL_PROCESSING_SECONDS`), so mails pile up in the Mailbox. Then each moves on to its app. Each AI app reads one PDF at a time (`READ_WORKERS=1`, 8–22 seconds each), so PDFs pile up in **Staging**, then everything ends in **Ready**. To show other mails, change the `.eml` files in `demo_mails`. To see tasks become overdue, use **Fast-forward 1 day** a few times.
+**Start it** with `make up` or `make dev`, log in with one click, and press **Reset demo**. The **17 demo mails** (in `<mailhandler project>/data/demo_mails`: 6 invoices for HIRO, real invoice PDFs from the hiro project including 3 insurance premium invoices that HIRO checks against its premium index and against HIPPO's policies; 3 mails with the 20 policy schedules behind those premium invoices for HIPPO, made by the hippo project's `make demo-mails`; 4 renewals for HORSE; 4 customer questions for HARE) arrive in the mail handler's Inbox **one by one**, every 2 seconds (`MAIL_ARRIVAL_SECONDS`), and each card starts in **Mailbox**. That is faster than the mail handler keeps up with, on purpose: it takes one mail at a time, at least 2 seconds in **Mailbox** (`MAIL_PICKUP_SECONDS`) and 3 in **Processing** (`MAIL_PROCESSING_SECONDS`), so mails pile up in the Mailbox. Then each moves on to its app. Each AI app reads one task at a time (`READ_WORKERS=1`), so tasks pile up in **Staging**, then everything ends in **Ready**. To show other mails, change the `.eml` files in `demo_mails`. To see tasks become overdue, use **Fast-forward 1 day** a few times.
 
 Demo mode is switched on with `DEMO_MODE=true` in `deploy/docker/.env`, for Horizon and all the apps at once; they share `DEMO_CONTROL_TOKEN` for the demo controls.
 
@@ -254,7 +272,7 @@ The 3-day clock starts when the task first becomes `READY`. Updating the task ag
 ```bash
 make test
 ```
-Horizon's tests use a throwaway `dashboard/prisma/test.db`. They cover the stage rules (including the exact 3-day boundary), the API's pipeline and demo mode. The Python tests cover the AI apps and the hand-over; the mail handler's tests are in its own project (`pytest`).
+Horizon's tests use a throwaway `dashboard/prisma/test.db`. They cover the stage rules (including the exact 3-day boundary), the API's pipeline and demo mode. The AI apps' and the mail handler's tests are in their own projects (`make test` there).
 
 ## Production notes
 - `AUTH_SECRET` must be a long random value: `openssl rand -base64 32`.
@@ -279,7 +297,6 @@ dashboard/                       Horizon, the board (Next.js)
   scripts/                       bootstrap.ts (admin, demo accounts, API keys), migrate.sh
   tests/                         Vitest
   Dockerfile                     images: runtime, migrate, dev
-ai-applications/                 HORSE (Python); HIRO, HIPPO, HARE and the mail handler are separate projects
 deploy/
   docker/                        Docker Compose (make up / make dev), .env with the secrets, stack.sh
 docs/plans/                      plans: AI app integration, mail handler, maintainability

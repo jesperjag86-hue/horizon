@@ -22,7 +22,7 @@ const DAY = 24 * 60 * 60 * 1000;
 
 // ---------- Demo accounts ----------
 
-/** Creates the demo account if needed. Its password is "demo" (as in the AI apps' APP_USERS). */
+/** Creates the demo account if needed. Its password is "demo". */
 export async function ensureDemoUser(u: DemoUser) {
   const existing = await db.user.findUnique({ where: { email: u.email } });
   if (existing) return existing;
