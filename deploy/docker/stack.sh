@@ -36,6 +36,7 @@ setup_env() {
     -e "s|^INBOX_TOKEN=.*|INBOX_TOKEN=$(random)|" \
     -e "s|^HIRO_DB_PASSWORD=.*|HIRO_DB_PASSWORD=$(random)|" \
     -e "s|^HIPPO_DB_PASSWORD=.*|HIPPO_DB_PASSWORD=$(random)|" \
+    -e "s|^HARE_DB_PASSWORD=.*|HARE_DB_PASSWORD=$(random)|" \
     deploy/docker/.env.example > "$ENV_FILE"
 }
 
@@ -48,6 +49,10 @@ add_missing_env() {
   grep -q '^HIPPO_DB_PASSWORD=' "$ENV_FILE" || {
     printf '\n# HIPPO is the hippo project (HIPPO_PROJECT_DIR, default ../hippo); its database (hippo-db)\nHIPPO_DB_PASSWORD=%s\n' "$(random)" >> "$ENV_FILE"
     echo "Added HIPPO_DB_PASSWORD to $ENV_FILE"
+  }
+  grep -q '^HARE_DB_PASSWORD=' "$ENV_FILE" || {
+    printf '\n# HARE is the hare project (HARE_PROJECT_DIR, default ../hare); its database (hare-db)\nHARE_DB_PASSWORD=%s\n' "$(random)" >> "$ENV_FILE"
+    echo "Added HARE_DB_PASSWORD to $ENV_FILE"
   }
 }
 
@@ -73,7 +78,7 @@ check_ports() {
 fix_volume_owners() {
   local spec vol image uid
   for spec in "horizon-data:horizon-dashboard-migrate:1000" \
-              "horse-data:horizon-horse:10001" "hare-data:horizon-hare:10001"; do
+              "horse-data:horizon-horse:10001"; do
     vol="horizon_${spec%%:*}"; image=$(echo "$spec" | cut -d: -f2); uid=${spec##*:}
     docker volume inspect "$vol" >/dev/null 2>&1 || continue
     docker run --rm --user root --entrypoint chown -v "$vol:/data" "$image" -R "$uid:$uid" /data
@@ -84,7 +89,7 @@ wait_healthy() {  # compose command...
   echo "Waiting for the containers to be healthy (the first start takes a little longer)..."
   for _ in $(seq 1 150); do
     local healthy; healthy=$("$@" ps --format '{{.Service}}={{.Health}}' 2>/dev/null | grep -c "=healthy")
-    if [ "$healthy" -ge 12 ]; then return 0; fi  # horizon-migrate runs once and exits
+    if [ "$healthy" -ge 15 ]; then return 0; fi  # horizon-migrate runs once and exits
     sleep 2
   done
   echo "Not all containers became healthy in time:"; "$@" ps; return 1
@@ -103,7 +108,8 @@ report() {  # mode
     HIPPO     http://localhost:8002   (the hippo project; a card opens /runs/<run id>)
     HIPPO's database  localhost:5434, user hippo, database hippo (make hippo-db)
     HORSE     http://localhost:8003
-    HARE      http://localhost:8005   (customer questions)
+    HARE      http://localhost:8005   (the hare project: customer questions; a card opens /runs/<run id>)
+    HARE's database   localhost:5435, user hare, database hare (make hare-db)
     MAIL      the mailhandler project: Reset demo sends its data/demo_mails (make logs s=mailhandler)
 MSG
   [ "$1" = "development" ] && echo "  Code changes reload by themselves (Horizon: next dev; apps: uvicorn --reload)."

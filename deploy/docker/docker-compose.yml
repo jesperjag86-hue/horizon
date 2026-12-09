@@ -64,7 +64,7 @@ services:
       AUTH_SECRET: ${AUTH_SECRET:?missing - run make up or make dev, it creates deploy/docker/.env}
       DEMO_MODE: ${DEMO_MODE:-true}
       DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
-      DEMO_AI_APPS: HIRO=http://hiro-runs:8001,HIPPO=http://hippo-runs:8002,HORSE=http://horse:8003,HARE=http://hare:8005,MAIL=http://mailhandler:8004
+      DEMO_AI_APPS: HIRO=http://hiro-runs:8001,HIPPO=http://hippo-runs:8002,HORSE=http://horse:8003,HARE=http://hare-runs:8005,MAIL=http://mailhandler:8004
     volumes: ["horizon-data:/data"]
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
@@ -254,20 +254,86 @@ services:
       <<: *python-health
     restart: unless-stopped
 
-  # HARE answers customers' coverage questions (the mail handler sends each question mail as plain text).
-  hare:
-    build:
-      context: ../../ai-applications
-      dockerfile: hare/Dockerfile
-    image: horizon-hare
-    ports: ["8005:8005"]
+  # HARE is the hare project (HARE_PROJECT_DIR in .env; default ../hare next to horizon),
+  # four containers built from it, like HIPPO. It answers customers' coverage questions:
+  # the mail handler hands it each question mail as plain text. Horizon holds no HARE code;
+  # it only gets each run's card: status, one line of text and the link
+  # http://localhost:8005/runs/<run id>.
+  #   hare-db        HARE's database (PostgreSQL): every question mail, run, answer and
+  #                  correction (the edited replies); for queries on 127.0.0.1:5435 (make hare-db)
+  #   hare-runs      keeps the runs in hare-db, takes question mails from the mail handler,
+  #                  reports to Horizon; not published (called as http://hare-runs:8005)
+  #   hare-pipeline  answers one question with the project's own settings (hyperparams.py); stores nothing
+  #   hare-web       the project's web page and its nginx (frontend/nginx.conf)
+  hare-db:
+    image: postgres:17-alpine
     environment:
-      <<: *ai-app-env
-      PUBLIC_URL: http://localhost:8005
-      HORIZON_API_KEY: ${HARE_API_KEY}
-    volumes: ["hare-data:/data"]
+      POSTGRES_DB: hare
+      POSTGRES_USER: hare
+      POSTGRES_PASSWORD: ${HARE_DB_PASSWORD:?missing - run make up or make dev, it adds it to deploy/docker/.env}
+    ports: ["127.0.0.1:5435:5432"]   # your SQL client: localhost:5435, user hare, database hare
+    volumes: ["hare-db-data:/var/lib/postgresql/data"]
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8005/health')"]
+      test: ["CMD", "pg_isready", "-U", "hare", "-d", "hare"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  hare-runs:
+    build:
+      context: ${HARE_PROJECT_DIR:-../../../hare}
+    image: horizon-hare
+    entrypoint: ["python", "-m", "runs"]
+    environment:
+      HOST: 0.0.0.0
+      PORT: "8005"
+      DATABASE_URL: postgresql://hare:${HARE_DB_PASSWORD}@hare-db:5432/hare
+      PUBLIC_URL: http://localhost:8005
+      PIPELINE_URL: http://hare-pipeline:8000
+      HORIZON_URL: http://horizon:3000
+      HORIZON_PUBLIC_URL: http://localhost:3000
+      HORIZON_API_KEY: ${HARE_API_KEY}
+      INBOX_TOKEN: ${INBOX_TOKEN}   # the mail handler's POST /inbox
+      DEMO_MODE: ${DEMO_MODE:-true}
+      DEMO_CONTROL_TOKEN: ${DEMO_CONTROL_TOKEN}
+      READ_WORKERS: ${READ_WORKERS:-1}
+    read_only: true            # stores nothing itself: everything is in hare-db
+    depends_on:
+      hare-pipeline: { condition: service_healthy }
+      hare-db: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8005/health')"]
+      <<: *python-health
+    restart: unless-stopped
+
+  hare-pipeline:
+    build:
+      context: ${HARE_PROJECT_DIR:-../../../hare}
+    image: horizon-hare
+    read_only: true            # required: the pipeline refuses to start on a writable filesystem
+    # The pipeline's keys come from the hare project's own .env (GEMINI_API_KEY, or
+    # ANTHROPIC_API_KEY). Never baked into the image.
+    env_file:
+      - path: ${HARE_PROJECT_DIR:-../../../hare}/.env
+        required: false        # missing: every question ends as "Could not answer the question"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"]
+      <<: *python-health
+    restart: unless-stopped
+
+  hare-web:
+    build:
+      context: ${HARE_PROJECT_DIR:-../../../hare}/frontend
+    image: horizon-hare-web
+    ports: ["8005:8080"]
+    depends_on:   # restart: nginx keeps the addresses it found at start, so restart it with them
+      hare-runs: { condition: service_healthy, restart: true }
+      hare-pipeline: { condition: service_healthy, restart: true }
+    read_only: true
+    tmpfs: [/tmp]              # nginx scratch space, in memory
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       <<: *python-health
     restart: unless-stopped
 
@@ -297,7 +363,7 @@ services:
       HIRO_INBOX: http://hiro-runs:8001/inbox
       HIPPO_INBOX: http://hippo-runs:8002/inbox
       HORSE_INBOX: http://horse:8003/inbox
-      HARE_INBOX: http://hare:8005/inbox
+      HARE_INBOX: http://hare-runs:8005/inbox
       # /health, and Horizon's demo controls (pause, new task, reset); not published
       HTTP_PORT: "8004"
       DEMO_MODE: ${DEMO_MODE:-true}
@@ -315,7 +381,7 @@ services:
       hiro-runs: { condition: service_healthy }
       hippo-runs: { condition: service_healthy }
       horse: { condition: service_healthy }
-      hare: { condition: service_healthy }
+      hare-runs: { condition: service_healthy }
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health')"]
       <<: *python-health
@@ -325,5 +391,5 @@ volumes:
   horizon-data:
   hiro-db-data:
   hippo-db-data:
+  hare-db-data:
   horse-data:
-  hare-data:

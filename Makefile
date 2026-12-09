@@ -11,11 +11,11 @@ DEV         := docker compose -f deploy/docker/docker-compose.yml -f deploy/dock
 # A one-off container from the development images, with your source mounted
 RUN_HORIZON := $(DEV) run --rm --no-deps horizon
 RUN_PYTHON  := $(DEV) run --rm --no-deps horse
-PY_PACKAGES := shared horse hare
+PY_PACKAGES := shared horse
 
 .DEFAULT_GOAL := help
 .PHONY: help up dev down logs ps reset shell \
-        test test-horizon test-python typecheck migration studio hiro-db hippo-db env images
+        test test-horizon test-python typecheck migration studio hiro-db hippo-db hare-db env images
 
 help: ## Show all commands
 	@awk 'BEGIN {FS = ":.*## "} /^## / {printf "\n%s\n", substr($$0, 4)} /^[a-z0-9-]+:.*## / {printf "  make %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -28,14 +28,14 @@ dev: ## Start everything for development: source mounted, code changes reload
 	@bash deploy/docker/stack.sh dev
 down: ## Stop everything (data is kept)
 	@bash deploy/docker/stack.sh down
-logs: ## Follow the logs (one service: make logs s=hare)
+logs: ## Follow the logs (one service: make logs s=hare-runs)
 	@bash deploy/docker/stack.sh logs $(s)
 ps: ## Show the containers and their health
 	@bash deploy/docker/stack.sh ps
 reset: ## Stop everything and DELETE all data (asks first)
 	@bash deploy/docker/stack.sh reset
 shell: ## Open a shell in a running container: make shell s=horizon
-	@test -n "$(s)" || { echo "Which container? make shell s=horizon|hiro-runs|hippo-runs|horse|hare|mailhandler"; exit 1; }
+	@test -n "$(s)" || { echo "Which container? make shell s=horizon|hiro-runs|hippo-runs|hare-runs|horse|mailhandler"; exit 1; }
 	$(DEV) exec $(s) sh
 
 ## Develop (in Docker)
@@ -44,7 +44,7 @@ env:
 test: test-horizon test-python ## Run all tests
 test-horizon: env ## Run Horizon's tests
 	$(RUN_HORIZON) node_modules/.bin/vitest run
-test-python: env ## Run the AI apps' tests (HIRO, HIPPO and the mail handler: in their own projects)
+test-python: env ## Run the AI apps' tests (HIRO, HIPPO, HARE and the mail handler: in their own projects)
 	$(RUN_PYTHON) sh -c 'for p in $(PY_PACKAGES); do echo "== $$p"; in-package $$p pytest -q || exit 1; done'
 typecheck: env ## Type-check Horizon
 	$(RUN_HORIZON) node_modules/.bin/tsc --noEmit
@@ -58,9 +58,11 @@ hiro-db: ## Open a SQL shell on HIRO's database (try: SELECT * FROM run_results;
 	$(COMPOSE) exec hiro-db psql -U hiro -d hiro
 hippo-db: ## Open a SQL shell on HIPPO's database (try: SELECT * FROM run_results;)
 	$(COMPOSE) exec hippo-db psql -U hippo -d hippo
+hare-db: ## Open a SQL shell on HARE's database (try: SELECT * FROM run_results;)
+	$(COMPOSE) exec hare-db psql -U hare -d hare
 studio: env ## Browse Horizon's database in Prisma Studio (http://localhost:5555)
 	$(DEV) run --rm --no-deps -p 5555:5555 horizon node_modules/.bin/prisma studio --port 5555 --browser none
 
 ## Build images
-images: env ## Build the nine production images (HIRO's two, HIPPO's two and the mail handler from their own projects)
+images: env ## Build the production images (HIRO's, HIPPO's, HARE's and the mail handler's from their own projects)
 	$(COMPOSE) build

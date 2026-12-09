@@ -2,7 +2,7 @@
 # Your source is mounted into the containers and code changes reload by themselves:
 #   Horizon        next dev (hot reload)
 #   the AI apps    uvicorn --reload
-#   HIRO, HIPPO, the mail handler   not here: their projects' images, rebuilt by every `make dev`
+#   HIRO, HIPPO, HARE, the mail handler   not here: their projects' images, rebuilt by every `make dev`
 # Data lives in the same volumes as `make up`. Used on top of docker-compose.yml:
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml ...
 
@@ -40,10 +40,6 @@ services:
     command: in-package horse uvicorn horse.main:app --host 0.0.0.0 --port 8003 --reload --reload-dir /src/horse --reload-dir /src/shared
     volumes: [../../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, horse-data:/data]
 
-  hare:
-    <<: *python-dev
-    command: in-package hare uvicorn hare.main:app --host 0.0.0.0 --port 8005 --reload --reload-dir /src/hare --reload-dir /src/shared
-    volumes: [../../ai-applications:/src, uv-cache:/uv-cache, python-venvs:/venvs, hare-data:/data]
 
 
 volumes:

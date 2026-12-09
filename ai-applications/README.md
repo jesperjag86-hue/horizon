@@ -1,13 +1,12 @@
-# AI applications: HORSE and HARE
+# AI applications: HORSE
 
-Two AI applications that read PDFs, report their tasks to the Horizon board, and let employees check and store the results. They follow the integration plan in [`../docs/plans/ai-app-integration-plan.md`](../docs/plans/ai-app-integration-plan.md).
+The AI application that is built on the shared code here: it reads PDFs, reports its tasks to the Horizon board, and lets employees check and store the results. They follow the integration plan in [`../docs/plans/ai-app-integration-plan.md`](../docs/plans/ai-app-integration-plan.md).
 
 | App | Reads | Store means | Port |
 |---|---|---|---|
 | **HORSE** | an old and a new policy PDF: finds the differences | storing the comparison on the policy | 8003 |
-| **HARE** | a customer's question ("Am I covered if…?"): looks up their policy and drafts a reply citing the clauses | the employee edits the draft and sends it to the customer | 8005 |
 
-**HARE and customer questions.** A question arrives as a mail without attachments. The mail handler hands HARE the mail itself as **plain text** (`question_<name>.txt`: From, To, Date, Subject and the customer's words), with no conversion to PDF; HARE takes only text files (`input_types` in its spec), the other apps only PDFs. The card in Horizon is titled with the mail's subject. HARE finds the customer's policy by the sender's email (the demo register is `hare/hare/policies.py`; in production, the policy system or what HIPPO stored), and Claude drafts the reply from the policy only, citing the clause numbers. The result page shows the draft in a text box: the employee edits it and presses **Send the reply**. HARE never answers a customer by itself; with no policy found, or a question the policy doesn't settle, the result says "Check the draft reply before sending".
+**HARE (customer questions) is not here any more.** It is the separate hare project (`HARE_PROJECT_DIR`, default `../hare`), built like HIRO and HIPPO: its own pipeline and `hyperparams.py`, its own PostgreSQL database and its own page. The mail handler still hands it each question mail as plain text (`question_<name>.txt`) at `POST /inbox`; its card is titled with the mail's subject, and the employee edits the draft reply and presses **Send the reply** on HARE's page.
 
 Each app is a **separate service**. It has its own Python project, settings, database, inbox folder, port and Docker image, so it can be deployed, restarted and updated without the others or Horizon.
 
@@ -35,7 +34,7 @@ Each app is a **separate service**. It has its own Python project, settings, dat
 - **If reading fails** (a damaged or password-protected PDF, or an AI error): the task is still reported as ready, with "Could not read the PDF: … Needs a manual check.". The result page then has a **Mark as handled** button instead of Store.
 - **If Horizon is down:** every call to Horizon goes through an outbox (a queue in the app's database) and is retried with back-off, in order. The app keeps reading and storing; Horizon catches up when it's back. The app's start page shows how many updates are waiting.
 
-**HIRO (invoices) and HIPPO (policies) are not here.** They are the separate hiro and hippo projects, each with its own reading (its pipeline and `hyperparams.py`), its own database and its own page; Horizon only builds and starts them (see the main README). They take PDFs from the mail handler the same way as these apps (`POST /inbox`). HIRO checks each line of a premium invoice against the policy HIPPO stored: `GET /api/records?value=<policy number>` on HIPPO, with the `INBOX_TOKEN` the apps share (the same answer as `lookup_field` in `aiapp_core/web.py`).
+**HIRO (invoices), HIPPO (policies) and HARE (questions) are not here.** They are the separate hiro, hippo and hare projects, each with its own reading (its pipeline and `hyperparams.py`), its own database and its own page; Horizon only builds and starts them (see the main README). They take PDFs from the mail handler the same way as these apps (`POST /inbox`). HIRO checks each line of a premium invoice against the policy HIPPO stored: `GET /api/records?value=<policy number>` on HIPPO, with the `INBOX_TOKEN` the apps share (the same answer as `lookup_field` in `aiapp_core/web.py`).
 
 ## Reading with Claude
 
@@ -128,7 +127,6 @@ docker run -d -p 8003:8003 -v horse-data:/data --env-file horse/.env \
   -e PUBLIC_URL=https://horse.example -e HORIZON_URL=https://horizon.example horizon-horse
 ```
 
-The same goes for `hare/Dockerfile` (port 8005).
 
 - **Keep `/data` on a persistent volume.** It holds the database and the PDFs.
 - **Delivering PDFs:** the inbox is `/data/inbox`. Mount a shared folder there, or let a scanner or email robot write into the volume.
@@ -152,7 +150,6 @@ ai-applications/
       testing.py, flowtest.py   test helpers and the end-to-end flow test
     tests/
   horse/  horse/spec.py   policy comparison (two PDFs)   · Dockerfile · .env.example · tests/
-  hare/   hare/spec.py    coverage answers and the draft reply; hare/policies.py: the demo policy register
 ```
 
 **Shared code and independent deploys:** a change in `shared/` reaches an app only when that app is rebuilt and redeployed. So the apps can run different versions; keep the Horizon API calls compatible.
