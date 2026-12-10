@@ -23,6 +23,8 @@
     "@types/node": "^22.20.7",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "dotenv": "^18.0.10",
     "esbuild": "^0.28.2",
     "postcss": "^8.5.34",
@@ -30,7 +32,8 @@
     "tailwindcss": "^4.1.18",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.7"
+    "vitest": "^3.2.7",
+    "yaml": "^2.9.1"
   },
   "allowScripts": {
     "@prisma/client@6.19.3": true,

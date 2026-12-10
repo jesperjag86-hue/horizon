@@ -137,10 +137,10 @@ Then open **http://localhost:3000** and log in with the admin account (`SEED_ADM
 | `postgres-init` | once, on every start: the schemas and logins, then exits | |
 | `horizon-migrate` | once, before Horizon: `prisma migrate deploy` + first-start data (admin, demo accounts, the apps' API keys) | |
 | `horizon` | `node server.js` (Next.js standalone) | |
-| `hiro-runs`, `hiro-pipeline`, `hiro-web` | HIRO, from the separate hiro project (see below); its tables are in the schema `hiro` | |
-| `hippo-runs`, `hippo-pipeline`, `hippo-web` | HIPPO, from the separate hippo project (see below); its tables are in the schema `hippo` | |
-| `hare-runs`, `hare-pipeline`, `hare-web` | HARE, from the separate hare project (see below); its tables are in the schema `hare` | |
-| `horse-runs`, `horse-pipeline`, `horse-web` | HORSE, from the separate horse project (see below); its tables are in the schema `horse` | |
+| `hiro-migrate`, `hiro-runs`, `hiro-pipeline` | HIRO, from the separate hiro project (see below): its migrate step (once, before the service), the service with its web page, the pipeline; tables in the schema `hiro` | `hiro-documents` (its PDFs or mails) |
+| `hippo-migrate`, `hippo-runs`, `hippo-pipeline` | HIPPO, from the separate hippo project (see below): its migrate step (once, before the service), the service with its web page, the pipeline; tables in the schema `hippo` | `hippo-documents` (its PDFs or mails) |
+| `hare-migrate`, `hare-runs`, `hare-pipeline` | HARE, from the separate hare project (see below): its migrate step (once, before the service), the service with its web page, the pipeline; tables in the schema `hare` | `hare-documents` (its PDFs or mails) |
+| `horse-migrate`, `horse-runs`, `horse-pipeline` | HORSE, from the separate horse project (see below): its migrate step (once, before the service), the service with its web page, the pipeline; tables in the schema `horse` | `horse-documents` (its PDFs or mails) |
 | `mailhandler` | the mail router, from the separate mailhandler project (`MAILHANDLER_PROJECT_DIR`, default `../mailhandler`); keys such as `MISTRAL_API_KEY` from that project's `.env` | the project's `data/` folder (mounted; the mailbox) |
 
 - **Hand-over over HTTP:** the mail handler sends each PDF, with its mail note, to the app's `POST /inbox`, protected by `INBOX_TOKEN`. No volumes are shared between containers. Mails reach the mail handler as `.eml` files in its project's `data/mailbox/Inbox`.
@@ -187,6 +187,13 @@ database "horizon_shadow"   scratch space for make migration               login
   `make up` moved their data into the schemas once (`deploy/docker/postgres/move-data.sh`,
   with a full backup first in `deploy/docker/backups/`, which is not in git); `make clean-old-dbs`
   deletes the old volumes once you have checked. Horizon's board, then in SQLite, started empty.
+- **Changing an app's tables:** each app's `backend/database/alembic/versions/` holds its revisions
+  (Alembic); `<app>-migrate` runs them before the service starts (`python -m database upgrade`), and
+  the service refuses to start on an older database. Horizon's own tables: Prisma migrations.
+- **The documents** (PDFs, question mails) are not in the database: each app keeps them in its volume
+  `<app>-documents` (`DOCUMENTS_URL=file:///data/documents`; on Azure, Blob Storage), and its
+  `documents` table has their SHA-256 and location. `DOCUMENT_RETENTION_DAYS` (0: forever) removes
+  a stored run's document after that many days; the run and its reads stay.
 
 ## The AI applications
 
@@ -197,15 +204,16 @@ Horizon holds no AI app code. HIRO, HIPPO, HORSE and HARE are separate projects 
 - lets employees check and store the result, which moves the task to Completed in Horizon
 
 **HIRO is the separate hiro project.** Horizon holds no HIRO code: HIRO reads, keeps and shows its own results, and Horizon only gets each result's card (status, one line of text, link). The hiro project is found at `HIRO_PROJECT_DIR` in `deploy/docker/.env` (default: `../hiro`, next to this folder); `make up` and `make dev` build its images and start three containers:
+- **`hiro-migrate`:** once, before `hiro-runs`: brings HIRO's tables to the latest revision (Alembic), moves documents still in the database to the volume `hiro-documents`, and applies `DOCUMENT_RETENTION_DAYS`.
 - **`hiro-runs`:** takes invoice PDFs from the mail handler (`POST /inbox`, like the other apps), reads each with the pipeline and reports it to Horizon. It keeps everything in the schema **`hiro`** of [the database](#the-database): every PDF, every run and every read with its result and settings, never overwritten. Query it with `make hiro-db`, or `make db` for every schema; the hiro project's README has the tables and example queries.
 - **`hiro-pipeline`:** reads one PDF with the project's own settings (`hyperparams.py`), **in demo mode too**: HIRO has no dummy reader. Its keys (`LLAMA_CLOUD_API_KEY`, `GROQ_API_KEY`) are read from the hiro project's own `.env`; without them every invoice ends as "Could not read the PDF … Needs a manual check".
-- **`hiro-web`:** the project's web page at http://localhost:8001.
+- The web page at http://localhost:8001 is served by `hiro-runs` itself, which also forwards the page's pipeline calls (no nginx).
 
-**HIPPO is the separate hippo project**, built the same way as HIRO (`HIPPO_PROJECT_DIR`, default `../hippo`): `hippo-runs` (takes policy PDFs from the mail handler, reports to Horizon, and answers HIRO's policy lookups), its tables in the schema `hippo` (`make hippo-db`), `hippo-pipeline` (reads one policy with the project's `hyperparams.py`, in demo mode too; keys from the hippo project's own `.env`) and `hippo-web` (its page at http://localhost:8002). HIRO checks each premium invoice line against the policies HIPPO stored (`HIPPO_URL=http://hippo-runs:8002`). The hippo project's README has the details.
+**HIPPO is the separate hippo project**, built the same way as HIRO (`HIPPO_PROJECT_DIR`, default `../hippo`): `hippo-runs` (takes policy PDFs from the mail handler, reports to Horizon, and answers HIRO's policy lookups), its tables in the schema `hippo` (`make hippo-db`), `hippo-pipeline` (reads one policy with the project's `hyperparams.py`, in demo mode too; keys from the hippo project's own `.env`), with its page at http://localhost:8002 served by `hippo-runs`. HIRO checks each premium invoice line against the policies HIPPO stored (`HIPPO_URL=http://hippo-runs:8002`). The hippo project's README has the details.
 
-**HARE is the separate hare project**, built the same way (`HARE_PROJECT_DIR`, default `../hare`): `hare-runs` (takes question mails from the mail handler as plain text and reports to Horizon), its tables in the schema `hare` (`make hare-db`), `hare-pipeline` (answers one question with the project's `hyperparams.py`, in demo mode too: it finds the customer's policy by the sender's address, says whether it is covered, cites the clauses and drafts a reply; keys from the hare project's own `.env`) and `hare-web` (its page at http://localhost:8005, where the employee edits the reply and presses **Send the reply**). The hare project's README has the details.
+**HARE is the separate hare project**, built the same way (`HARE_PROJECT_DIR`, default `../hare`): `hare-runs` (takes question mails from the mail handler as plain text and reports to Horizon), its tables in the schema `hare` (`make hare-db`), `hare-pipeline` (answers one question with the project's `hyperparams.py`, in demo mode too: it finds the customer's policy by the sender's address, says whether it is covered, cites the clauses and drafts a reply; keys from the hare project's own `.env`), with its page at http://localhost:8005 served by `hare-runs` (where the employee edits the reply and presses **Send the reply**). The hare project's README has the details.
 
-**HORSE is the separate horse project**, built the same way (`HORSE_PROJECT_DIR`, default `../horse`): `horse-runs` (takes a renewal's two PDFs from the mail handler, old first, as one task, and reports to Horizon), its tables in the schema `horse` (`make horse-db`), `horse-pipeline` (compares the pair with the project's `hyperparams.py`, in demo mode too: every change in cover, sums insured, deductibles, premium and exclusions, most important first; keys, `GROQ_API_KEY`, from the horse project's own `.env`) and `horse-web` (its page at http://localhost:8003, where the underwriter corrects and stores the comparison). The horse project's README has the details.
+**HORSE is the separate horse project**, built the same way (`HORSE_PROJECT_DIR`, default `../horse`): `horse-runs` (takes a renewal's two PDFs from the mail handler, old first, as one task, and reports to Horizon), its tables in the schema `horse` (`make horse-db`), `horse-pipeline` (compares the pair with the project's `hyperparams.py`, in demo mode too: every change in cover, sums insured, deductibles, premium and exclusions, most important first; keys, `GROQ_API_KEY`, from the horse project's own `.env`), with its page at http://localhost:8003 served by `horse-runs` (where the underwriter corrects and stores the comparison). The horse project's README has the details.
 
 **One PDF, one run, one link.** Every PDF is its own run, also when one mail brings several, and its card links to `http://localhost:8001/runs/<run id>`. That page shows that one invoice (the values, the pipeline's problems and steps, the PDF, the mail it came from), with **Store the result** (the card moves to Completed) and **Read again** (with the settings in `hyperparams.py` now). There is no login on HIRO's page. Changes to the hiro project take effect with the next `make up` or `make dev`; its tests run there (`make test`).
 
@@ -257,6 +265,8 @@ Things to know:
 - **Never use demo mode in production.** Anyone could log in without a password.
 
 ## Connecting an AI app
+
+The exact rules for every request and answer are in [`contracts/tasks.openapi.yaml`](contracts/tasks.openapi.yaml): the board and every app are tested against it ([contracts](contracts/README.md)).
 
 The full integration plan for HIRO, HIPPO and HORSE, with what each app sends, how to write a good result, error handling and the rollout checklist, is in **[docs/plans/ai-app-integration-plan.md](docs/plans/ai-app-integration-plan.md)**.
 
@@ -311,9 +321,11 @@ The 3-day clock starts when the task first becomes `READY`. Updating the task ag
 ```bash
 make test
 ```
-Horizon's tests use the database's throwaway schema `horizon_test` (emptied at every run; `make test` starts the database first). They cover the stage rules (including the exact 3-day boundary), the API's pipeline and demo mode. The AI apps' and the mail handler's tests are in their own projects (`make test` there).
+Horizon's tests use the database's throwaway schema `horizon_test` (emptied at every run; `make test` starts the database first). They cover the stage rules (including the exact 3-day boundary), the API's pipeline, demo mode, the production check (`HORIZON_ENV`) and the board's side of the [contracts](contracts/README.md). The AI apps' and the mail handler's tests are in their own projects (`make test` there).
 
 ## Production notes
+- **`HORIZON_ENV=prod`:** Horizon, every app and the mail handler refuse to start with a setting meant for tests: `LOGIN_REQUIRED=false`, `DEMO_CONTROLS=true`, `TEST_DATA=true`, a SQLite database, the mail handler's local folder of test mails, or an outside service that sees the documents (an LLM provider, LlamaParse) that is not in `APPROVED_SERVICES`. The reason is in the container's log.
+- `APPROVED_SERVICES` names the outside services with an agreement for customer data (never a free tier); services on our own machines (`rules`, `pymupdf`, `keywords`, `ollama`) are always allowed.
 - `AUTH_SECRET` must be a long random value: `openssl rand -base64 32`.
 - Set `AUTH_TRUST_HOST=true`, or set `AUTH_URL` to the public URL.
 - The database: one Azure Database for PostgreSQL server with the database `horizon`; run `deploy/docker/postgres/init.sh` against it once (with `PGHOST`, `PGUSER`, `PGPASSWORD` and the logins' passwords set) and point each `DATABASE_URL` at it. Back it up as one.
@@ -331,6 +343,7 @@ dashboard/                       Horizon, the board (Next.js)
   components/                    task card, header, demo bar, shared styles (ui.tsx)
   lib/demoMode.ts, demoServer.ts demo mode; passes the demo controls on to the AI apps
   lib/testData.ts                the TEST DATA banner (TEST_DATA)
+  lib/production.ts, instrumentation.ts   HORIZON_ENV=prod refuses settings meant for tests
   lib/apiKey.ts                  API key generation / hashing / lookup
   auth.ts, middleware.ts         Auth.js (email + password); every page needs login, except /login and the API
   prisma/                        schema.prisma; changes as migrations in prisma/migrations/
@@ -339,5 +352,7 @@ dashboard/                       Horizon, the board (Next.js)
   Dockerfile                     images: runtime, migrate, dev
 deploy/
   docker/                        Docker Compose (make up / make dev), .env with the secrets, stack.sh
+contracts/                       the APIs between the parts (OpenAPI), tested on both sides
 docs/plans/                      plans: AI app integration, mail handler, maintainability
+SUPER_PLAN.md                    the plan for the whole system: structure, maintenance, Azure
 ```

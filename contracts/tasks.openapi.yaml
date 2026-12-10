@@ -1,0 +1,135 @@
+# Horizon's task API: how the AI apps and the mail handler put cards on the board and move
+# them along. Implemented by the board (dashboard/app/api/v1/tasks/...), called by every AI
+# app (backend/integrations/horizon.py) and the mail handler (mail_router/horizon.py).
+#
+# Tested on both sides against this file: the board (dashboard/tests/contracts.test.ts)
+# and every caller (tests/test_contracts.py in each project). Change it additively within
+# /v1; a field removed or renamed is /v2, served next to /v1 until every caller moved.
+openapi: 3.1.0
+info:
+  title: Horizon task API
+  version: "1"
+  description: |
+    One card per task. Each app sends its own API key (Admin page, or <APP>_API_KEY at start).
+    The statuses and the board's columns: see events.md.
+servers:
+  - url: http://horizon:3000
+security:
+  - appKey: []
+paths:
+  /api/v1/tasks:
+    post:
+      summary: Create the caller's task, or update it when its externalId exists (idempotent)
+      description: |
+        With mailTask, an AI app takes over the mail handler's open card for that mail
+        ("mail-<mail id>") instead of starting a new one: same card, next column.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateTask" }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Task" } } } }
+        "201": { description: Created (or took over the mail's card), content: { application/json: { schema: { $ref: "#/components/schemas/Task" } } } }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/NoKey" }
+        "409": { $ref: "#/components/responses/Done" }
+    get:
+      summary: The caller's open tasks (not DONE), newest first
+      responses:
+        "200":
+          description: Open tasks
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Task" } }
+        "401": { $ref: "#/components/responses/NoKey" }
+  /api/v1/tasks/{externalId}:
+    parameters:
+      - { name: externalId, in: path, required: true, schema: { type: string, minLength: 1, maxLength: 200 } }
+    get:
+      summary: One of the caller's tasks
+      responses:
+        "200": { description: The task, content: { application/json: { schema: { $ref: "#/components/schemas/Task" } } } }
+        "401": { $ref: "#/components/responses/NoKey" }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Change fields or move the task along
+      description: |
+        DONE only after READY (409 while STAGED or RUNNING); completedBy only with DONE.
+        A DONE task cannot change (409); callers treat 409 on a DONE update as done.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateTask" }
+      responses:
+        "200": { description: Updated, content: { application/json: { schema: { $ref: "#/components/schemas/Task" } } } }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/NoKey" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Done" }
+components:
+  securitySchemes:
+    appKey: { type: http, scheme: bearer, description: "The app's API key: Authorization: Bearer <key>" }
+  responses:
+    Invalid: { description: The body does not match, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NoKey: { description: Missing or wrong API key, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    NotFound: { description: The caller has no task with this externalId, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+    Done: { description: Already completed, or DONE too early, content: { application/json: { schema: { $ref: "#/components/schemas/Error" } } } }
+  schemas:
+    Status:
+      type: string
+      enum: [RECEIVED, PROCESSING, STAGED, RUNNING, READY, FAILED, DONE]
+    Text:
+      type: string
+      maxLength: 10000
+    CreateTask:
+      type: object
+      additionalProperties: false
+      required: [externalId, title]
+      properties:
+        externalId: { type: string, minLength: 1, maxLength: 200, description: "The caller's own id: a run id, or mail-<mail id>" }
+        title: { type: string, minLength: 1, maxLength: 300 }
+        description: { $ref: "#/components/schemas/Text" }
+        result: { $ref: "#/components/schemas/Text", description: The one line shown on the card }
+        resultUrl: { type: string, format: uri, description: The card's link to the app's page for this task }
+        status:
+          description: The mail handler starts at RECEIVED, an AI app at STAGED (or RUNNING). Not DONE.
+          default: RUNNING
+          type: string
+          enum: [RECEIVED, PROCESSING, STAGED, RUNNING, READY, FAILED]
+        mailTask: { type: string, minLength: 1, maxLength: 200, description: "The mail's card to take over: mail-<mail id>" }
+    UpdateTask:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        title: { type: string, minLength: 1, maxLength: 300 }
+        description: { $ref: "#/components/schemas/Text" }
+        result: { $ref: "#/components/schemas/Text" }
+        resultUrl: { type: string, format: uri }
+        status: { $ref: "#/components/schemas/Status" }
+        completedBy: { type: string, minLength: 1, maxLength: 200, description: "Who stored it: a Horizon user's email, or a name" }
+    Task:
+      type: object
+      required: [id, shortId, externalId, title, description, result, resultUrl, status, statusAt, createdAt, readyAt, completedAt, completedBy]
+      properties:
+        id: { type: string }
+        shortId: { type: [string, "null"], description: 'The card number people say ("by6f")' }
+        externalId: { type: string }
+        title: { type: string }
+        description: { type: [string, "null"] }
+        result: { type: [string, "null"] }
+        resultUrl: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/Status" }
+        statusAt: { type: [string, "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        readyAt: { type: [string, "null"], format: date-time }
+        completedAt: { type: [string, "null"], format: date-time }
+        completedBy: { type: [string, "null"] }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+        details: {}

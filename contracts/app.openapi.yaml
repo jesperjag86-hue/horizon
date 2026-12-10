@@ -1,0 +1,98 @@
+# What the board calls on every AI app's service (and the mail handler, for the demo
+# controls and health). Implemented by each app (backend/service/api.py, service/flow.py)
+# and the mail handler (mail_router/demo.py); called by the board (dashboard/lib/appFlow.ts,
+# lib/demoServer.ts). Each app's tests/test_contracts.py checks its answers against this file.
+openapi: 3.1.0
+info:
+  title: AI app service, as the board sees it
+  version: "1"
+servers:
+  - url: http://hiro-runs:8001
+  - url: http://mailhandler:8004
+paths:
+  /api/runs/{externalId}/flow:
+    get:
+      summary: The run's way through the system, for "Show the flow" on a task's page
+      parameters:
+        - { name: externalId, in: path, required: true, schema: { type: string } }
+      responses:
+        "200": { description: The flow, content: { application/json: { schema: { $ref: "#/components/schemas/Flow" } } } }
+        "404": { description: No run with this id }
+  /demo/status:
+    get:
+      summary: Paused or not (demo mode only)
+      security: [{ demoToken: [] }]
+      responses:
+        "200": { description: Status, content: { application/json: { schema: { $ref: "#/components/schemas/DemoStatus" } } } }
+        "403": { description: Wrong demo control token }
+        "404": { description: Demo mode is off }
+  /demo/pause:
+    post:
+      security: [{ demoToken: [] }]
+      responses:
+        "200": { description: Paused, content: { application/json: { schema: { $ref: "#/components/schemas/DemoStatus" } } } }
+  /demo/resume:
+    post:
+      security: [{ demoToken: [] }]
+      responses:
+        "200": { description: Resumed, content: { application/json: { schema: { $ref: "#/components/schemas/DemoStatus" } } } }
+  /demo/reset:
+    post:
+      summary: Deletes every run (the app's own data); the mail handler starts its demo mails again
+      security: [{ demoToken: [] }]
+      responses:
+        "200": { description: Reset, content: { application/json: { schema: { $ref: "#/components/schemas/DemoReset" } } } }
+  /health:
+    get:
+      responses:
+        "200": { description: Up, content: { application/json: { schema: { $ref: "#/components/schemas/Health" } } } }
+components:
+  securitySchemes:
+    demoToken: { type: apiKey, in: header, name: x-demo-token, description: DEMO_CONTROL_TOKEN }
+  schemas:
+    FlowEvent:
+      type: object
+      required: [at, kind, title]
+      properties:
+        at: { type: string, format: date-time, description: "With milliseconds: events are sorted by it" }
+        kind: { type: string, enum: [mail, received, read, step, llm, ready, correction, stored] }
+        title: { type: string }
+        detail: { type: string }
+        seconds: { type: number }
+        llm:
+          type: object
+          required: [provider, model]
+          properties:
+            provider: { type: string }
+            model: { type: [string, "null"] }
+            input_tokens: { type: [integer, "null"] }
+            output_tokens: { type: [integer, "null"] }
+    Flow:
+      type: object
+      required: [app, run_id, title, status, events]
+      properties:
+        app: { type: string }
+        run_id: { type: string }
+        title: { type: string }
+        status: { type: string }
+        events: { type: array, items: { $ref: "#/components/schemas/FlowEvent" } }
+    DemoStatus:
+      type: object
+      required: [app, paused]
+      properties:
+        app: { type: string }
+        paused: { type: boolean }
+        open: { type: integer, description: "Runs not finished yet (apps only)" }
+    DemoReset:
+      allOf:
+        - { $ref: "#/components/schemas/DemoStatus" }
+        - type: object
+          required: [started]
+          properties:
+            started: { type: array, items: { type: string } }
+    Health:
+      type: object
+      required: [status]
+      properties:
+        status: { const: ok }
+        app: { type: string }

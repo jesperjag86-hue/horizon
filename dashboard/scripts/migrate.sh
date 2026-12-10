@@ -4,6 +4,9 @@
 set -e
 PRISMA="node node_modules/prisma/build/index.js"
 
+# HORIZON_ENV=prod: refuse settings meant for tests before touching the database.
+node dist/bootstrap.cjs --check
+
 # Apply the migrations in prisma/migrations. A database created earlier with
 # `prisma db push` has the tables but no migration history: mark the first
 # migration as applied (a "baseline") and continue.

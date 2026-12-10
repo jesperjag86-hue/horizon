@@ -66,6 +66,10 @@ add_missing_env() {
     printf '\n# Login: true = email and password; false = one-click logins and the demo controls\nLOGIN_REQUIRED=true\n' >> "$ENV_FILE"
     echo "Added LOGIN_REQUIRED=true to $ENV_FILE"
   }
+  grep -q '^HORIZON_ENV=' "$ENV_FILE" || {
+    printf '\n# local, dev, test or prod (prod refuses settings meant for tests)\nHORIZON_ENV=local\nAPPROVED_SERVICES=\n' >> "$ENV_FILE"
+    echo "Added HORIZON_ENV=local to $ENV_FILE"
+  }
   # The one database (postgres): its admin, Horizon's and the read-only reporting login.
   local name
   for name in POSTGRES_PASSWORD HORIZON_DB_PASSWORD REPORTING_DB_PASSWORD; do
@@ -150,7 +154,7 @@ wait_healthy() {  # compose command...
   echo "Waiting for the containers to be healthy (the first start takes a little longer)..."
   for _ in $(seq 1 150); do
     local healthy; healthy=$("$@" ps --format '{{.Service}}={{.Health}}' 2>/dev/null | grep -c "=healthy")
-    if [ "$healthy" -ge 15 ]; then return 0; fi  # horizon-migrate and postgres-init run once and exit
+    if [ "$healthy" -ge 11 ]; then return 0; fi  # horizon-migrate and postgres-init run once and exit
     sleep 2
   done
   echo "Not all containers became healthy in time:"; "$@" ps; return 1

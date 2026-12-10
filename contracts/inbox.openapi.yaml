@@ -1,0 +1,66 @@
+# The hand-over from the mail handler to an AI app: POST /inbox on every app's service.
+# Implemented by each app (backend/service/api.py), called by the mail handler
+# (mail_router/apps.py). Tested on both sides against this file (tests/test_contracts.py).
+openapi: 3.1.0
+info:
+  title: AI app inbox
+  version: "1"
+  description: |
+    What goes in `files` depends on the app (x-horizon-input):
+      HIRO, HIPPO  one or more PDFs; every PDF becomes its own run and card
+      HORSE        exactly two PDFs, the old policy first; the pair is one run
+      HARE         the question mail as one .txt file
+servers:
+  - url: http://hiro-runs:8001
+  - url: http://hippo-runs:8002
+  - url: http://horse-runs:8003
+  - url: http://hare-runs:8005
+x-horizon-input:
+  HIRO: { files: "1..n PDF", runs: one per file }
+  HIPPO: { files: "1..n PDF", runs: one per file }
+  HORSE: { files: "2 PDF, old then new", runs: one }
+  HARE: { files: "1 text/plain", runs: one per file }
+security:
+  - inboxToken: []
+paths:
+  /inbox:
+    post:
+      summary: Hand over the files of one mail
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [files, note]
+              properties:
+                files: { type: array, items: { type: string, contentMediaType: application/octet-stream } }
+                note: { $ref: "#/components/schemas/MailNote" }
+            encoding:
+              note: { contentType: application/json }
+      responses:
+        "200": { description: Accepted, content: { application/json: { schema: { $ref: "#/components/schemas/Accepted" } } } }
+        "400": { description: "Not multipart, no note or no mail_id, wrong files" }
+        "401": { description: Wrong inbox token }
+        "404": { description: "The inbox is off (the app has no INBOX_TOKEN)" }
+        "413": { description: Too large }
+components:
+  securitySchemes:
+    inboxToken: { type: http, scheme: bearer, description: "INBOX_TOKEN, shared by the mail handler and the apps" }
+  schemas:
+    MailNote:
+      type: object
+      required: [mail_id]
+      description: Which mail the files came from; the app takes over the card "mail-<mail_id>".
+      properties:
+        mail_id: { type: string, minLength: 1 }
+        from: { type: [string, "null"] }
+        subject: { type: [string, "null"] }
+        received_at: { type: [string, "null"], format: date-time, description: "The mail's date (ISO 8601)" }
+        url: { type: string, format: uri }
+    Accepted:
+      type: object
+      required: [ok, placed]
+      properties:
+        ok: { const: true }
+        placed: { type: array, items: { type: string }, description: "The files' names, as runs" }
